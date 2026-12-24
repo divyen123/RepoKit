@@ -33,6 +33,8 @@ export default function GlideSelect({
   triggerContent,
   showTags = true,
   showChecks = true,
+  showChevron = true,
+  actions = false, // a menu of things to do, instead of a value to choose
   accentColor = 'var(--accent)',
   surfaceColor = 'var(--bg-card)',
   highlightColor = 'var(--bg-hover)',
@@ -49,6 +51,7 @@ export default function GlideSelect({
   onOpenChange,
   id: controlId,
   ariaLabel = 'Select',
+  title,
   className = '',
 }) {
   const items = options.map(norm);
@@ -62,12 +65,14 @@ export default function GlideSelect({
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
+  const listRef = useRef(null);
   const pillRef = useRef(null);
   const instant = useRef(false);
   const closeTimer = useRef(undefined);
   const scrub = useRef(null);
   const reactId = useId();
   const listId = `${reactId}-list`;
+  const activeId = active !== null && effectivePhase === 'open' ? `${reactId}-${active}` : undefined;
   const S = SIZES[size] ?? SIZES.sm;
   const step = S.row + GAP;
   const popOut = Math.round((popDuration * 2) / 3);
@@ -78,6 +83,9 @@ export default function GlideSelect({
     const root = rootRef.current;
     if (!el || !root) return;
     const r = root.getBoundingClientRect();
+    // Measured while still closed. If the browser saw it open first, there would be nothing left to animate.
+    el.style.transition = 'none';
+    el.dataset.state = 'closed';
     const need = el.offsetHeight + MENU_GAP;
     setSide(
       placement === 'bottom' && r.bottom + need > window.innerHeight
@@ -86,9 +94,8 @@ export default function GlideSelect({
           ? 'bottom'
           : placement,
     );
+    el.style.transition = '';
     el.style.transitionDuration = instant.current ? '0ms' : '';
-    el.dataset.state = 'closed';
-    void el.offsetHeight;
     el.dataset.state = 'open';
     const p = pillRef.current;
     if (p) {
@@ -98,6 +105,7 @@ export default function GlideSelect({
       void p.offsetHeight;
       p.style.transition = '';
     }
+    if (actions) listRef.current?.focus({ preventScroll: true });
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [effectivePhase]);
 
@@ -145,6 +153,10 @@ export default function GlideSelect({
       close('instant');
       return;
     }
+    if (it.keepOpen) {
+      onChange?.(it.value, it);
+      return;
+    }
     if (it.value !== current) {
       if (value === undefined) setInner(it.value);
       onChange?.(it.value, it);
@@ -154,7 +166,7 @@ export default function GlideSelect({
     triggerRef.current?.focus({ preventScroll: true });
   };
 
-  const onTriggerKey = (e) => {
+  const onKeyDown = (e) => {
     const k = e.key;
     const n = items.length;
     const cur = active ?? Math.max(0, selected);
@@ -177,6 +189,7 @@ export default function GlideSelect({
       pick(cur, true);
     } else if (k === 'Escape' || k === 'Tab') {
       if (k === 'Escape') e.preventDefault();
+      triggerRef.current?.focus({ preventScroll: true });
       close('instant');
     } else if (k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) go(typeaheadIndex(items, cur, k));
   };
@@ -254,17 +267,19 @@ export default function GlideSelect({
       onAnimationEnd={(e) => {
         if (e.animationName === 'gs-swap' && rootRef.current) delete rootRef.current.dataset.swap;
       }}
+      onKeyDown={onKeyDown}
     >
       <button
         ref={triggerRef}
         id={controlId}
         type="button"
-        role="combobox"
-        aria-haspopup="listbox"
+        role={actions ? undefined : 'combobox'}
+        aria-haspopup={actions ? 'menu' : 'listbox'}
         aria-expanded={effectivePhase === 'open'}
         aria-controls={listId}
-        aria-activedescendant={active !== null && effectivePhase === 'open' ? `${reactId}-${active}` : undefined}
+        aria-activedescendant={actions ? undefined : activeId}
         aria-label={controlId ? undefined : ariaLabel}
+        title={title}
         disabled={disabled}
         className="glide-select__trigger"
         onPointerDown={(e) => {
@@ -278,21 +293,25 @@ export default function GlideSelect({
           if (effectivePhase === 'open') close('instant');
           else open(true);
         }}
-        onKeyDown={onTriggerKey}
       >
         <span className="glide-select__label" key={triggerContent ? 'custom' : current} data-empty={!triggerContent && selected < 0 ? '' : undefined}>
           {triggerContent ?? (selected >= 0 ? items[selected].label : placeholder)}
         </span>
-        <span className="glide-select__chevron" aria-hidden="true">
-          <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
-        </span>
+        {showChevron && (
+          <span className="glide-select__chevron" aria-hidden="true">
+            <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
+          </span>
+        )}
       </button>
       {effectivePhase !== 'closed' ? (
         <div ref={menuRef} className="glide-select__menu" data-state={effectivePhase === 'closing' ? 'closed' : 'open'} data-side={side} data-align={align}>
           <div
+            ref={listRef}
             id={listId}
-            role="listbox"
+            role={actions ? 'menu' : 'listbox'}
+            tabIndex={actions ? -1 : undefined}
             aria-label={ariaLabel}
+            aria-activedescendant={actions ? activeId : undefined}
             className="glide-select__list"
             data-live={active !== null ? '' : undefined}
             onPointerOver={onListOver}
@@ -310,8 +329,8 @@ export default function GlideSelect({
               <div
                 key={it.value}
                 id={`${reactId}-${i}`}
-                role="option"
-                aria-selected={i === selected}
+                role={actions ? 'menuitem' : 'option'}
+                aria-selected={actions ? undefined : i === selected}
                 onClick={(e) => {
                   if (e.detail === 0) pick(i, true);
                 }}

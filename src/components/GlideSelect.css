@@ -88,6 +88,21 @@
   max-width: 196px;
 }
 
+/* Only an icon, in line with the rk-dna-buttons beside it. */
+.rk-dots-glide .glide-select__trigger {
+  justify-content: center;
+  width: 32px;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--bg-panel);
+}
+
+.rk-dots-glide .glide-select__label {
+  display: inline-flex;
+}
+
 .glide-select__trigger:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--gs-accent) 70%, transparent);
   outline-offset: 2px;
@@ -204,6 +219,7 @@
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
   touch-action: pan-y;
+  outline: none;
 }
 
 .glide-select__pill {

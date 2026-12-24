@@ -24,8 +24,30 @@ try {
   await page.getByRole('heading', { name: 'Choose a workspace module' }).waitFor();
   assert.equal(await page.getByRole('list', { name: 'RepoKit core modules' }).getByRole('listitem').count(), 4);
   await page.getByRole('button', { name: /Team \.env/ }).click();
-  await page.getByRole('combobox', { name: 'Switch RepoKit module' }).waitFor();
-  await page.getByRole('combobox', { name: 'Switch RepoKit module' }).click();
+
+  // Dropdowns open with an animation, and the three-dot menu on the database page is one of them
+  await page.evaluate(() => {
+    window.popIns = 0;
+    document.addEventListener('transitionend', ({ target, propertyName, elapsedTime }) => {
+      if (target.matches('.glide-select__menu') && propertyName === 'opacity' && elapsedTime > 0.15) window.popIns += 1;
+    });
+  });
+  const switcher = page.getByRole('combobox', { name: 'Switch RepoKit module' });
+  await switcher.click();
+  await page.waitForFunction(() => window.popIns === 1);
+  await page.getByRole('option', { name: /DB Schema/ }).click();
+  await page.getByRole('button', { name: 'More schema options' }).click();
+  await page.waitForFunction(() => window.popIns === 2);
+  const schemaMenu = page.getByRole('menu', { name: 'More schema options' });
+  assert.deepEqual(await schemaMenu.getByRole('menuitem').allInnerTexts(), ['Upload .sql', 'Copy Summary', 'Export Notes']);
+  await schemaMenu.getByRole('menuitem', { name: 'Copy Summary' }).click();
+  await schemaMenu.getByRole('menuitem', { name: 'Copied MD' }).waitFor();
+  await page.keyboard.press('End');
+  const [schemaNotes] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  assert.equal(schemaNotes.suggestedFilename(), 'repokit-schema-notes.json');
+  await schemaMenu.waitFor({ state: 'detached' });
+
+  await switcher.click();
   await page.getByRole('option', { name: /Repository Hub/ }).click();
   await page.getByRole('button', { name: 'Try Demo Project' }).click();
 
@@ -201,7 +223,7 @@ try {
   }
 
   assert.deepEqual(errors, []);
-  console.log('Browser workflow passed: all 9 simplified modules, search, grouped sidebar, auto-analysis, dark/light themes, keyboard nav, clipboard, downloads, ZIP export, narrow viewport, and a dropped folder.');
+  console.log('Browser workflow passed: all 9 simplified modules, animated dropdowns, search, grouped sidebar, auto-analysis, dark/light themes, keyboard nav, clipboard, downloads, ZIP export, narrow viewport, and a dropped folder.');
 } finally {
   await browser.close();
 }

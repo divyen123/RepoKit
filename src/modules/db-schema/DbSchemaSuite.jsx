@@ -20,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GlideSelect from '../../components/GlideSelect.jsx';
 import ImpactLink from '../../components/ImpactLink.jsx';
 import { useSaas } from '../../context/useSaas.js';
 import { apiRequest } from '../../core/apiClient.js';
@@ -87,10 +88,7 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [queryStatus, setQueryStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const fileRef = useRef(null);
-  const menuRef = useRef(null);
-  const menuBtnRef = useRef(null);
   const manualPosRef = useRef(manualPositions);
   const lastEpochRef = useRef(0);
 
@@ -111,25 +109,6 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen]);
-
-  // Close the three-dot menu on outside click or Escape.
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    function onPointerDown(e) {
-      if (!menuRef.current?.contains(e.target)) setMenuOpen(false);
-    }
-    function onKeyDown(e) {
-      if (e.key !== 'Escape') return;
-      setMenuOpen(false);
-      menuBtnRef.current?.focus();
-    }
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [menuOpen]);
 
   const repoSqlPaths = useMemo(() => findSqlPaths(repoFiles), [repoFiles]);
 
@@ -313,6 +292,28 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     );
   }
 
+  const moreOptions = [
+    { value: 'upload', text: 'Upload .sql', Icon: Upload },
+    // Stays open after a copy, so that "Copied MD" can be seen.
+    { value: 'copy', keepOpen: true, ...(copiedMd ? { text: 'Copied MD', Icon: Check } : { text: 'Copy Summary', Icon: Copy }) },
+    { value: 'export', text: 'Export Notes', Icon: Download },
+  ].map(({ text, Icon, ...option }) => ({
+    ...option,
+    searchText: text,
+    label: (
+      <span className="inline-flex items-center gap-2">
+        <Icon size={14} className={`shrink-0 ${Icon === Check ? 'text-[var(--ok-text)]' : 'text-[var(--text-muted)]'}`} aria-hidden="true" />
+        <span>{text}</span>
+      </span>
+    ),
+  }));
+
+  function handleMoreOption(value) {
+    if (value === 'upload') fileRef.current?.click();
+    else if (value === 'copy') void handleCopyMarkdown();
+    else handleExportNotes();
+  }
+
   async function handleRunQuery() {
     if (!isConnected || !activeProject?.id || !activeConnectionId) {
       setQueryResult(null);
@@ -430,35 +431,20 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
               <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Fullscreen</span>
             </button>
-            <div ref={menuRef} className="relative flex self-stretch">
-              <button
-                ref={menuBtnRef}
-                type="button"
-                aria-label="More schema options"
-                title="More options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((v) => !v)}
-                className="rk-dna-button inline-flex items-center"
-              >
-                <EllipsisVertical className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              {menuOpen && (
-                <div role="menu" aria-label="More schema options" className="rk-handoff-menu">
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); fileRef.current?.click(); }}>
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Upload .sql
-                  </button>
-                  {/* Stays open after a copy, so that "Copied MD" can be seen. */}
-                  <button type="button" role="menuitem" onClick={handleCopyMarkdown}>
-                    {copiedMd ? <Check className="h-3.5 w-3.5 text-[var(--ok-text)]" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-                    <span>{copiedMd ? 'Copied MD' : 'Copy Summary'}</span>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); handleExportNotes(); }}>
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export Notes
-                  </button>
-                </div>
-              )}
-            </div>
+            <GlideSelect
+              actions
+              options={moreOptions}
+              value=""
+              onChange={handleMoreOption}
+              ariaLabel="More schema options"
+              title="More options"
+              showChecks={false}
+              showChevron={false}
+              align="right"
+              radius={9}
+              className="rk-dots-glide"
+              triggerContent={<EllipsisVertical className="h-3.5 w-3.5" aria-hidden="true" />}
+            />
           </div>
         </div>
 
