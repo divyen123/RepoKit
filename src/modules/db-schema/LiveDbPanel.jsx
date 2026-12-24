@@ -10,7 +10,6 @@ export default function LiveDbPanel({
   activeConnectionId,
   diagramPositions,
   inline = false,
-  trailing = null,
 }) {
   const { isConnected, activeProject, serverStatus, serverText } = useSaas();
   const [connections, setConnections] = useState([]);
@@ -47,7 +46,7 @@ export default function LiveDbPanel({
       <div
         className={
           inline
-            ? 'flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]'
+            ? 'flex min-h-8 min-w-0 grow basis-full items-center text-[11px] text-[var(--text-muted)] xl:basis-0'
             : 'border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[11px] text-[var(--text-muted)]'
         }
       >
@@ -56,7 +55,6 @@ export default function LiveDbPanel({
             ? 'Live PostgreSQL mode: sign in and select a project in the header to connect a database.'
             : `Local DDL mode active. ${serverText.hint} sign in from the header pill to connect a live database.`}
         </span>
-        {trailing}
       </div>
     );
   }
@@ -128,69 +126,66 @@ export default function LiveDbPanel({
     <div
       className={
         inline
-          ? 'flex flex-col gap-1.5 text-xs'
+          ? 'flex min-w-0 grow basis-full flex-col gap-1.5 text-xs xl:basis-0'
           : 'flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2.5 text-xs'
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Database className="h-3.5 w-3.5 shrink-0 text-[var(--ok-text)]" aria-hidden="true" />
-          <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--ok-text)]">
-            Live DB ({activeProject.name}):
-          </span>
-          {connections.length > 0 && (
-            <>
-              <GlideSelect
-                options={connections.map((c) => ({ value: c.id, label: `${c.name} (${c.databaseHint || 'db'})` }))}
-                value={activeConnectionId}
-                onChange={(val) => onConnectionChange?.(val)}
-                ariaLabel="Saved PostgreSQL connection"
-                size="sm"
-                radius={8}
-                menuWidth={210}
-                className="rk-compact-glide shrink-0"
-                surfaceColor="var(--bg-elevated)"
-                highlightColor="var(--bg-hover)"
-              />
-              <button type="button" onClick={() => void handleIntrospect()} disabled={busy} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
-                <RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" /> Introspect
-              </button>
-              <button type="button" onClick={() => void handleSaveDiagram()} disabled={busy} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
-                <Save className="h-3 w-3" aria-hidden="true" /> Save Layout
-              </button>
-            </>
-          )}
-          <form onSubmit={handleAddConnection} autoComplete="off" className="flex flex-wrap items-center gap-1.5">
-            <input
-              type="text"
-              name="db_connection_name"
-              autoComplete="off"
-              data-lpignore="true"
-              data-1p-ignore="true"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Conn name"
-              aria-label="Connection name"
-              className="h-7 w-24 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+      <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-1.5">
+        <Database className="h-3.5 w-3.5 shrink-0 text-[var(--ok-text)]" aria-hidden="true" />
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--ok-text)]">
+          Live DB ({activeProject.name}):
+        </span>
+        {connections.length > 0 && (
+          <>
+            <GlideSelect
+              options={connections.map((c) => ({ value: c.id, label: `${c.name} (${c.databaseHint || 'db'})` }))}
+              value={activeConnectionId}
+              onChange={(val) => onConnectionChange?.(val)}
+              ariaLabel="Saved PostgreSQL connection"
+              size="sm"
+              radius={8}
+              menuWidth={210}
+              className="rk-compact-glide shrink-0"
+              surfaceColor="var(--bg-elevated)"
+              highlightColor="var(--bg-hover)"
             />
-            <input
-              type="password"
-              name="pg_connection_url"
-              autoComplete="new-password"
-              data-lpignore="true"
-              data-1p-ignore="true"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="postgresql://ro_user:pass@host:5432/db"
-              aria-label="PostgreSQL connection URL"
-              className="h-7 w-48 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono-code text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-            />
-            <button type="submit" disabled={busy || !name.trim() || !url.trim()} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px] disabled:opacity-45">
-              <Plus className="h-3 w-3" aria-hidden="true" /> Add DB
+            <button type="button" onClick={() => void handleIntrospect()} disabled={busy} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
+              <RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" /> Introspect
             </button>
-          </form>
-        </div>
-        {trailing}
+            <button type="button" onClick={() => void handleSaveDiagram()} disabled={busy} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
+              <Save className="h-3 w-3" aria-hidden="true" /> Save Layout
+            </button>
+          </>
+        )}
+        <form onSubmit={handleAddConnection} autoComplete="off" className="flex min-w-0 max-w-[372px] grow basis-[280px] items-center gap-1.5">
+          <input
+            type="text"
+            name="db_connection_name"
+            autoComplete="off"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Conn name"
+            aria-label="Connection name"
+            className="h-7 w-24 min-w-0 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+          />
+          <input
+            type="password"
+            name="pg_connection_url"
+            autoComplete="new-password"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="postgresql://ro_user:pass@host:5432/db"
+            aria-label="PostgreSQL connection URL"
+            className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono-code text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+          />
+          <button type="submit" disabled={busy || !name.trim() || !url.trim()} className="rk-dna-button inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap text-[11px] disabled:opacity-45">
+            <Plus className="h-3 w-3" aria-hidden="true" /> Add DB
+          </button>
+        </form>
       </div>
       {(msg || err) && (
         <div className="flex flex-wrap items-center gap-2">

@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   Download,
+  EllipsisVertical,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -86,7 +87,10 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [queryStatus, setQueryStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const fileRef = useRef(null);
+  const menuRef = useRef(null);
+  const menuBtnRef = useRef(null);
   const manualPosRef = useRef(manualPositions);
   const lastEpochRef = useRef(0);
 
@@ -107,6 +111,25 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen]);
+
+  // Close the three-dot menu on outside click or Escape.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    function onPointerDown(e) {
+      if (!menuRef.current?.contains(e.target)) setMenuOpen(false);
+    }
+    function onKeyDown(e) {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuBtnRef.current?.focus();
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   const repoSqlPaths = useMemo(() => findSqlPaths(repoFiles), [repoFiles]);
 
@@ -366,37 +389,37 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
       <input ref={fileRef} type="file" multiple accept=".sql,.ddl,.txt" className="hidden" onChange={handleUploadSql} />
 
       <div className="space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter tables or columns…"
-              aria-label="Filter tables or columns"
-              className="h-8 w-52 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-            />
-          </label>
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2 xl:flex-nowrap">
+          <LiveDbPanel
+            inline
+            activeConnectionId={activeConnectionId}
+            onConnectionChange={setActiveConnectionId}
+            onIntrospected={handleIntrospected}
+            diagramPositions={manualPositions}
+          />
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 xl:shrink-0 xl:flex-nowrap">
+            <span className="rk-nums whitespace-nowrap text-[11px] font-medium text-[var(--text-muted)]">
+              {parsed.tables.length} tables · {parsed.relations.length} foreign keys
+            </span>
+            <label className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter tables or columns…"
+                aria-label="Filter tables or columns"
+                className="h-8 w-52 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+              />
+            </label>
             {repoSqlPaths.length > 0 && (
               <button type="button" onClick={handleImportFromRepo} className="rk-dna-button inline-flex items-center gap-1.5">
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import from Hub ({repoSqlPaths.length} .sql)
               </button>
             )}
-            <button type="button" onClick={() => fileRef.current?.click()} className="rk-dna-button inline-flex items-center gap-1.5">
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Upload .sql
-            </button>
             <button type="button" onClick={handleAutoLayout} className="rk-dna-button inline-flex items-center gap-1.5">
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Auto-layout
-            </button>
-            <button type="button" onClick={handleCopyMarkdown} className="rk-dna-button inline-flex items-center gap-1.5">
-              {copiedMd ? <Check className="h-3.5 w-3.5 text-[var(--ok-text)]" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-              <span>{copiedMd ? 'Copied MD' : 'Copy Summary'}</span>
-            </button>
-            <button type="button" onClick={handleExportNotes} className="rk-dna-button inline-flex items-center gap-1.5">
-              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export Notes
             </button>
             <button
               type="button"
@@ -407,21 +430,38 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
               <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Fullscreen</span>
             </button>
+            <div ref={menuRef} className="relative flex self-stretch">
+              <button
+                ref={menuBtnRef}
+                type="button"
+                aria-label="More schema options"
+                title="More options"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="rk-dna-button inline-flex items-center"
+              >
+                <EllipsisVertical className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              {menuOpen && (
+                <div role="menu" aria-label="More schema options" className="rk-handoff-menu">
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); fileRef.current?.click(); }}>
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Upload .sql
+                  </button>
+                  {/* Stays open after a copy, so that "Copied MD" can be seen. */}
+                  <button type="button" role="menuitem" onClick={handleCopyMarkdown}>
+                    {copiedMd ? <Check className="h-3.5 w-3.5 text-[var(--ok-text)]" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span>{copiedMd ? 'Copied MD' : 'Copy Summary'}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); handleExportNotes(); }}>
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export Notes
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <LiveDbPanel
-          inline
-          activeConnectionId={activeConnectionId}
-          onConnectionChange={setActiveConnectionId}
-          onIntrospected={handleIntrospected}
-          diagramPositions={manualPositions}
-          trailing={(
-            <span className="rk-nums shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--text-muted)]">
-              {parsed.tables.length} tables · {parsed.relations.length} foreign keys
-            </span>
-          )}
-        />
         {pin?.kind === 'column' && !holds(pin) && (
           <FollowNotice name={pin.name} where="this diagram" onImport={repoSqlPaths.length && isDemo ? handleImportFromRepo : undefined} />
         )}
