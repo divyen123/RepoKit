@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: repokit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: repokit
+      POSTGRES_PASSWORD: repokit_dev_only
+      POSTGRES_DB: repokit
+    ports:
+      # Host port 5434 avoids colliding with local Postgres (5432) or other containers (5433)
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - repokit_pgdata:/var/lib/postgresql/data
+      - ./src/db/sql/0001_init.sql:/docker-entrypoint-initdb.d/0001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repokit -d repokit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  repokit_pgdata:

@@ -1,0 +1,102 @@
+export const AGENTS_PRESETS = {
+  stacks: [
+    { id: 'react', label: 'React' },
+    { id: 'nextjs', label: 'Next.js' },
+    { id: 'vue', label: 'Vue' },
+    { id: 'svelte', label: 'Svelte' },
+    { id: 'vite', label: 'Vite' },
+    { id: 'typescript', label: 'TypeScript' },
+    { id: 'tailwindcss', label: 'Tailwind CSS' },
+    { id: 'express', label: 'Express' },
+    { id: 'fastify', label: 'Fastify' },
+    { id: 'vitest', label: 'Vitest' },
+    { id: 'jest', label: 'Jest' },
+    { id: 'playwright', label: 'Playwright' },
+    { id: 'eslint', label: 'ESLint' },
+    { id: 'oxlint', label: 'Oxlint' },
+    { id: 'prettier', label: 'Prettier' },
+    { id: 'prisma', label: 'Prisma' },
+    { id: 'drizzle', label: 'Drizzle ORM' },
+    { id: 'node', label: 'Node.js' },
+    { id: 'python', label: 'Python' },
+    { id: 'fastapi', label: 'FastAPI' },
+    { id: 'django', label: 'Django' },
+    { id: 'pytest', label: 'pytest' },
+    { id: 'rust', label: 'Rust' },
+    { id: 'go', label: 'Go' },
+    { id: 'docker', label: 'Docker' },
+  ],
+  rules: [
+    { id: 'functional-components', label: 'Functional components', text: 'Use functional components and hooks; avoid legacy class components.' },
+    { id: 'pure-helpers', label: 'Pure utility modules', text: 'Keep parsing, formatting, and business logic in pure helper modules without UI imports.' },
+    { id: 'small-diffs', label: 'Focused diffs', text: 'Keep changes minimal and scoped directly to the requested task.' },
+    { id: 'api-layer', label: 'Centralize API calls', text: 'Keep network/API logic inside a dedicated services module rather than inside UI components.' },
+    { id: 'existing-patterns', label: 'Match repo conventions', text: 'Follow existing naming, folder layout, and formatting conventions across the codebase.' },
+    { id: 'verify-build', label: 'Run build & tests', text: 'Run the build and relevant tests after edits before reporting completion.' },
+    { id: 'error-handling', label: 'Explicit error states', text: 'Handle loading, empty, and error states explicitly instead of failing silently.' },
+    { id: 'accessible-ui', label: 'Accessible markup', text: 'Use semantic HTML elements, visible focus states, and accessible labels for interactive controls.' },
+  ],
+  guardrails: [
+    { id: 'no-env-edit', label: 'Do not edit .env', text: 'Do not modify, print, or commit `.env` files or secret keys.' },
+    { id: 'no-destructive-git', label: 'No destructive git', text: 'Do not run destructive git commands (such as `reset --hard`, `push --force`, or `clean -fd`) without asking.' },
+    { id: 'no-extra-deps', label: 'Avoid unneeded deps', text: 'Do not install new third-party dependencies unless clearly needed and approved.' },
+    { id: 'no-generated-edits', label: 'Skip generated files', text: 'Do not manually edit lockfiles, build outputs (`dist/`, `build/`), or generated artifacts.' },
+    { id: 'no-prod-db', label: 'Protect prod data', text: 'Do not run migrations or destructive commands against production databases.' },
+    { id: 'ask-on-ambiguity', label: 'Clarify ambiguity', text: 'Ask concise clarifying questions when requirements are ambiguous instead of guessing.' },
+  ],
+};
+
+export const MCP_TEMPLATES = [
+  {
+    id: 'filesystem',
+    label: 'Filesystem',
+    description: 'Expose specific repo subfolders safely',
+    server: {
+      name: 'local-files',
+      command: 'npx',
+      argsText: '-y\n@modelcontextprotocol/server-filesystem\n./docs',
+      env: [],
+    },
+  },
+  {
+    id: 'github',
+    label: 'GitHub',
+    description: 'Issues, PRs, and repo search via env token',
+    server: {
+      name: 'github',
+      command: 'npx',
+      argsText: '-y\n@modelcontextprotocol/server-github',
+      env: [{ key: 'GITHUB_PERSONAL_ACCESS_TOKEN', value: '${GITHUB_TOKEN}' }],
+    },
+  },
+  {
+    id: 'fetch',
+    label: 'Fetch / Docs',
+    description: 'Read public web docs over stdio',
+    server: {
+      name: 'fetch-docs',
+      command: 'uvx',
+      argsText: 'mcp-server-fetch',
+      env: [],
+    },
+  },
+  {
+    id: 'blank',
+    label: 'Custom',
+    description: 'Empty stdio server card',
+    server: {
+      name: 'custom-server',
+      command: 'npx',
+      argsText: '',
+      env: [],
+    },
+  },
+];
+
+export const BUDGET_PRESETS = [
+  { value: 8000, label: '8k tokens' },
+  { value: 32000, label: '32k tokens' },
+  { value: 64000, label: '64k tokens' },
+  { value: 128000, label: '128k tokens' },
+  { value: 200000, label: '200k tokens' },
+];

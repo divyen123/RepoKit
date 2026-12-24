@@ -1,0 +1,34 @@
+# Render settings for the server in apps/server. The website runs on Vercel: see vercel.mjs.
+# Steps: README.md, "Deploying".
+services:
+  - type: web
+    name: repokit-api
+    runtime: node
+    plan: free
+    region: singapore # use the same region for the database; it can't be changed later
+    # No rootDir: the server also uses src/core/jsonSchema.js, which is outside apps/server.
+    buildCommand: cd apps/server && npm ci --omit=dev
+    # Creates missing tables before every start, so a new database needs no extra step.
+    startCommand: cd apps/server && node src/db/setup.js && exec node src/server.js
+    healthCheckPath: /api/health
+    buildFilter: # changes to the website alone don't restart the server
+      paths:
+        - apps/server/**
+        - src/core/**
+        - package.json
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST # without this, the server only accepts connections from its own machine
+        value: 0.0.0.0
+      - key: TRUST_PROXY # Render passes visitors on, so their address is in a header
+        value: "true"
+      # Render asks for these two when you create the service.
+      - key: DATABASE_URL # the connection string from Neon
+        sync: false
+      - key: ALLOWED_ORIGINS # the website's address on Vercel
+        sync: false
+      # Render makes this key once and keeps it. Save a copy: without it, stored secrets can't be opened.
+      - key: MASTER_KEK_BASE64
+        generateValue: true

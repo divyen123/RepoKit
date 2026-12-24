@@ -1,0 +1,271 @@
+# RepoKit
+
+RepoKit is a developer platform organized into four top-level suites launched from **Get Started** and switchable at any time from the header:
+
+1. **Repository Hub** *(100% browser-only, local processing)* — Needs Attention, Context Packer, AGENTS.md Studio, MCP Studio, Repository DNA, Smart Context, AI Readiness, Change Impact, and Agent Handoff Studio.
+2. **LLM Prompt Manager** — Prompt version editor with variable extraction and inline diffs, test-case eval matrix, regex / JSON Valid / JSON Schema evaluators, a Database Check that compares a prompt's JSON Schema with the PostgreSQL table it is saved to (types, enums, `CHECK` rules, lengths, required columns), model comparison charts, and SaaS runner endpoints (`apps/server/src/routes/promptRoutes.js`).
+3. **Team .env** — Cross-environment key matrix with masked-by-default values, missing/risk flags, sanitized `.env.example` export, and SaaS envelope-encrypted vault, RBAC, hash-chained audit logs, atomic one-time share links, and companion CLI (`apps/cli/repokit-env.mjs`).
+4. **Visual Database Schema** — Interactive PostgreSQL ER diagram canvas (`@xyflow/react`) that applies `ALTER` migrations in order, paired with a schema-aware CodeMirror 6 SQL editor, inline column notes, Markdown summary export, and SaaS `information_schema` introspection + hardened read-only SQL query runner (`apps/server/src/routes/schemaRoutes.js`).
+
+> **Privacy boundary:** **Repository Hub** remains 100% client-side with zero uploads, zero telemetry, and no `localStorage` persistence of source files or secrets. The optional SaaS backend (`apps/server/`) powers shared team persistence using PostgreSQL, Drizzle ORM, HTTP-only session cookies, and AES-256-GCM envelope encryption (per-project DEK wrapped by a master KEK with unique 96-bit IVs and AAD binding).
+
+### Running the SaaS backend & CLI
+
+```bash
+cd apps/server
+cp .env.example .env            # set MASTER_KEK_BASE64 (32 bytes base64)
+docker compose up -d postgres   # initializes schema from src/db/sql/0001_init.sql
+npm install && npm test && npm run dev
+
+# Companion CLI for Team .env pulls (writes 0600 atomically)
+REPOKIT_TOKEN=rk_pat_... REPOKIT_API_URL=http://127.0.0.1:3001 node apps/cli/repokit-env.mjs pull --env development --out .env
+```
+
+Run the server from a full checkout. It shares `src/core/jsonSchema.js` with the browser, so live and in-browser evals check answers against the same rules.
+
+After five wrong passwords in a row, an email address has to wait 15 minutes, even with the right password. People who are already signed in are not affected. A CLI token can only read what its owner's current role allows. To cancel one before it expires, open **CLI Tokens** in the vault: you can cancel your own tokens, and admins can cancel any token in the project.
+
+### Deploying
+
+| Part | Runs on | Settings |
+| --- | --- | --- |
+| Website | Vercel | `vercel.mjs` |
+| Server (`apps/server`) | Render | `render.yaml` |
+| Database | Neon | None. The server creates its own tables |
+
+1. **GitHub:** push the whole project. `.gitignore` keeps `apps/server/.env` out.
+2. **Neon:** create a project in **AWS Singapore**, the same region as in `render.yaml`, and copy its connection string.
+3. **Render:** choose **New > Blueprint** and connect the repository. For `DATABASE_URL`, paste the connection string. For `ALLOWED_ORIGINS`, enter `http://localhost:5173` for now. When the service is live, copy its `https://….onrender.com` address. Then open its **Environment** page and save a copy of `MASTER_KEK_BASE64` somewhere safe: without that key, stored secrets can't be opened.
+4. **Vercel:** import the repository and keep the suggested settings. Add an environment variable named `API_URL` with the Render address, then deploy.
+5. **Render again:** on the **Environment** page, change `ALLOWED_ORIGINS` to the website's Vercel address and choose **Save and deploy**.
+
+To check it, open the website and one of its suites. The button at the top right should say **Server ready**, and you can create an account there.
+
+- On Render's free plan, the server sleeps after 15 minutes without visitors and needs about a minute to wake up. The website says so and connects by itself. Repository Hub works without the server.
+- A new `API_URL` takes effect after the next Vercel deploy.
+- Signing in only works on the addresses in `ALLOWED_ORIGINS`. Separate several with commas. Vercel's preview deployments each have their own address.
+- For the companion CLI, set `REPOKIT_API_URL` to the website's address.
+
+## Repository Hub Workflows
+
+RepoKit organizes all nine modules inside a compact IDE-style workspace with a shared repository selector, live analysis status bar, global settings popover, theme toggle, and collapsible sidebar grouped into **Project**, **Explore**, **Context**, and **Agents**.
+
+- **Project**
+  - **Needs Attention:** The page a project opens on. It lists possible secrets in files, env keys that are missing, prompt answers the database can't always store, and agent changes outside the plan. Each entry opens the place to look. It also says what is fine and what has not been checked.
+- **Explore**
+  - **Repository DNA:** Automatically displays detected tech stack, compact summary counts, and a folder-level architecture graph beside a node inspector. Switch to **List** view for keyboard navigation and small screens. Detailed metrics, language charts, findings, routes/models, and node limits live under **View Details & Options**.
+  - **Change Impact:** Pick a file, database column, env key, or prompt to trace the files, screens, and related tests that depend on it, with an interactive impact graph. Click **Generate Fix Context** to send affected files to Smart Context. Multi-file selection, symbol-level analysis, scenarios, depth/limit controls, filters, checklists, and report exports live under **Advanced Options**.
+  - **AI Readiness:** Automatically runs local preparedness heuristics when opened and highlights the score, coverage, provisional notice, and top improvements with the points each one is worth. Tick a fix to see what it would do to the score. There are direct links to **AGENTS.md Studio**, **Context Packer**, **Smart Context**, and **Repository DNA**. Click **View Details** for category breakdowns, all findings, and methodology.
+- **Context**
+  - **Context Packer:** Resizable file tree with selection and ignore filters beside a live XML/Markdown bundle preview, **Copy Bundle**, and **Download**. Token budget bar, comment stripping, `AGENTS.md` inclusion, secret masking, and exact `cl100k_base` tokenizer settings live under **Advanced Options**.
+  - **Smart Context:** Enter a task and click **Generate Context** to rank relevant files, expand dependencies/tests/configs, mask secrets, and preview a budgeted bundle. Quick budget dropdown sits in the header; recipes, categories, depth, context modes, formats, sorting, and manifest exports live under **Advanced Options**.
+- **Agents**
+  - **AGENTS.md Studio:** Loads an existing `AGENTS.md` verbatim when detected (never overwriting automatically) or generates collapsible editable Markdown sections from detected stack, scripts, folder structure, and suggested defaults beside a live Rendered/Raw preview. Presets and chip selectors live under **Advanced Options**.
+  - **MCP Studio:** Template-first workflow (`Filesystem`, `GitHub`, `Fetch / Docs`, `Custom`) with `mcpServers` / `servers` root switching, safe defaults, required-field markers, inline hazard validation, collapsible env vars, and raw JSON import/editing under **Advanced Options**. Direct folder writes preserve explicit overwrite confirmation.
+  - **Agent Handoff:** Automatically drafts a consolidated `HANDOFF.md` from repository analysis, manifests, docs, reports, and instructions without fabricating history or verification results. See below for details.
+
+### Agent Handoff Studio
+
+Open **Agent Handoff** with a repository already loaded to automatically generate a draft `HANDOFF.md` without re-uploading files, or choose **Get Started → Create a handoff** for a standalone draft. RepoKit reuses the loaded repository and cached Repository DNA analysis to prefill project overview, technology stack, architecture summary, documented timeline (or detected functionality when history is absent), documented decisions (or observed choices without invented rationales), detected `AGENTS.md` instructions (pending approval), and verification commands/known issues (marked `Not verified` unless independently recorded).
+
+The workspace uses a resizable two-panel layout on desktop (and an **Editor / Preview** switch on smaller screens):
+
+- **Left panel:** Eight collapsible Markdown sections (`Project Overview` expanded by default, others collapsed) showing status badges (`Auto-filled`, `Edited`, `Review suggested`, `Not available`, `Excluded`). Each section supports editing, resetting, refreshing from the repository, and including or excluding it. Manual edits are preserved when analysis refreshes and flagged as outdated if underlying repository data changed. Switching repositories with unsaved changes prompts before replacing the draft.
+- **Next Agent Task:** Simplified to two primary controls — **Destination agent** (`Codex`, `Antigravity`, `Claude Code`, `Cursor`, `Generic AI`) and an optional **Next task** textarea. Supporting task instructions and Smart Context file suggestions are prepared automatically behind compact collapsible disclosures.
+- **Scope Check:** Compares what the agent changed with what you planned. See below.
+- **Advanced Options:** Collapsed by default, keeping source agent, branch/commit metadata, task overrides, detailed task tracking, structured architecture decisions, restrictions, verification evidence records, staged reports, and ZIP package toggles available without cluttering the default workflow.
+- **Right panel:** Live consolidated `HANDOFF.md` preview supporting **Rendered** (safe pure-React Markdown without executing embedded HTML or loading external images) and **Raw** views, search, line wrapping, copy, and fullscreen preview.
+
+The export toolbar provides immediate **Copy HANDOFF.md** and **Download HANDOFF.md** actions. **More Options** contains **Export JSON**, **Export ZIP package**, **Export individual sections**, staged report/context inclusion, **Import existing handoff** (`handoff.json`), **Import agent report**, and **Reset entire draft** (with confirmation).
+
+Drafts stay in memory and are scanned locally with RepoKit's regex secret detector; detected secret patterns are masked in exported output when **Mask in export** is enabled (default). Manual review before sharing is still recommended. Imported claims and instructions remain unverified and unapproved until explicitly reviewed by the developer. RepoKit never executes commands or connects directly to external AI agents.
+
+#### Scope Check
+
+1. **Plan.** List the files to change and the files to protect, or choose **Plan Handoff** on a Change Impact result (a file, column, env key, or prompt). RepoKit adds the files that depend on them.
+2. **Save Starting Point.** This records a fingerprint of every file, adds the plan to `HANDOFF.md`, and downloads `repokit-scope.json`. Keep that file: with it you can run the check after closing the page.
+3. **Open the project again** when the agent is done. A folder opened with write access needs only **Check for Changes**.
+
+Every added, edited, moved, or deleted file is then listed as **Protected**, **Outside the plan**, **Not planned, but linked** (it imports, is imported by, or tests a file the plan covers), **Predicted**, or **Planned**.
+
+- A planned folder covers only that folder. A protected name covers every file and folder with that name.
+- **Show on Graph** draws the result in Repository DNA. Every changed file has its own box with its group and change written on it, and files that were planned but not changed have a dashed box. Before the agent has run, the same view shows the plan.
+- `repokit-scope.json` holds file paths and fingerprints, never contents. Files with secrets get a shortened fingerprint, so the file can't be used to confirm a guessed value.
+- Binary files and files over 500 KB are compared by size. Files on the ignore list, such as `package-lock.json`, are not compared, and changed line endings don't count.
+- Predictions come from static analysis. A file outside the plan is worth a look, not proof of a mistake.
+
+### Shared workspace
+
+- Needs Attention collects what the other tools found.
+- Context Packer assembles selected files into a prompt bundle.
+- AGENTS.md Studio edits project instructions.
+- MCP Studio edits configuration templates.
+- Repository DNA summarizes static structure and relationships.
+- Smart Context ranks files for a task.
+- AI Readiness audits preparedness using local heuristics.
+- Change Impact explores what depends on a file, database column, env key, or prompt.
+- Agent Handoff Studio prepares portable continuation documents.
+
+All nine workspaces share the local repository and ignore rules. A separate AI Privacy Shield workspace is not available. Handoff drafts, staged reports, and starting points live in memory and are lost when the page closes or reloads, unless you saved the exported files. The browser asks before you leave a page with an open project or typed work.
+
+See the [Phase 7 implementation report](./HANDOFF_STUDIO_REPORT.md) for verification results and limitations.
+
+
+### Change Impact Analyzer
+
+Open **Change Impact** with a repository loaded. Select up to 100 files or select one file and an exported symbol, choose a change type, set the traversal depth and limit, and run **Analyze Impact**. Related tests can be included. Mark any file for critical review manually.
+
+The analyzer reuses Repository DNA's resolved incoming and outgoing links. Breadth-first traversal finds the shortest observed path from a target to each dependent, visits each file once, and stops at the configured depth and limit. Graph arrows point from the changed file toward potential dependents. Expand folders, zoom, pan, or use the searchable findings table to inspect paths and evidence. Results are marked stale when the repository analysis changes.
+
+Symbol mode narrows direct imports using recorded imported names. Namespace and dynamic imports remain uncertain, and later symbol propagation is treated as unverified. Static parsing can miss runtime links, configuration consumers, external clients, and unsupported languages. Coverage is the percentage of eligible files fully parsed by Repository DNA. Review priorities reflect the selected scenario, distance, evidence confidence, and manual critical marks.
+
+The verification checklist includes affected tests, detected public exports, and suggested validation commands from package manifests. Commands are never run. **Generate Safe Modification Context** opens a file review before transferring selected files and the checklist to Smart Context. Review the generated preview before copying or downloading it. Markdown and JSON impact reports are also available. Results and selections remain in memory.
+
+#### Columns, env keys, and prompts
+
+Switch **Change Impact** from **Files** to **Columns**, **Env keys**, or **Prompts** to follow one of them through code, API routes, and imports to the screens that depend on it. Each file is listed with the line that links it. The same map opens from the other suites: the **See what uses** icon beside a key in Team .env or a column in Visual Database Schema, and **See What Uses It** in LLM Prompt Manager. If no project is open, RepoKit asks for one first.
+
+- **Columns** come from `.sql` files (including added, renamed, and dropped columns), Drizzle tables, and Prisma models. Uses are found in ORM calls, SQL strings, and query builders. Columns with the same name in different tables are kept apart.
+- **Env keys** come from `.env*` files, code, and config objects built from them. Only key names are read from `.env*` files, never values, and those files are left out when results are sent to Context Packer or Smart Context.
+- **Prompts** are text in names such as `SYSTEM_PROMPT`, system messages, and prompt files. A Prompt Manager version is matched by its sentences of four words or more.
+- **Limits:** JavaScript, TypeScript, Vue, and Svelte are followed from file to file; other languages show direct mentions only. GraphQL, tRPC, NestJS controllers, and API paths built from variables are not followed. A result shows potential impact, not confirmed breakage.
+
+### AI Readiness Auditor
+
+Open **AI Readiness** after loading a repository and run the audit. The auditor reuses Repository DNA metadata and checks project structure, documentation, AI instructions, test discoverability, and context efficiency. Results include evidence paths, confidence, and suggested improvements with the points each would add. Ticking improvements shows a hypothetical score beside the real one.
+
+The score is a preparedness heuristic. Category weights are 15, 20, 20, 20, 15, and 10 respectively for structure, documentation, instructions, security and privacy, tests, and context. Security and privacy remain unassessed, so results are provisional. Passed checks earn full credit, warnings earn half, and failures earn zero. Unassessed checks reduce coverage and do not contribute to the score denominator. Inapplicable checks are excluded. A score is withheld below 30% coverage and marked provisional below 85%.
+
+The audit runs locally in a cancellable worker and never executes repository code or tests. Results become stale when the loaded repository or ignore rules change. Reports can be downloaded as Markdown or JSON, copied as a remediation prompt, or printed. Evidence contains generated descriptions and file paths, without source excerpts. Suggestions can open the AGENTS.md editor for review or transfer task hints to Smart Context. Editor notes are appended only after confirmation. Audit results and simulations remain in memory.
+
+Detection uses static conventions and text patterns. Unusual layouts, unsupported languages, and missing or ignored files can affect results. Review suggestions against the project before acting on them.
+
+### Smart Context
+
+Open **Smart Context** with a repository loaded. Describe a task, choose a category and dependency depth, and generate recommendations. Recipes fill in generic task settings. Results show matching signals, dependency links, estimated tokens, and source previews. Pin or exclude files to override automatic selection.
+
+The local search worker reuses Repository DNA metadata and builds a lexical index over eligible files. Ranking combines BM25 source matches with path and symbol matches, category signals, and detected structural metadata. Dependency expansion follows known links and related files with a depth limit and duplicate detection. Scores are relative ranking signals, not probabilities.
+
+The budget includes task text, file wrappers, optional instructions, and a configurable conversation or output allowance. Automatic selection reserves at most a quarter of the available budget for dependency-added files. Pinned and manually included files remain selected when over budget, with a warning. Reduction compares the generated bundle with the same formatting and context mode applied to all eligible files.
+
+Full files are the default. Relevant sections include line numbers and omission markers, with a full-file fallback when no matching lines are found. Structural summaries list detected symbols and links. These modes can omit important context. Review the preview before using it.
+
+Token counts use the existing character estimate or the optional locally bundled `cl100k_base` counter when enabled in Context Packer. Exact counts apply to `cl100k_base` only. Indexes and tasks stay in memory. The selection manifest contains paths and settings, and selected files can be opened in Context Packer. That action transfers file selection only.
+
+The workspace provides a preview, selection manifest, and direct copy or download of the generated context.
+
+### Repository DNA
+
+Open **Repository DNA** after loading a folder, dropping a repository, connecting a writable folder, or choosing the demo. It uses the files already loaded in the workspace.
+
+- Review eligible file and folder counts, nonblank source lines, detected tools, entry points, tests, routes, dependency counts, and parsing coverage.
+- Explore architecture, folder, file, and package graphs. Expand groups, search visible nodes, pan, zoom, fit, reset, or open the graph fullscreen. The searchable dependency list provides a keyboard-friendly alternative.
+- Select a file to inspect its symbols, imports, incoming and outgoing links, related tests, and estimated tokens. Preview its source or add it and its direct dependencies to Context Packer.
+- Switch the graph to **Footprint** to see where an agent went, once Agent Handoff has a starting point. **Mermaid** copies the map with its groups and colors.
+- Review evidence for circular imports, unresolved imports, large files, highly connected files, possible cross-layer coupling, and potentially unreferenced files.
+- Switch language distribution between eligible file count and nonblank source lines. Source lines include comments and exclude data and documentation files.
+
+JavaScript, JSX, TypeScript, and TSX use the bundled Babel parser for static imports, exports, functions, classes, and component candidates. Relative paths, index files, common TypeScript and JavaScript path mappings, and literal Vite aliases are supported. Static route detection covers common Express-style calls and Next.js app route handlers. Model detection covers Prisma models, common Mongoose and Sequelize declarations, and classes decorated with `Entity`.
+
+Other languages are identified by extension and receive metadata analysis. Configurations are read as syntax and are never executed. Dynamic targets, complex aliases, inherited compiler configurations, framework conventions, and runtime behavior may be missed. Classifications and related tests use heuristics. Unreferenced findings are tentative. Coverage is the percentage of all eligible files successfully parsed as JavaScript or TypeScript.
+
+Analysis runs in a local Web Worker and can be cancelled. Results are cached in memory for the current file set and ignore rules. Graphs group files and limit rendered nodes and edges. Repository contents and analysis results are not stored in browser storage or sent to a service. Imported code and its dependencies are never executed. Repository DNA requires JavaScript modules, Web Workers, and ResizeObserver.
+
+### Context Packer
+
+- Load a folder with the browser folder picker or drag and drop a repository into the window. RepoKit asks before it opens a dropped folder, and reads it in the browser without uploading it. Chrome and Edge also support opening a writable folder for direct config saves.
+- Review a searchable, collapsible file tree. Select files individually or by folder, and adjust the ignore patterns.
+- Ignored paths, known binary extensions, and files larger than 500 KB are filtered before their text is read.
+- Review the estimated token budget and heaviest selected files. Optionally strip comments, prepend generated or existing `AGENTS.md` instructions, and mask detected secrets.
+- Preview and copy or download the resulting XML or Markdown bundle.
+- Optionally enable exact `cl100k_base` token counts. The tokenizer is bundled locally and loaded on demand. It is exact for `cl100k_base` and an approximation for other tokenizers.
+
+### `AGENTS.md` Studio
+
+- Detect project stacks, scripts, config files, top-level folders, and an existing `AGENTS.md` from the loaded repository.
+- Select stack details, commands, coding rules, guardrails, and custom notes. The Markdown preview updates as you edit.
+- Copy or download the generated file, or save it into a connected folder in Chrome or Edge.
+- Save, apply, import, and export sanitized rule presets. Presets and selected preferences may be stored locally; repository contents are not.
+
+### MCP Studio
+
+- Build an MCP configuration using either the `mcpServers` root key (Claude Desktop and Cursor) or the `servers` root key (VS Code).
+- Add Filesystem, GitHub, Fetch / Docs, or Custom server templates and edit commands, arguments, and environment variable placeholders.
+- Import an existing `mcp.json` for review. The linter checks missing or duplicate names, missing commands, hard-coded secrets, and broad filesystem paths.
+- Preview, copy, or download `mcp.json`, or save it into a connected folder in Chrome or Edge.
+
+## Getting Started
+
+Install a recent Node.js release, then run:
+
+```bash
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Choose **Try Demo Project** to explore the workflows without selecting a folder.
+
+## Workspace Controls
+
+- **Search:** press **Ctrl+K** (**⌘K** on a Mac) on any page to find files, columns, env keys, prompts, and actions. **Enter** opens a result. **Ctrl+Enter** follows a column, key, or prompt.
+- **Follow one thing:** use the pin beside a database column, env key, or prompt. A bar in every suite then shows the files and screens that use it, and which other columns, keys, and prompts the same code uses. The column is marked in the diagram and Database Check, the key in Team .env, and the files in the tree and graph. **Limits** are those of the impact map: results come from static analysis.
+- **What left this page:** the paper-plane button counts the requests that carried something you typed or loaded, and lists every request RepoKit made, such as "3 prompts sent to OpenAI". It never shows what was sent. The list is kept in memory only, and also names any other site the browser contacted.
+- **Back and Forward** move between tools and suites. Addresses hold the name of the page only, never a project, file, or key name.
+- In LLM Prompt Manager, **Apply** beside a Database Check finding changes the JSON Schema for you. **Undo** or **Ctrl+Z** in the editor takes it back. The prompt text is not changed.
+- The Context Packer keeps the selected file count, token count, output format, and export actions together at the top of the workspace.
+- Output previews support text search, match navigation, line numbers, and line wrapping. Search is limited to the first 2,000 matches.
+- On desktop, drag the divider beside the repository tree to resize it. In the configuration workspaces, drag the divider between the editor and preview when both are visible. Focus a divider and use the arrow keys to resize it with the keyboard.
+- On smaller screens, use the **Editor** and **Preview** controls to switch panes in the configuration workspaces.
+
+## Development Checks
+
+```bash
+npm run lint
+node --test
+npm run build
+```
+
+For the browser workflow check, start **npm run dev** and run **npm run test:browser** in another terminal. The check requires installed Google Chrome and defaults to the local Vite server on port 5173. Set REPOKIT_URL to use another local server.
+
+The Node test runner covers the core logic, including preview search. There is no `npm test` script; use `node --test`.
+
+The production build writes static files to `dist/`. No server-side code is required. To deploy below a URL subpath, set Vite's `base` option in `vite.config.js`.
+
+The exact-tokenizer data is intentionally in a separate lazy chunk. Vite currently warns that this chunk exceeds its 500 KB minified chunk threshold; the build still succeeds. The tokenizer chunk is about 1.09 MB minified and 510 KB gzip in the current build.
+
+## Browser Support
+
+| Capability | Browser support |
+| --- | --- |
+| Folder selection and downloads | Browsers that support the `<input webkitdirectory>` attribute; downloads use browser file downloads |
+| Drag-and-drop folders | Browsers that expose `webkitGetAsEntry()` for dropped directory entries |
+| Direct folder open/save | Chromium browsers (Chrome and Edge) with the File System Access API |
+| Copy to clipboard | Requires browser clipboard support and the browser's normal clipboard permission rules |
+| Handoff ZIP export | Modern browsers with Blob downloads and JavaScript modules |
+
+Folder and clipboard APIs can behave differently across browsers. Direct folder writes are only offered where the File System Access API is available.
+
+## Privacy and File Handling
+
+- All repository parsing, secret scanning, bundle generation, and MCP linting run in the browser.
+- RepoKit does not send files or MCP environment values to a server and does not persist them in `localStorage`.
+- `localStorage` is used for lightweight preferences, theme selection, and sanitized `AGENTS.md` presets only.
+- The optional tokenizer uses locally bundled JavaScript data; it does not call a CDN or model API.
+- File processing stays in memory. Downloads use `Blob` URLs, copying uses `navigator.clipboard.writeText`, and folder writes use the browser's File System Access API when available.
+
+## Project Layout
+
+```text
+src/
+  components/   React views for the workspace workflows
+  context/      Shared workspace state and derived outputs
+  core/         Pure parsing, filtering, linting, and output-building logic
+    repository/ Repository DNA analysis, graph aggregation, and worker
+    smartContext/ Local retrieval and ranking
+    readiness/   Preparedness rules, scoring, reports, and audit worker
+    impact/      Dependency traversal, column/env/prompt tracing, impact graph, reports, and workers
+    handoff/     Handoff model, report import, document generation, scope check, and ZIP export
+  data/         Built-in presets and demo repository
+  hooks/        Workspace analysis, audit, and theme hooks
+tests/          Node tests for core logic
+```
