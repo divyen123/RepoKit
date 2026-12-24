@@ -108,9 +108,6 @@ Every added, edited, moved, or deleted file is then listed as **Protected**, **O
 
 All nine workspaces share the local repository and ignore rules. A separate AI Privacy Shield workspace is not available. Handoff drafts, staged reports, and starting points live in memory and are lost when the page closes or reloads, unless you saved the exported files. The browser asks before you leave a page with an open project or typed work.
 
-See the [Phase 7 implementation report](./HANDOFF_STUDIO_REPORT.md) for verification results and limitations.
-
-
 ### Change Impact Analyzer
 
 Open **Change Impact** with a repository loaded. Select up to 100 files or select one file and an exported symbol, choose a change type, set the traversal depth and limit, and run **Analyze Impact**. Related tests can be included. Mark any file for critical review manually.
