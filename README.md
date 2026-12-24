@@ -240,6 +240,7 @@ The exact-tokenizer data is intentionally in a separate lazy chunk. Vite current
 | Folder selection and downloads | Browsers that support the `<input webkitdirectory>` attribute; downloads use browser file downloads |
 | Drag-and-drop folders | Browsers that expose `webkitGetAsEntry()` for dropped directory entries |
 | Direct folder open/save | Chromium browsers (Chrome and Edge) with the File System Access API |
+| Install as an app | Chrome and Edge show an install icon in the address bar. Safari: **File > Add to Dock** on a Mac, **Share > Add to Home Screen** on an iPhone |
 | Copy to clipboard | Requires browser clipboard support and the browser's normal clipboard permission rules |
 | Handoff ZIP export | Modern browsers with Blob downloads and JavaScript modules |
 
@@ -251,11 +252,13 @@ Folder and clipboard APIs can behave differently across browsers. Direct folder 
 - RepoKit does not send files or MCP environment values to a server and does not persist them in `localStorage`.
 - `localStorage` is used for lightweight preferences, theme selection, and sanitized `AGENTS.md` presets only.
 - The optional tokenizer uses locally bundled JavaScript data; it does not call a CDN or model API.
+- After the first visit, the browser keeps a copy of RepoKit's own files (`public/sw.js`), so it opens without internet. Projects, secrets, and answers from the server are never part of that copy.
 - File processing stays in memory. Downloads use `Blob` URLs, copying uses `navigator.clipboard.writeText`, and folder writes use the browser's File System Access API when available.
 
 ## Project Layout
 
 ```text
+public/         App icons, install details, and the offline copy
 src/
   components/   React views for the workspace workflows
   context/      Shared workspace state and derived outputs

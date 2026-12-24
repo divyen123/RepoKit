@@ -31,7 +31,7 @@ export function SaasProvider({ children }) {
     setServerStatus('checking');
     setAuthError('');
     const found = await findServer((timeoutMs) => apiRequest('/api/health', { timeoutMs }), {
-      hosted: HOSTED,
+      hosted: HOSTED && navigator.onLine, // without internet there is nothing to wait for
       onWaking: () => setServerStatus('waking'),
     });
     if (found === 'offline') {
@@ -54,6 +54,13 @@ export function SaasProvider({ children }) {
     const timer = setTimeout(() => { void checkConnection(); }, 0);
     return () => clearTimeout(timer);
   }, [checkConnection]);
+
+  // The installed app can start without internet, so look again as soon as it is back.
+  useEffect(() => {
+    if (serverStatus !== 'offline') return undefined;
+    window.addEventListener('online', checkConnection);
+    return () => window.removeEventListener('online', checkConnection);
+  }, [serverStatus, checkConnection]);
 
   const login = useCallback(async ({ email, password }) => {
     setBusy(true);
