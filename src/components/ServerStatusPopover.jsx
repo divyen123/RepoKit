@@ -33,7 +33,9 @@ export default function ServerStatusPopover({ open, onToggle, containerRef, butt
     ? 'var(--ok-text)'
     : serverStatus === 'online'
       ? 'var(--warn-text)'
-      : 'var(--text-muted)';
+      : serverStatus === 'failing'
+        ? 'var(--err-text)'
+        : 'var(--text-muted)';
 
   const pillLabel = serverStatus === 'checking'
     ? 'Checking…'
@@ -41,9 +43,11 @@ export default function ServerStatusPopover({ open, onToggle, containerRef, butt
       ? 'Waking up…'
       : serverStatus === 'offline'
         ? 'Local'
-        : user
-          ? (activeProject?.name || 'Signed in')
-          : 'Server ready';
+        : serverStatus === 'failing'
+          ? 'Server problem'
+          : user
+            ? (activeProject?.name || 'Signed in')
+            : 'Server ready';
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
@@ -119,8 +123,12 @@ export default function ServerStatusPopover({ open, onToggle, containerRef, butt
 
           {(serverStatus === 'offline' || serverStatus === 'waking') && (
             <p className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-              <strong>Repository Hub</strong> stays 100% browser-only. Prompt Manager, Team .env, and DB Schema work in memory until the server is running.
+              <strong>Repository Hub</strong>, <strong>Outage Lab</strong>, <strong>Migration Rehearsal</strong> and <strong>Growth Lab</strong> stay 100% browser-only. Prompt Manager, Team .env, and DB Schema work in memory until the server is running.
             </p>
+          )}
+
+          {serverStatus === 'failing' && (
+            <p role="alert" className="mt-3 border-t border-[var(--border-subtle)] pt-3 text-[11px] text-[var(--err-text)]">{authError}</p>
           )}
 
           {serverStatus === 'online' && !user && (
@@ -217,7 +225,7 @@ export default function ServerStatusPopover({ open, onToggle, containerRef, butt
                     surfaceColor="var(--bg-elevated)"
                     highlightColor="var(--bg-hover)"
                   />
-                ) : (
+                ) : !authError && (
                   <p className="text-[11px] text-[var(--text-muted)]">No projects yet — create one below.</p>
                 )}
               </div>

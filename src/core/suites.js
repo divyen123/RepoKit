@@ -41,6 +41,36 @@ export const SUITES = [
     description:
       'Explore PostgreSQL tables and foreign keys on an interactive React Flow ER canvas paired with a CodeMirror 6 SQL editor, read-only queries, and inline column notes.',
   },
+  {
+    id: 'outage',
+    title: 'Outage Lab',
+    shortLabel: 'Outage Lab',
+    badge: 'Failure Map',
+    tone: 'explore',
+    icon: 'unplug',
+    description:
+      'Switch off the database, a service or the whole server on a live map of your app, and see which screens tell the user and which ones hide the failure.',
+  },
+  {
+    id: 'rehearsal',
+    title: 'Migration Rehearsal',
+    shortLabel: 'Migration Rehearsal',
+    badge: 'SQL Film',
+    tone: 'prompts',
+    icon: 'clapperboard',
+    description:
+      'Play your SQL migrations like a film. The tables change step by step, screens that still use an old column turn red, and you can try a change before you write it.',
+  },
+  {
+    id: 'growth',
+    title: 'Growth Lab',
+    shortLabel: 'Growth Lab',
+    badge: 'Row Counts',
+    tone: 'context',
+    icon: 'sprout',
+    description:
+      'Drag a slider from 100 rows to a million and see which routes get heavy, such as lists without a limit and lookups without an index. Switch a fix on to see how much it saves.',
+  },
 ];
 
 /** The tools inside Repository Hub, in the order the sidebar lists them. */

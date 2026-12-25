@@ -1167,6 +1167,10 @@ body:has(.rk-welcome[data-elevated="true"])::-webkit-scrollbar,
   text-align: left;
 }
 
+:is(.rk-suites-grid, .rk-about-suites-grid) > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .rk-about-grid {
   display: grid;
   width: 100%;
@@ -1360,6 +1364,7 @@ body:has(.rk-welcome[data-elevated="true"])::-webkit-scrollbar,
   .rk-suites-grid > li:nth-child(2) > .rk-glass-card { animation-delay: 200ms; }
   .rk-suites-grid > li:nth-child(3) > .rk-glass-card { animation-delay: 260ms; }
   .rk-suites-grid > li:nth-child(4) > .rk-glass-card { animation-delay: 320ms; }
+  .rk-suites-grid > li:nth-child(n + 5) > .rk-glass-card { animation-delay: 380ms; }
 }
 
 .rk-glass-card:hover {
@@ -1381,6 +1386,7 @@ body:has(.rk-welcome[data-elevated="true"])::-webkit-scrollbar,
   .rk-about-suites-grid > .rk-glass-card:nth-child(2) { animation-delay: 190ms; }
   .rk-about-suites-grid > .rk-glass-card:nth-child(3) { animation-delay: 240ms; }
   .rk-about-suites-grid > .rk-glass-card:nth-child(4) { animation-delay: 290ms; }
+  .rk-about-suites-grid > .rk-glass-card:nth-child(n + 5) { animation-delay: 340ms; }
 
   @supports (animation-delay: calc(sibling-index() * 0.1s)) {
     .rk-about-grid > .rk-glass-card {

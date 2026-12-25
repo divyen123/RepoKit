@@ -1,3 +1,4 @@
+/** Removes comments. A block comment leaves its line breaks, so line numbers stay the same. */
 export function stripSqlComments(sql) {
   let out = '';
   let i = 0;
@@ -24,9 +25,9 @@ export function stripSqlComments(sql) {
       continue;
     }
     if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < sql.length && !(sql[i] === '*' && sql[i + 1] === '/')) i += 1;
-      i += 2;
+      const end = sql.indexOf('*/', i + 2);
+      out += ` ${sql.slice(i, end < 0 ? sql.length : end).replace(/[^\n]/g, '')}`;
+      i = end < 0 ? sql.length : end + 2;
       continue;
     }
     if (ch === "'") inSingle = true;
@@ -142,7 +143,8 @@ export function withoutRollbacks(sql) {
   }).join('\n');
 }
 
-export const isRollbackFile = (path) => /(?:^|[/._-])down\.sql$/i.test(path);
+/** `1.down.sql`, `rollback.sql` and Flyway's `U1__name.sql` undo a migration. */
+export const isRollbackFile = (path) => /(?:^|[/._-])(?:down|undo|rollback|revert)\.sql$|(?:^|\/)U\d[\d._]*__[^/]*\.sql$/i.test(path);
 
 /** `public.status` and `"status"` are the same type. Quoted names keep their capitals. */
 export function typeName(raw) {

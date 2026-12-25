@@ -7,14 +7,19 @@ import { bindingNames, literal, nameOf, parseSource, readStaticConfig, readViteA
 // objects, and single API routes. The trace can then follow one route or function instead of
 // treating everything in a file as connected. Values from .env files are never kept.
 
-const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression',
+export const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression',
   'ObjectMethod', 'ClassMethod', 'ClassPrivateMethod']);
 const TYPES = new Set(['TSTypeAliasDeclaration', 'TSInterfaceDeclaration']);
 const VERBS = new Set(['get', 'post', 'put', 'patch', 'delete', 'options', 'head', 'all']);
-const ROUTER = /^(?:app|router|server|fastify|instance|\w*router)$/i;
+export const ROUTER = /^(?:app|router|server|fastify|instance|\w*router)$/i;
 const NAVIGATION = /^(?:navigate|push|replace|redirect|permanentRedirect|goto|resolve|join|startsWith|endsWith|includes|test|match)$/;
+/** Names of functions that send a request. An app's own ones often put a start such as `/api` before the path. */
+const SENDS = /(?<!pre)fetch|request|axios|api|http|ajax|swr|query|json|client|^(?:get|post|put|patch|delete|call|send)/i;
 const TABLE_CALLS = /^(?:from|table|into|join|leftJoin|innerJoin|rightJoin|fullJoin|update|insert|insertInto|selectFrom|updateTable|deleteFrom|knex|db|trx)$/;
-const SQL = /\b(?:select\s[\s\S]*\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|(?:create|alter)\s+table)\s/i;
+export const SQL = /\b(?:select\s[\s\S]*\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|(?:create|alter)\s+table)\s/i;
+const QUERIES = /\b(?:select|insert|update|delete|create|alter|where)\b/i;
+const KEEPS_TEXT = /^(?:join|map|filter|trim|concat|sql|raw|unsafe|ref|ident(?:ifier)?|escapeId)$/;
+const BLOCKS = new Set(['BlockStatement', 'StaticBlock', 'SwitchStatement', 'ClassBody']);
 const KEY_IN_TEXT = /\b[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b/g;
 const TOKENS = /^[\w.$*]+(?:(?:\s*,\s*|\s+as\s+)[\w.$*]+)*$/i;
 const PROMPT_NAME = /prompt(?:_?(?:text|template|message|body))?(?:_?v?\d+)?$/i;
@@ -34,7 +39,7 @@ export const normalizePrompt = (text) => text.replace(/\{\{[^}]*\}\}|\$\{[^}]*\}
 function createUnit(facts, name, line, extra = {}) {
   const unit = { path: facts.path, test: facts.test, name, line, parent: null, members: null, inner: null, kind: '', route: null, table: null,
     refs: new Map(), pairs: new Map(), props: new Map(), words: new Map(), env: new Map(), whole: new Map(), tables: new Map(), messages: new Map(),
-    sql: [], calls: [], loads: [], provides: [], environment: false, ...extra };
+    sql: [], pieces: null, calls: [], loads: [], provides: [], environment: false, ...extra };
   facts.units.push(unit);
   return unit;
 }
@@ -58,10 +63,10 @@ export function noteEnv(unit, name, line, alias = '') {
 }
 
 const lineOf = (node) => node.loc?.start.line || 1;
-const isMember = (node) => node?.type === 'MemberExpression' || node?.type === 'OptionalMemberExpression';
-const isCall = (node) => ['CallExpression', 'OptionalCallExpression', 'NewExpression'].includes(node?.type);
+export const isMember = (node) => node?.type === 'MemberExpression' || node?.type === 'OptionalMemberExpression';
+export const isCall = (node) => ['CallExpression', 'OptionalCallExpression', 'NewExpression'].includes(node?.type);
 
-function unwrap(node) {
+export function unwrap(node) {
   let value = node;
   while (['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'AwaitExpression', 'ParenthesizedExpression'].includes(value?.type)) {
     value = value.expression || value.argument;
@@ -69,24 +74,132 @@ function unwrap(node) {
   return value;
 }
 
-function propertyName(node) {
+export function propertyName(node) {
   return node.computed ? literal(node.property) : nameOf(node.property);
 }
 
 /** The last name of `a.b.c`, so `this.config.port` and `config.port` read the same. */
-function lastName(node) {
+export function lastName(node) {
   const value = unwrap(node);
   return value?.type === 'Identifier' ? value.name : isMember(value) ? propertyName(value) : null;
 }
 
 /** Text of a string, template or concatenation. Each inserted value becomes ":x". */
-function textOf(node) {
+export function textOf(node) {
   if (node?.type === 'TemplateLiteral') return node.quasis.map((q) => q.value.cooked ?? q.value.raw).join(':x');
   if (node?.type === 'BinaryExpression' && node.operator === '+') {
     const left = textOf(node.left), right = textOf(node.right);
     return left === null && right === null ? null : (left ?? ':x') + (right ?? ':x');
   }
   return literal(node);
+}
+
+/** What a value stands for. Of a function that only gives something back, that is what it gives back. */
+function meaningOf(node) {
+  const value = unwrap(node);
+  if (!FUNCTIONS.has(value?.type)) return value;
+  const [only, more] = value.body.type === 'BlockStatement' ? value.body.body : [{ type: 'ReturnStatement', argument: value.body }];
+  return only?.type === 'ReturnStatement' && !more ? unwrap(only.argument) : null;
+}
+
+/** `columns`, `this.columns` or `COLUMNS.list`. */
+function pathName(node) {
+  if (node?.type === 'Identifier') return node.name;
+  if (!isMember(node)) return null;
+  const owner = node.object.type === 'ThisExpression' ? 'this' : nameOf(node.object), key = node.property.type === 'PrivateName' ? nameOf(node.property.id) : propertyName(node);
+  return owner && key ? `${owner}.${key}` : null;
+}
+
+/**
+ * The texts and lists that a file gives a name, such as the columns that several queries share. Each comes with
+ * what it gets later: `where.push('status = $1')` or `sql += ' LIMIT 10'`.
+ */
+function namedTexts(program) {
+  const blocks = [program], around = new Map(), named = new Map(), starts = new Map(), found = [], later = [];
+  walk(program, (node) => {
+    if (BLOCKS.has(node.type)) blocks.push(node);
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+      const { name } = node.id, value = unwrap(node.init);
+      found.push([name, node, value]);
+      if (value?.type === 'ObjectExpression') for (const p of value.properties) if (p.type === 'ObjectProperty' && nameOf(p.key)) found.push([`${name}.${nameOf(p.key)}`, node, p.value]);
+    } else if (node.type === 'FunctionDeclaration' && node.id) found.push([node.id.name, node, node]);
+    else if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
+      for (const p of node.body.body) {
+        const key = p.value && !FUNCTIONS.has(p.type) && nameOf(p.key.type === 'PrivateName' ? p.key.id : p.key);
+        if (key) found.push([`this.${key}`, p, p.value], ...(p.static && node.id ? [[`${node.id.name}.${key}`, node, p.value]] : []));
+      }
+    } else if (node.type === 'AssignmentExpression' && (node.operator === '=' || node.operator === '+=')) later.push([pathName(node.left), node, [node.right], node.operator === '+=']);
+    else if (node.type === 'CallExpression' && isMember(node.callee) && propertyName(node.callee) === 'push') later.push([pathName(node.callee.object), node, node.arguments, true]);
+  });
+
+  // Each block knows the one around it, so the block of any place in the file is found fast.
+  const open = [];
+  for (const block of blocks.sort((x, y) => x.start - y.start || y.end - x.end)) {
+    while (open.length && open.at(-1).end <= block.start) open.pop();
+    around.set(block, open.at(-1) || null);
+    open.push(block);
+  }
+  function blockAt(node) {
+    let low = 0, high = blocks.length;
+    while (low < high) { const middle = (low + high) >> 1; if (blocks[middle].start <= node.start) low = middle + 1; else high = middle; }
+    let block = blocks[low - 1];
+    while (block && block.end < node.end) block = around.get(block);
+    return block || program;
+  }
+  /** What a name stands for at a place in the file. */
+  function find(name, node) {
+    for (let block = blockAt(node); block; block = around.get(block)) if (named.get(block)?.has(name)) return named.get(block).get(name);
+    return null;
+  }
+  for (const [name, node, value] of found) {
+    const block = blockAt(node), names = named.get(block) || new Map(), entry = { values: value ? [value] : [], added: [], pieces: null };
+    if (!names.has(name)) named.set(block, names.set(name, entry));
+    if (value) starts.set(value, names.get(name));
+  }
+  for (const [name, node, values, isAdded] of later.sort((x, y) => x[1].start - y[1].start)) {
+    const entry = name && find(name, node);
+    if (!entry) continue;
+    entry.values.push(...values);
+    if (isAdded) entry.added.push(...values);
+    else starts.set(unwrap(values[0]), entry);
+  }
+  return { find, addedTo: (node) => starts.get(node)?.added || [] };
+}
+
+/**
+ * A text in pieces, each with the line it is written on. Names that the file gives a text are filled in. A piece
+ * with a `name` is left open, because another file can hold that text. `room` limits the work for one text.
+ */
+function piecesOf(node, texts, room = { left: 1000 }) {
+  const value = meaningOf(node), line = value ? lineOf(value) : 1, open = [{ text: ':x', line }];
+  const all = (nodes, between) => nodes.flatMap((item, i) => [...(i && between ? [{ text: between, line: lineOf(item) }] : []), ...piecesOf(item, texts, room)]);
+  if (!value || --room.left < 0) return open;
+  if (literal(value) !== null) return [{ text: literal(value), line }];
+  if (value.type === 'TemplateLiteral') return value.quasis.flatMap((part, i) => [{ text: part.value.cooked ?? part.value.raw, line: lineOf(part) }, ...(value.expressions[i] ? piecesOf(value.expressions[i], texts, room) : [])]);
+  if (value.type === 'TaggedTemplateExpression') return piecesOf(value.quasi, texts, room);
+  if (value.type === 'BinaryExpression' && value.operator === '+') return all([value.left, value.right], '');
+  if (value.type === 'ConditionalExpression') return all([value.consequent, value.alternate], ' ');
+  if (value.type === 'LogicalExpression') return all(value.operator === '&&' ? [value.right] : [value.left, value.right], ' ');
+  if (value.type === 'ArrayExpression') return all(value.elements.filter(Boolean), ', ');
+  if (value.type === 'SpreadElement') return piecesOf(value.argument, texts, room);
+  const name = pathName(value);
+  if (name) {
+    const known = texts.find(name, value);
+    if (!known) return [{ ...open[0], name }];
+    if (!known.pieces) {
+      const own = { left: 1000 };
+      known.pieces = open; // For a text that is added to itself.
+      known.pieces = known.values.flatMap((item, i) => [...(i ? [{ text: ' ', line: lineOf(item) }] : []), ...piecesOf(item, texts, own)]);
+    }
+    room.left -= known.pieces.length;
+    return known.pieces;
+  }
+  if (!isCall(value)) return open;
+  const callee = lastName(value.callee);
+  // `COLUMNS.map((c) => `o.${c}`).join(', ')`, `sql(columns)` and `sql.raw(text)` put what they are given into the text.
+  if (isMember(value.callee) && KEEPS_TEXT.test(callee)) return all([value.callee.object, ...value.arguments], ' ');
+  if (value.callee.type !== 'Identifier') return open;
+  return KEEPS_TEXT.test(callee) ? all(value.arguments, ' ') : piecesOf(value.callee, texts, room);
 }
 
 export function cleanPath(text) {
@@ -100,7 +213,7 @@ function handlerLike(node) {
 }
 
 /** `app.get('/x', handler)`, `router.route('/x').get(handler)` and `app.route({ method, url, handler })`. */
-function routeOf(node) {
+export function routeOf(node) {
   if (!isCall(node) || !isMember(node.callee)) return null;
   const verb = propertyName(node.callee), args = node.arguments;
   if (verb === 'route' && ROUTER.test(lastName(node.callee.object) || '') && args[0]?.type === 'ObjectExpression') {
@@ -119,8 +232,19 @@ function routeOf(node) {
     ? { method: verb.toUpperCase(), path } : null;
 }
 
-function objectValue(object, key) {
+export function objectValue(object, key) {
   return object.properties.find((p) => p.type === 'ObjectProperty' && !p.computed && nameOf(p.key) === key)?.value;
+}
+
+/** The method of a request such as `axios.post(path)` or `fetch(path, { method })`, or null if it is not written there. */
+export function requestMethod(node) {
+  const name = lastName(node.callee) || '', options = node.arguments.slice(1);
+  const method = VERBS.has(name) && name !== 'all' ? name.toUpperCase() : 'GET';
+  if (method !== 'GET' || name === 'get' || !options.length) return method;
+  const objects = options.filter((o) => o.type === 'ObjectExpression');
+  const declared = objects.map((o) => objectValue(o, 'method')).find(Boolean);
+  const open = objects.length !== options.length || objects.some((o) => o.properties.some((p) => p.type === 'SpreadElement'));
+  return declared ? literal(declared)?.toUpperCase() ?? null : open ? null : 'GET';
 }
 
 /** File-based API routes: Next.js `app` and `pages/api`, and SvelteKit `+server`. */
@@ -217,7 +341,7 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
   const { program } = parseSource(content, parsePath);
   const environment = envNames(program);
   const done = new Set();
-  const root = createUnit(facts, '', 1);
+  const root = createUnit(facts, '', 1), texts = namedTexts(program), hasQueries = QUERIES.test(content);
   const target = (source) => (source === null ? null : resolve(source.replace(/\?\w+$/, '')));
 
   function addPrompt(unit, name, node, minimum = 6) {
@@ -226,33 +350,34 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     facts.prompts.push({ name, line: lineOf(node), unit, text: normalizePrompt(text) });
   }
 
+  /** Notes a query, also one that is put together from several texts, and says whether it is one. */
+  function readSql(node, unit) {
+    const text = literal(node), more = hasQueries ? texts.addedTo(node) : [];
+    if (!hasQueries || (text !== null && !more.length && !QUERIES.test(text))) return false;
+    const line = lineOf(node), pieces = [...piecesOf(node, texts), ...more.flatMap((item) => [{ text: ' ', line }, ...piecesOf(item, texts)])];
+    const isQuery = SQL.test(`${pieces.map((piece) => piece.text).join('')} `);
+    // The start of a query can come from another file: `${SELECT_ORDERS} WHERE id = $1`.
+    if (isQuery || pieces.some((piece) => facts.imports.has(piece.name?.split('.')[0]))) unit.sql.push({ pieces, line });
+    return isQuery;
+  }
+
   function readTexts(node, unit) {
-    const text = textOf(node), line = lineOf(node);
-    if (text === null || !text.trim()) return;
+    const text = textOf(node), line = lineOf(node), isQuery = text !== null && readSql(node, unit);
+    if (!text?.trim()) return;
     const route = cleanPath(text);
     if (route) unit.calls.push({ path: route, method: null, line });
-    if (SQL.test(text + ' ')) unit.sql.push({ text, line });
-    else if (text.length < 200 && TOKENS.test(text)) {
+    if (!isQuery && text.length < 200 && TOKENS.test(text)) {
       for (const word of text.split(/[\s,.]+/)) note(unit.words, word, line);
-    } else for (const key of text.match(KEY_IN_TEXT) || []) note(unit.messages, key, line);
+    } else if (!isQuery) for (const key of text.match(KEY_IN_TEXT) || []) note(unit.messages, key, line);
     if (PROMPT_REFERENCE.test(text)) note(unit.words, text.split('/').at(-1), line);
   }
 
-  /** A request such as `fetch(path, { method })` or `axios.post(path)`. */
+  /** A request such as `fetch(path, { method })` or `axios.post(path)`. It is open when more can come before the path. */
   function readRequest(node, unit) {
-    const first = node.arguments[0], route = cleanPath(textOf(first)), name = lastName(node.callee) || '';
+    const first = node.arguments[0], text = textOf(first), route = cleanPath(text), name = lastName(node.callee) || '';
     if (!route) return;
     done.add(first);
-    if (NAVIGATION.test(name)) return;
-    const options = node.arguments.slice(1);
-    let method = VERBS.has(name) && name !== 'all' ? name.toUpperCase() : 'GET';
-    if (method === 'GET' && name !== 'get' && options.length) {
-      const objects = options.filter((o) => o.type === 'ObjectExpression');
-      const declared = objects.map((o) => objectValue(o, 'method')).find(Boolean);
-      const open = objects.length !== options.length || objects.some((o) => o.properties.some((p) => p.type === 'SpreadElement'));
-      method = declared ? literal(declared)?.toUpperCase() ?? null : open ? null : 'GET';
-    }
-    unit.calls.push({ path: route, method, line: lineOf(node) });
+    if (!NAVIGATION.test(name)) unit.calls.push({ path: route, method: requestMethod(node), line: lineOf(node), isOpen: text.startsWith(':x') || (name !== 'fetch' && SENDS.test(name)) });
   }
 
   function readCall(node, unit) {
@@ -268,6 +393,7 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     const text = literal(args[0]);
     if (text && TABLE_CALLS.test(name || '') && nameOf(callee.object) !== 'Array') note(unit.tables, text.split(/\s/)[0].split('.').at(-1), line);
     if (isMember(callee)) readWholeRows(node, unit, name, line);
+    if (isMember(callee) && name === 'join') readSql(node, unit);
     if (args.length && !/^(?:use|route|register)$/.test(name || '')) readRequest(node, unit);
     else if (cleanPath(literal(args[0]))) done.add(args[0]);
   }
@@ -364,7 +490,7 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
         if (message && (role === 'system' || role === 'developer')) addPrompt(unit, `${role} message`, message);
         const url = ['url', 'path', 'endpoint'].map((key) => objectValue(node, key)).find((value) => cleanPath(textOf(value)));
         const method = objectValue(node, 'method');
-        if (url && method) { unit.calls.push({ path: cleanPath(textOf(url)), method: literal(method)?.toUpperCase() ?? null, line }); done.add(url); }
+        if (url && method) { unit.calls.push({ path: cleanPath(textOf(url)), method: literal(method)?.toUpperCase() ?? null, line, isOpen: true }); done.add(url); }
       }
       if (node.type === 'JSXElement' || node.type === 'JSXFragment') facts.screen = true;
       if (node.type === 'JSXOpeningElement') {
@@ -435,6 +561,12 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     return unit;
   }
 
+  /** The text that other files get when they import a name, if it has any. */
+  function sharedPieces(node) {
+    const pieces = piecesOf(node, texts);
+    return pieces.some((piece) => piece.name || piece.text !== ':x') ? pieces : null;
+  }
+
   function readDeclarator(node, owner, names, scope) {
     const init = unwrap(node.init);
     const source = isCall(init) && nameOf(init.callee) === 'require' ? literal(init.arguments[0]) : null;
@@ -448,6 +580,7 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     const unit = declare(first, node, names, owner, FUNCTIONS.has(init?.type) ? 'function' : '');
     for (const name of rest) names.set(name, unit);
     unit.environment = !owner && environment.has(first);
+    if (!owner && node.id.type === 'Identifier') unit.pieces = sharedPieces(node.id);
     if (first && PROMPT_NAME.test(first)) addPrompt(unit, first, node.init);
     if (node.id.type !== 'Identifier') visit({ type: 'VariableDeclarator', id: node.id, init: node.init, loc: node.loc }, unit, scope);
     else {
@@ -472,6 +605,7 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     if (node.type === 'VariableDeclaration') { for (const d of node.declarations) readDeclarator(d, owner, names, scope); return; }
     const unit = declare(node.id?.name || fallback, node, names, owner,
       TYPES.has(node.type) ? 'type' : node.type === 'FunctionDeclaration' ? 'function' : '');
+    if (!owner && node.type === 'FunctionDeclaration') unit.pieces = sharedPieces(node);
     if (FUNCTIONS.has(node.type)) { visit(node, unit, scope); promptFunction(node.id?.name, node, unit); }
     else for (const child of children(node)) if (child !== node.id) visit(child, unit, scope);
   }
@@ -491,7 +625,11 @@ export function scanScript(content, path, resolve = () => null, parsePath = path
     const name = nameOf(left.object) === 'exports' || (isMember(left.object) && propertyName(left.object) === 'exports') ? propertyName(left) : null;
     if (!name) return false;
     facts.exports.set(name, { local: right.type === 'Identifier' ? right.name : name });
-    if (right.type !== 'Identifier') readValue(right, declare(name, node, facts.names, null), facts.names, null);
+    if (right.type !== 'Identifier') {
+      const unit = declare(name, node, facts.names, null);
+      unit.pieces = sharedPieces(right);
+      readValue(right, unit, facts.names, null);
+    }
     return true;
   }
 

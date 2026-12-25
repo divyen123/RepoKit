@@ -1,9 +1,10 @@
 import { Database, Plus, RefreshCw, Save } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import GlideSelect from '../../components/GlideSelect.jsx';
 import { useSaas } from '../../context/useSaas.js';
 import { apiRequest } from '../../core/apiClient.js';
 
+/** The saved connections of one project. Give it the project as its key, so that each project starts with a new panel. */
 export default function LiveDbPanel({
   onIntrospected,
   onConnectionChange,
@@ -18,13 +19,20 @@ export default function LiveDbPanel({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const isOpen = useRef(true); // false once another project is open, so a late answer cannot end up in that one
 
   const projectId = activeProject?.id;
+
+  useEffect(() => {
+    isOpen.current = true;
+    return () => { isOpen.current = false; };
+  }, []);
 
   const loadConnections = useCallback(async () => {
     if (!projectId) return;
     try {
       const res = await apiRequest(`/api/projects/${projectId}/db/connections`);
+      if (!isOpen.current) return;
       const list = Array.isArray(res?.connections) ? res.connections : [];
       setConnections(list);
       if (list.length > 0 && !activeConnectionId) {
@@ -70,6 +78,7 @@ export default function LiveDbPanel({
         method: 'POST',
         body: { name: name.trim(), connectionUrl: url.trim(), sslRequired: false },
       });
+      if (!isOpen.current) return;
       setConnections((prev) => [...prev, res.connection]);
       onConnectionChange?.(res.connection.id);
       setName('');
@@ -91,6 +100,7 @@ export default function LiveDbPanel({
       const res = await apiRequest(`/api/projects/${projectId}/db/connections/${activeConnectionId}/introspect`, {
         method: 'POST',
       });
+      if (!isOpen.current) return;
       onIntrospected?.(res.schema, res.notes || []);
       setMsg(`Introspected ${res.schema.tables.length} table(s) and ${res.schema.relations.length} foreign key(s).`);
     } catch (error) {

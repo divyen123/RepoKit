@@ -106,6 +106,79 @@ describe('impact map: database columns', () => {
   });
 });
 
+describe('impact map: queries in pieces', () => {
+  const TABLES = 'CREATE TABLE orders (id int, total_amount int, note_text text, city_name text, tax_code text);\nCREATE TABLE refunds (id int, note_text text);\n';
+  /** The columns that `server/a.js` asks for, each with its line, as in `orders.total_amount:2`. */
+  function asked(content, others = {}) {
+    const { index } = project({ 'db/1.sql': TABLES, 'server/a.js': content, ...others });
+    const columns = [...index.targets.values()].filter((target) => target.kind === 'column');
+    return [...new Set(columns.flatMap((target) => target.uses.filter((use) => use.unit.path === 'server/a.js').map((use) => `${target.label}:${use.line}`)))].sort();
+  }
+
+  it('fills in the names a file gives to texts and lists', () => {
+    const lines = ['total_amount', 'note_text', 'city_name', 'tax_code', 'id', 'id', 'id', 'id', 'id', 'id', 'id'].map((name) => `  '${name}, ' +`).join('\n');
+    assert.deepEqual(asked(`const sql = 'SELECT ' +\n${lines}\n  'id FROM orders';\n`), ['orders.city_name:4', 'orders.id:6', 'orders.note_text:3', 'orders.tax_code:5', 'orders.total_amount:2']);
+    assert.deepEqual(asked("const BASE = ['id'];\nconst ALL = [...BASE, 'total_amount'];\ndb.query(`SELECT ${ALL.map((c) => `o.${c}`).join(', ')} FROM orders o`);\n"), ['orders.id:1', 'orders.total_amount:2']);
+    assert.deepEqual(asked("const cols = sql`id`;\nconst more = ['tax_code'];\nsql`SELECT ${cols}, ${sql(more)}, ${sql.raw('city_name')} FROM orders`;\n"), ['orders.city_name:3', 'orders.id:1', 'orders.tax_code:2']);
+    assert.deepEqual(asked("const cols = (o) => `${o}.total_amount`;\nfunction more(o) {\n  return `${o}.tax_code`;\n}\ndb.query(`SELECT ${cols('o')}, ${more('o')} FROM orders o`);\n"), ['orders.tax_code:3', 'orders.total_amount:1']);
+    assert.deepEqual(asked("class Orders {\n  columns = 'total_amount';\n  static OPEN = 'city_name IS NULL';\n  #tax = 'tax_code';\n  list() { return db.query(`SELECT ${this.columns}, ${this.#tax} FROM orders WHERE ${Orders.OPEN}`); }\n}\n"), ['orders.city_name:3', 'orders.tax_code:4', 'orders.total_amount:2']);
+    assert.deepEqual(asked("const COLUMNS = { short: 'id', long: 'id, tax_code' };\ndb.query(`SELECT ${COLUMNS.short} FROM orders`);\n"), ['orders.id:1']);
+    assert.deepEqual(asked("function a() {\n  const cols = 'total_amount';\n  return db.query(`SELECT ${cols} FROM orders`);\n}\nfunction b() {\n  const cols = 'note_text';\n  return db.query(`SELECT ${cols} FROM refunds`);\n}\n"), ['orders.total_amount:2', 'refunds.note_text:6']);
+  });
+
+  it('adds what a query gets later', () => {
+    assert.deepEqual(asked("const where = ['id > 0'];\nif (city) where.push('city_name = $1');\ndb.query(`SELECT tax_code FROM orders WHERE ${where.join(' AND ')}`);\n"), ['orders.city_name:2', 'orders.id:1', 'orders.tax_code:3']);
+    assert.deepEqual(asked("let where = '';\nif (city) where = 'WHERE city_name = $1';\ndb.query(`SELECT id FROM orders ${where}`);\n"), ['orders.city_name:2', 'orders.id:3']);
+    assert.deepEqual(asked("let sql = '';\nsql += 'SELECT id ';\nsql += 'FROM orders ';\nif (city) sql += 'WHERE city_name = $1';\ndb.query(sql);\n"), ['orders.city_name:4', 'orders.id:2']);
+    assert.deepEqual(asked("db.query(['SELECT id', 'FROM orders', 'WHERE city_name = $1'].join(' '));\n"), ['orders.city_name:1', 'orders.id:1']);
+    // Two queries for one name stay two queries, and a text that is added to itself does not go on forever.
+    assert.deepEqual(asked("let sql = 'SELECT total_amount FROM orders';\nif (refunds) sql = 'SELECT note_text FROM refunds';\ndb.query(sql);\n"), ['orders.total_amount:1', 'refunds.note_text:2']);
+    assert.deepEqual(asked("let sql = 'SELECT id FROM orders';\nsql += `${sql} ${sql}`;\nsql += sql + sql;\ndb.query(sql + ' WHERE city_name = 1');\n"), ['orders.city_name:4', 'orders.id:1']);
+    assert.deepEqual(asked("const label = 'Select a city from the list';\nconst text = `Update ${label} of total_amount`;\nconst keys = ['total_amount', 'tax_code'];\n"), []);
+  });
+
+  it('takes texts from other files, and follows only the query that uses them', () => {
+    const list = { 'server/cols.js': "export const COLS = [\n  'id',\n  'total_amount',\n].join(', ');\nexport const BASE = 'SELECT id FROM orders';\n" };
+    assert.deepEqual(asked("import { COLS } from './cols.js';\ndb.query(`SELECT ${COLS} FROM orders`);\n", list), ['orders.id:2', 'orders.total_amount:2']);
+    assert.deepEqual(asked("const cols = require('./cols.js');\ndb.query(`SELECT ${cols.COLS} FROM orders`);\n", list), ['orders.id:2', 'orders.total_amount:2']);
+    assert.deepEqual(asked("import { BASE } from './cols.js';\ndb.query(`${BASE} WHERE city_name = $1`);\n", list), ['orders.city_name:2', 'orders.id:2']);
+    const page = (name) => `export default function ${name}() { const rows = useFetch('/api/${name.toLowerCase()}'); return <p>{rows.id}</p>; }\n`;
+    const app = project({ 'db/1.sql': TABLES, 'server/cols.js': "export const NOTES = 'note_text';\n", 'web/Orders.jsx': page('Orders'), 'web/Refunds.jsx': page('Refunds'),
+      'server/a.js': "import { NOTES } from './cols.js';\napp.get('/api/orders', (q, r) => db.query(`SELECT id, ${NOTES} FROM orders`));\napp.get('/api/refunds', (q, r) => db.query(`SELECT id, ${NOTES} FROM refunds`));\n" });
+    assert.deepEqual(app.index.targets.get('column:orders.note_text').uses.map((use) => `${use.unit.path}:${use.line} ${use.text}`), ['server/a.js:2 names orders.note_text in SQL', 'server/cols.js:1 names orders.note_text for a query']);
+    assert.deepEqual([app.screens(column('orders', 'id')), app.screens(column('refunds', 'id'))], [['web/Orders.jsx'], ['web/Refunds.jsx']]);
+    assert.ok(app.paths(column('orders', 'note_text')).includes('server/cols.js'));
+  });
+
+  it('does not take the words of an upsert or a lock for a table', () => {
+    const tables = `${TABLES}CREATE TABLE of (id int, o int);\n`;
+    assert.deepEqual(asked("db.query('SELECT o.id FROM orders o FOR UPDATE OF o');\ndb.query('INSERT INTO orders (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET tax_code = 1');\n", { 'db/1.sql': tables }), ['orders.id:1', 'orders.tax_code:2']);
+  });
+});
+
+describe('impact map: requests', () => {
+  it('finds the route behind a helper that adds the start of each path', () => {
+    const page = (name, call) => `import { apiRequest, http } from './api.js';\nexport default function ${name}() { const rows = ${call}; return <p>{rows.total_amount}</p>; }\n`;
+    const app = project({
+      'db/1.sql': 'CREATE TABLE orders (id int, total_amount int);\nCREATE TABLE drafts (id int, draft_total int);\n',
+      'server/orders.js': "const router = require('express').Router();\nrouter.get('/', (q, r) => db.query('SELECT total_amount FROM orders'));\nmodule.exports = router;\n",
+      'server/admin.js': "const router = require('express').Router();\nrouter.get('/orders', (q, r) => db.query('SELECT draft_total FROM drafts'));\nmodule.exports = router;\n",
+      'server/app.js': "const app = require('express')();\napp.use('/api/orders', require('./orders.js'));\napp.use('/api/admin', require('./admin.js'));\n",
+      'web/api.js': "import axios from 'axios';\nexport const apiRequest = (path) => fetch(`${BASE}${path}`);\nexport const http = axios.create({ baseURL: '/api' });\n",
+      'web/Helper.jsx': page('Helper', "apiRequest('/orders')"),
+      'web/Client.jsx': page('Client', "http.get('/orders')"),
+      'web/Full.jsx': page('Full', "fetch('/api/orders')"),
+      // These name a page or another address, not the route.
+      'web/Written.jsx': page('Written', "fetch('/orders')"),
+      'web/Menu.jsx': page('Menu', "() => navigate('/orders')"),
+      'web/Link.jsx': 'export default function Link({ total_amount }) { return <a href="/orders">{total_amount}</a>; }\n',
+    });
+    assert.deepEqual(app.screens(column('orders', 'total_amount')), ['web/Client.jsx', 'web/Full.jsx', 'web/Helper.jsx']);
+    // The route with the shortest start is the one that is meant.
+    assert.deepEqual(app.screens(column('drafts', 'draft_total')), []);
+  });
+});
+
 describe('impact map: env keys', () => {
   const CONFIG_APP = {
     'server/config.js': "export function loadConfig(env = process.env) {\n  if (!env.MASTER_KEY) throw new Error('MASTER_KEY is required');\n  return { masterKey: env.MASTER_KEY, port: Number(env.PORT || 3001) };\n}\n",

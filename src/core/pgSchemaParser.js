@@ -1,4 +1,4 @@
-import { applySchemaChanges, nameChecks, readColumn, readForeignKey, takeChecks } from './pgSchemaChanges.js';
+import { applySchemaChanges, nameChecks, readColumn, readForeignKey, TABLE_NAME, takeChecks } from './pgSchemaChanges.js';
 import {
   findMatchingParen, isRollbackFile, splitQualifiedName, splitTopLevelCommas, stripSqlComments, unquoteIdent, withoutRollbacks,
 } from './sqlText.js';
@@ -100,19 +100,14 @@ export function sqlFromRepo(files) {
   return findSqlPaths(files).map((path) => `-- ${path}\n${files[path]?.content || ''}`).join('\n\n');
 }
 
-/**
- * Parses PostgreSQL CREATE TABLE, CREATE TYPE, ALTER, and COMMENT ON statements
- * into normalized table nodes, enum values, and foreign-key relation edges.
- */
-export function parsePostgresSchema(sqlText = '', { applyChanges = true } = {}) {
-  const cleaned = stripSqlComments(withoutRollbacks(sqlText));
+/** Reads every CREATE TABLE in a script that has no comments left. */
+export function readTables(cleaned) {
   const tableMap = new Map();
   const relations = [];
   const warnings = [];
   const createdAt = new Map();
-  const enums = {};
 
-  const createRe = /CREATE\s+(?:UNLOGGED\s+|TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[\w$]+"?(?:\."?[\w$]+"?)?)\s*\(/gi;
+  const createRe = new RegExp(`CREATE\\s+(?:UNLOGGED\\s+|TEMP(?:ORARY)?\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${TABLE_NAME})\\s*\\(`, 'gi');
   let match;
   while ((match = createRe.exec(cleaned)) !== null) {
     const openIdx = match.index + match[0].length - 1;
@@ -146,7 +141,7 @@ export function parsePostgresSchema(sqlText = '', { applyChanges = true } = {}) 
         table.checks.push(...takeChecks(entry).checks);
         continue;
       }
-      if (/^(?:CONSTRAINT\s+"?[\w$]+"?\s+)?(?:UNIQUE|EXCLUDE)\b/.test(upper)) {
+      if (/^(?:CONSTRAINT\s+"?[\w$]+"?\s+)?(?:UNIQUE|EXCLUDE)\b|^LIKE\s|^(?:FULLTEXT\s+|SPATIAL\s+)?(?:KEY|INDEX)\s+"[^"]+"\s*\(/.test(upper)) {
         continue;
       }
       readColumn(entry, table, relations);
@@ -164,14 +159,24 @@ export function parsePostgresSchema(sqlText = '', { applyChanges = true } = {}) 
     createdAt.set(id, match.index);
     tableMap.set(id, table);
   }
+  return { tableMap, relations, warnings, createdAt };
+}
+
+/**
+ * Parses PostgreSQL CREATE TABLE, CREATE TYPE, ALTER, and COMMENT ON statements
+ * into normalized table nodes, enum values, and foreign-key relation edges.
+ */
+export function parsePostgresSchema(sqlText = '', { applyChanges = true } = {}) {
+  const cleaned = stripSqlComments(withoutRollbacks(sqlText));
+  const { tableMap, relations, warnings, createdAt } = readTables(cleaned);
+  const enums = {};
+  let match;
 
   if (applyChanges) applySchemaChanges(cleaned, { tableMap, relations, enums, createdAt });
 
-  // Mark inline foreign keys from table-level constraints too
-  for (const rel of relations) {
-    const srcTable = tableMap.get(rel.fromTable);
-    const col = srcTable?.columns.find((c) => c.name === rel.fromColumn);
-    if (col) col.foreignKey = true;
+  // A foreign key can sit in the column, in the table or in a later ALTER TABLE, and can be dropped again.
+  for (const table of tableMap.values()) {
+    for (const col of table.columns) col.foreignKey = relations.some((rel) => rel.fromTable === table.id && rel.fromColumn === col.name);
   }
 
   // Parse COMMENT ON TABLE / COLUMN

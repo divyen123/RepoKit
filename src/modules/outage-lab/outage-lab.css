@@ -1,0 +1,176 @@
+/* Outage Lab. Green and red are only used for screens and for routes that hide a failure, so they always mean the same. */
+
+.rk-outage { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+.rk-outage-summary { min-width: 0; flex: 1 1 18rem; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; text-wrap: pretty; }
+.rk-outage .rk-dna-button, .rk-outage .rk-cta { display: inline-flex; align-items: center; gap: 6px; }
+.rk-outage :is(.rk-dna-button, .rk-cta) > svg { width: 14px; height: 14px; }
+.rk-outage .rk-dna-button[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); }
+
+.rk-outage-notice {
+  display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+  padding: 7px 18px; border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); font-size: 0.78rem;
+}
+
+.rk-outage-body { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.rk-outage-body > aside { min-height: 0; overflow: auto; background: var(--bg-card); }
+.rk-outage-canvas { min-width: 0; min-height: 0; background: var(--bg-base); }
+@media (max-width: 1023px) { .rk-outage-body[data-view="map"] > aside { display: none; } }
+@media (min-width: 1024px) {
+  .rk-outage-body[data-view="map"] { grid-template-columns: minmax(0, 1fr) 390px; }
+  .rk-outage-body[data-view="map"] > aside { border-left: 1px solid var(--border-subtle); }
+  .rk-outage-body[data-view="list"] .rk-outage-panel { max-width: 760px; margin-inline: auto; }
+}
+
+/* The breaker: a rocker that is pressed at the top while the part is on. */
+.rk-breaker {
+  position: relative; width: 28px; height: 44px; flex: none; padding: 3px; border: 1px solid var(--border-strong); border-radius: 7px;
+  background: var(--bg-base); box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.rk-breaker::before { content: ""; position: absolute; inset: -9px -8px; } /* more room for a finger */
+.rk-breaker-plate {
+  position: relative; display: block; height: 100%; border-radius: 4px; background: linear-gradient(180deg, var(--bg-hover) 0 50%, var(--bg-panel) 50% 100%);
+  box-shadow: 0 1px 0 var(--border-strong); transform-origin: center; transition: background 160ms ease;
+}
+.rk-breaker-plate::before, .rk-breaker-plate::after { content: ""; position: absolute; left: 50%; translate: -50% 0; transition: background 160ms ease, border-color 160ms ease; }
+.rk-breaker-plate::before { top: 6px; width: 2px; height: 8px; border-radius: 1px; background: var(--ok-text); }
+.rk-breaker-plate::after { bottom: 6px; width: 8px; height: 8px; border: 2px solid var(--border-strong); border-radius: 50%; }
+.rk-breaker[aria-checked="false"] { border-color: var(--err-border); background: var(--err-bg); }
+.rk-breaker[aria-checked="false"] .rk-breaker-plate { background: linear-gradient(180deg, var(--bg-panel) 0 50%, var(--bg-hover) 50% 100%); box-shadow: 0 -1px 0 var(--border-strong); }
+.rk-breaker[aria-checked="false"] .rk-breaker-plate::before { background: var(--border-strong); }
+.rk-breaker[aria-checked="false"] .rk-breaker-plate::after { border-color: var(--err-text); }
+
+/* The small window that shows what the user sees. */
+.rk-mini { flex: none; overflow: visible; }
+.rk-mini-frame { fill: var(--bg-base); stroke: var(--border-strong); stroke-width: 1.5; }
+.rk-mini-bar { stroke: var(--border-subtle); stroke-width: 1.5; }
+.rk-mini-line { stroke: var(--text-muted); stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; }
+.rk-mini-alert { fill: var(--ok-text); }
+.rk-mini-alert-text { stroke: var(--ok-solid-text); stroke-width: 2.5; stroke-linecap: round; }
+.rk-mini-blank { fill: none; stroke: var(--err-text); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.75; }
+.rk-mini-unknown { fill: var(--warn-text); font-size: 17px; font-weight: 700; text-anchor: middle; }
+.rk-mini[data-state="shows"] .rk-mini-frame { stroke: var(--ok-text); }
+.rk-mini[data-state="hides"] .rk-mini-frame { stroke: var(--err-text); }
+.rk-mini[data-state="unsure"] .rk-mini-frame { stroke: var(--warn-text); }
+
+/* Nodes. The map library ignores the mouse on nodes that cannot be dragged, so it is let through again here. */
+.rk-outage-node {
+  display: flex; pointer-events: all; width: 100%; height: 100%; align-items: center; gap: 8px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--bg-card); color: var(--text-primary); text-align: left; cursor: default; transition: border-color 200ms ease, background 200ms ease, opacity 200ms ease;
+}
+.rk-outage-node[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent); }
+.rk-outage-node > .rk-breaker { margin-right: 11px; }
+.rk-outage-node[data-state="off"] { border-style: dashed; border-color: var(--err-text); background: var(--bg-panel); }
+.rk-outage-node[data-state="off"] strong { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rk-outage-node.is-screen[data-state="hides"] { border-color: var(--err-text); background: linear-gradient(var(--err-bg), var(--err-bg)), var(--bg-card); }
+.rk-outage-node.is-screen[data-state="shows"] { border-color: var(--ok-border); }
+.rk-outage-node.is-screen[data-state="unsure"] { border-color: var(--warn-border); }
+.rk-outage-node.is-routes { display: block; }
+.rk-outage-main { display: flex; min-width: 0; flex: 1; align-items: center; gap: 10px; align-self: stretch; padding: 0 4px 0 11px; border-radius: 9px; text-align: left; }
+.rk-outage-icon { width: 17px; height: 17px; flex: none; color: var(--text-muted); }
+.rk-outage :is(.rk-outage-main, .rk-outage-row) strong { display: block; overflow: hidden; font-size: 0.84rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.rk-outage :is(.rk-outage-main, .rk-outage-row) em { margin-left: 2px; font-size: 0.72rem; font-style: normal; font-weight: 500; color: var(--text-muted); }
+.rk-outage :is(.rk-outage-main, .rk-outage-row) small { display: block; overflow: hidden; margin-top: 1px; font-size: 0.72rem; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.rk-outage small[data-tone="bad"], .rk-outage-node.is-screen[data-state="hides"] small { color: var(--err-text); }
+.rk-outage-node.is-screen[data-state="shows"] small { color: var(--ok-text); }
+.rk-outage-node.is-screen[data-state="unsure"] small { color: var(--warn-text); }
+
+.rk-outage-routes-head { display: flex; height: 52px; align-items: stretch; }
+.rk-outage-open { display: grid; width: 34px; flex: none; place-items: center; border-radius: 9px; color: var(--text-muted); }
+.rk-outage-open:hover { color: var(--text-primary); }
+.rk-outage-open svg { width: 16px; height: 16px; transition: rotate 180ms ease; }
+.rk-outage-open[aria-expanded="true"] svg { rotate: 180deg; }
+.rk-outage-lights { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 10px; }
+.rk-outage i[data-light] { display: block; width: 9px; height: 9px; flex: none; border: 1.5px solid var(--text-muted); border-radius: 50%; background: var(--text-muted); transition: background 200ms ease, border-color 200ms ease; }
+.rk-outage i[data-light="on"] { border-color: var(--info-text); background: var(--info-text); }
+.rk-outage i[data-light="out"] { background: transparent; }
+.rk-outage i[data-light="bad"] { border-color: var(--err-text); background: var(--err-text); }
+.rk-outage-addresses { padding: 0 12px 8px; }
+.rk-outage-addresses li { display: flex; height: 24px; align-items: center; gap: 7px; font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; font-size: 0.68rem; }
+.rk-outage-addresses b { flex: none; font-weight: 600; color: var(--text-muted); }
+.rk-outage-addresses span { overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The narrow map of a phone */
+.rk-outage-canvas[data-narrow="true"] :is(.rk-outage-icon, .rk-outage-main em) { display: none; }
+.rk-outage-canvas[data-narrow="true"] .rk-mini { width: 40px; height: 30px; }
+.rk-outage-canvas[data-narrow="true"] .rk-outage-main { gap: 8px; padding-left: 9px; }
+.rk-outage-canvas[data-narrow="true"] .rk-outage-node > .rk-breaker { margin-right: 7px; }
+
+/* Wires. A failure runs along them once: from the part to the routes, and then on to the screens. */
+.rk-outage .react-flow__handle { width: 7px; height: 7px; min-width: 0; min-height: 0; border: 1.5px solid var(--bg-base); background: var(--border-strong); cursor: default; }
+.rk-outage .is-routes .react-flow__handle { top: 26px; }
+.rk-outage .react-flow__node { cursor: default; transition: opacity 200ms ease; }
+.rk-outage .react-flow__node.is-dim { opacity: 0.35; }
+.rk-wire path { fill: none; }
+.rk-wire-line { stroke: var(--border-strong); stroke-width: 1.5; transition: stroke 200ms ease, opacity 200ms ease; }
+.rk-wire[data-dim="true"] { opacity: 0.4; }
+.rk-wire[data-state="down"] .rk-wire-line { stroke: var(--text-muted); stroke-dasharray: 4 5; }
+.rk-wire[data-state="hides"] .rk-wire-line { stroke: var(--err-text); stroke-width: 2; }
+.rk-wire[data-state="shows"] .rk-wire-line { stroke: var(--ok-text); stroke-width: 2; }
+.rk-wire[data-state="unsure"] .rk-wire-line { stroke: var(--warn-text); stroke-width: 2; stroke-dasharray: 6 4; }
+.rk-wire-pulse { opacity: 0; stroke: var(--err-text); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0.12 1.2; stroke-dashoffset: 0.12; }
+.rk-wire[data-state="shows"] .rk-wire-pulse { stroke: var(--ok-text); }
+.rk-wire[data-state="unsure"] .rk-wire-pulse { stroke: var(--warn-text); }
+@keyframes rk-wire-run { 0% { opacity: 1; stroke-dashoffset: 0.12; } 90% { opacity: 1; } 100% { opacity: 0; stroke-dashoffset: -1; } }
+@media (prefers-reduced-motion: no-preference) { .rk-wire-pulse { animation: rk-wire-run 420ms linear both; } }
+
+/* The panel beside the map, which is also the list view */
+.rk-outage-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 16px 18px 28px; }
+.rk-outage-panel > * { width: 100%; }
+.rk-outage-panel > :is(.rk-dna-button, .rk-outage-back) { width: auto; }
+.rk-outage-panel h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.015em; }
+.rk-outage-panel h3 { margin-top: 12px; font-size: 0.8rem; font-weight: 650; }
+.rk-outage-panel :is(h2, h3) > span { margin-left: 4px; font-weight: 500; color: var(--text-muted); }
+.rk-outage-panel :is(h3, p)[data-state="hides"] { color: var(--err-text); }
+.rk-outage-panel :is(h3, p)[data-state="shows"] { color: var(--ok-text); }
+.rk-outage-panel :is(h3, p)[data-state="unsure"] { color: var(--warn-text); }
+.rk-outage-rows { margin-top: 6px; }
+.rk-outage-rows > li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-subtle); }
+.rk-outage-rows > li:last-child { border-bottom: 0; }
+.rk-outage-rows > li[data-state="off"] strong { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rk-outage-row { display: flex; min-width: 0; flex: 1; align-items: center; gap: 12px; padding: 8px 4px; border-radius: 7px; text-align: left; }
+.rk-outage-row:hover { background: var(--bg-hover); }
+.rk-outage .rk-outage-row.is-problem strong { white-space: normal; }
+.rk-outage .rk-outage-row.is-problem .rk-outage-place { margin-top: 3px; font-size: 0.68rem; }
+.rk-outage-legend { display: grid; gap: 7px; margin-top: 9px; font-size: 0.78rem; color: var(--text-secondary); }
+.rk-outage-legend li { display: flex; align-items: center; gap: 11px; }
+.rk-outage-legend li > span { display: grid; width: 38px; flex: none; place-items: center; }
+.rk-outage-legend .rk-mini { width: 38px; height: 28.5px; }
+.rk-outage-chevron { width: 15px; height: 15px; margin-left: auto; flex: none; color: var(--text-muted); }
+.rk-outage-back { display: inline-flex; align-items: center; gap: 5px; margin-left: -8px; }
+.rk-outage-title { display: flex; align-items: center; gap: 12px; }
+.rk-outage-title > div { flex: 1; }
+.rk-outage-title h2 { overflow-wrap: anywhere; font-size: 1.05rem; }
+.rk-outage-title p { overflow-wrap: anywhere; font-size: 0.78rem; font-weight: 600; }
+.rk-outage-title p:not([data-state]) { font-weight: 500; color: var(--text-muted); }
+.rk-outage-text, .rk-outage-note, .rk-outage-case > p, .rk-outage-route > p { font-size: 0.8rem; line-height: 1.5; color: var(--text-secondary); }
+.rk-outage-note { margin-top: 10px; color: var(--text-muted); }
+.rk-outage-case { display: flex; flex-direction: column; gap: 6px; padding: 12px 0 0 13px; border-left: 3px solid var(--border-strong); }
+.rk-outage-case[data-state="hides"] { border-color: var(--err-text); }
+.rk-outage-case[data-state="shows"] { border-color: var(--ok-text); }
+.rk-outage-case[data-state="unsure"] { border-color: var(--warn-text); }
+.rk-outage-case > h3 { margin-top: -12px; font-size: 0.86rem; }
+.rk-outage-case > .rk-outage-fix { color: var(--text-primary); }
+.rk-outage-place { align-self: flex-start; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; font-size: 0.7rem; color: var(--text-secondary); text-align: left; }
+.rk-outage-place b { font-weight: 600; color: var(--text-primary); }
+button.rk-outage-place { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+button.rk-outage-place:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+.rk-outage-panel details > summary { cursor: pointer; font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); }
+.rk-outage-panel details > summary:hover { color: var(--text-primary); }
+.rk-outage-steps { display: grid; gap: 5px; margin: 8px 0 0 18px; padding-bottom: 6px; list-style: decimal; font-size: 0.76rem; line-height: 1.45; color: var(--text-secondary); }
+.rk-outage-steps code, .rk-outage-route code { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; font-size: 0.7rem; color: var(--text-primary); }
+.rk-outage-route { padding-top: 9px; border-top: 1px solid var(--border-subtle); }
+.rk-outage-route > summary > small { display: block; margin: 1px 0 0 16px; font-size: 0.73rem; font-weight: 500; color: var(--text-muted); }
+.rk-outage-route[data-state="hides"] > summary > small { color: var(--err-text); }
+.rk-outage-route > :not(summary) { margin-top: 7px; }
+.rk-outage-loose { display: grid; gap: 4px; margin-top: 6px; }
+
+.rk-code-lines {
+  overflow: auto; margin-top: 6px; padding: 6px 0; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--bg-code);
+  font: 0.7rem/1.6 ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace;
+}
+.rk-code-lines > span { display: block; min-width: max-content; padding-right: 12px; white-space: pre; color: var(--text-muted); }
+.rk-code-lines > span[data-marked="true"] { background: var(--accent-soft); color: var(--text-primary); }
+.rk-code-lines i { display: inline-block; width: 38px; padding-right: 10px; font-style: normal; text-align: right; color: var(--text-muted); user-select: none; }
+.rk-outage-case[data-state="hides"] .rk-code-lines > span[data-marked="true"] { background: var(--err-bg); }
+.rk-outage-case[data-state="shows"] .rk-code-lines > span[data-marked="true"] { background: var(--ok-bg); }
+.rk-outage-case[data-state="unsure"] .rk-code-lines > span[data-marked="true"] { background: var(--warn-bg); }

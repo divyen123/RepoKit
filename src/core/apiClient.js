@@ -49,8 +49,9 @@ export async function apiRequest(path, { method = 'GET', body, headers = {}, tim
     const message = waking ? 'The server is still waking up. Try again in a minute.' : `Request failed (${res.status})`;
     throw Object.assign(new Error(data?.error || message), { status: res.ok ? 503 : res.status });
   } catch (error) {
-    if (error.name !== 'AbortError') throw error;
-    throw new Error('The server took too long to answer. Try again in a minute.');
+    if (error.name === 'AbortError') throw new Error('The server took too long to answer. Try again in a minute.');
+    if (error.name === 'TypeError') throw new Error('No connection to the server. Check your internet and try again.');
+    throw error;
   } finally {
     clearTimeout(timer);
     finish(status, data);

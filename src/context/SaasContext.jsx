@@ -6,7 +6,7 @@ import { SaasContext } from './useSaas.js';
 const HOSTED = isHosted(window.location.hostname);
 
 export function SaasProvider({ children }) {
-  const [serverStatus, setServerStatus] = useState('checking'); // checking | waking | online | offline
+  const [serverStatus, setServerStatus] = useState('checking'); // checking | waking | online | failing | offline
   const [user, setUser] = useState(null);
   const [projects, setProjects] = useState([]);
   const [activeProjectId, setActiveProjectId] = useState('');
@@ -39,14 +39,19 @@ export function SaasProvider({ children }) {
       setServerStatus('offline');
       return { online: false };
     }
+    let status = 'online';
     try {
       const me = await apiRequest('/api/auth/me');
       setUser(me.user);
       await loadProjects();
     } catch (err) {
       if (err.status === 401) clearAccount();
+      else {
+        setAuthError(err.message);
+        status = 'failing'; // the server answers, but nobody knows who is signed in
+      }
     }
-    setServerStatus('online'); // last, so people who are signed in never see the sign-in form first
+    setServerStatus(status); // last, so people who are signed in never see the sign-in form first
     return { online: true };
   }, [clearAccount, loadProjects]);
 
@@ -104,12 +109,13 @@ export function SaasProvider({ children }) {
 
   const logout = useCallback(async () => {
     setBusy(true);
+    setAuthError('');
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Clear local session state even if server is offline
-    } finally {
       clearAccount();
+    } catch (err) {
+      setAuthError(`You are still signed in. ${err.message}`);
+    } finally {
       setBusy(false);
     }
   }, [clearAccount]);

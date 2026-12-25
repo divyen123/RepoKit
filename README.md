@@ -1,11 +1,14 @@
 # RepoKit
 
-RepoKit is a developer platform organized into four top-level suites launched from **Get Started** and switchable at any time from the header:
+RepoKit is a developer platform organized into seven top-level suites launched from **Get Started** and switchable at any time from the header:
 
 1. **Repository Hub** *(100% browser-only, local processing)* — Needs Attention, Context Packer, AGENTS.md Studio, MCP Studio, Repository DNA, Smart Context, AI Readiness, Change Impact, and Agent Handoff Studio.
 2. **LLM Prompt Manager** — Prompt version editor with variable extraction and inline diffs, test-case eval matrix, regex / JSON Valid / JSON Schema evaluators, a Database Check that compares a prompt's JSON Schema with the PostgreSQL table it is saved to (types, enums, `CHECK` rules, lengths, required columns), model comparison charts, and SaaS runner endpoints (`apps/server/src/routes/promptRoutes.js`).
 3. **Team .env** — Cross-environment key matrix with masked-by-default values, missing/risk flags, sanitized `.env.example` export, and SaaS envelope-encrypted vault, RBAC, hash-chained audit logs, atomic one-time share links, and companion CLI (`apps/cli/repokit-env.mjs`).
 4. **Visual Database Schema** — Interactive PostgreSQL ER diagram canvas (`@xyflow/react`) that applies `ALTER` migrations in order, paired with a schema-aware CodeMirror 6 SQL editor, inline column notes, Markdown summary export, and SaaS `information_schema` introspection + hardened read-only SQL query runner (`apps/server/src/routes/schemaRoutes.js`).
+5. **Outage Lab** *(100% browser-only, local processing)* — A live map of the databases, outside services, API routes, and screens of the open project. Switch a part off to see which screens tell the user and which ones hide the failure, down to the line of code.
+6. **Migration Rehearsal** *(100% browser-only, local processing)* — Plays the SQL migrations of the open project like a film. The table diagram changes step by step, and screens that still use an old table or column turn red.
+7. **Growth Lab** *(100% browser-only, local processing)* — Estimates how many rows each API route of the open project reads while its tables grow from 100 rows to a million. Lists without a limit, lookups without an index, and queries in loops turn red, and every suggested fix can be tried out before it is written.
 
 > **Privacy boundary:** **Repository Hub** remains 100% client-side with zero uploads, zero telemetry, and no `localStorage` persistence of source files or secrets. The optional SaaS backend (`apps/server/`) powers shared team persistence using PostgreSQL, Drizzle ORM, HTTP-only session cookies, and AES-256-GCM envelope encryption (per-project DEK wrapped by a master KEK with unique 96-bit IVs and AAD binding).
 
@@ -191,6 +194,49 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 - Import an existing `mcp.json` for review. The linter checks missing or duplicate names, missing commands, hard-coded secrets, and broad filesystem paths.
 - Preview, copy, or download `mcp.json`, or save it into a connected folder in Chrome or Edge.
 
+## Outage Lab
+
+Open a project, then choose **Outage Lab** to see what the app depends on: its databases, the outside services it calls, its API routes, and its screens. Switch a part off, and the failure travels along the map to every screen that needs it. Without a project, an example shop is shown.
+
+- **Red** screens hide the failure. They look empty, old, or as if everything had worked. **Green** screens tell the user. **Yellow** ones could not be followed, so check them by hand.
+- **Details:** select a screen to see the line of code that decides it, a suggested fix, and every step from the part to the screen.
+- **Copy fix list** copies all hidden failures as a Markdown checklist with files and line numbers.
+- **List** shows the same switches and results without the map. Small windows start with it.
+
+Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, Hono, Koa, Next.js, and SvelteKit. It recognizes databases and services by their npm packages and by the addresses that requests go to.
+
+**Limits:** the code is read, never run. Requests in Vue and Svelte files are shown as not sure, and GraphQL, tRPC, and NestJS controllers are not followed. Green means that the code sets a message, not that the message is clear. Slow services and missing env keys are not covered.
+
+## Migration Rehearsal
+
+Open a project, then choose **Migration Rehearsal** to play its SQL migrations like a film. Each step changes the table diagram, and the screens beside it show whether their code still fits. Without a project, an example bicycle workshop is shown.
+
+- **Move through the film** with the play button, the film strip, the bar above it, or the keys: Space plays, Left and Right move one step, and with Shift one migration. The film stops by itself where a screen breaks.
+- **Red** screens ask for a table or column that is gone. **Yellow** ones may, because the name is too common to be sure. Select a screen to see the old name, the migration that changed it, and the lines of code that lead there. Select a table or column to see who uses it and how it changed.
+- **Try a change** before it is a migration: drop or rename something in the diagram, or write SQL. The screens answer as you type, and **Copy SQL** takes the result to your project.
+- **Warnings** show steps that would fail, such as dropping a table that another one points at, or adding a required column without a default to a table that may have rows.
+- **Copy fix list** copies every old name that is still in use as a Markdown checklist with files and line numbers.
+- **Load .sql files** plays migrations from your computer, with or without a project.
+
+Migration Rehearsal reads folders of `.sql` files, such as those of Prisma, Drizzle, Supabase, and Flyway, in the order of their numbers. It finds old names in SQL strings, in Prisma and Drizzle code, and in query builders such as those of Supabase and Knex.
+
+**Limits:** neither the SQL nor the code is ever run. Migrations written in JavaScript, Python, or Ruby are not read. JavaScript, TypeScript, Vue, and Svelte are followed from the query to the screen; for other languages only the file with the query is listed. Indexes, triggers, functions, and the data itself are not part of the film.
+
+## Growth Lab
+
+Open a project, then choose **Growth Lab** to see which API routes get heavy as the data grows. Drag the slider from 100 rows to a million, and each route shows how many rows one request reads. Without a project, an example shop is shown.
+
+- **Move the slider** by its handle, over the curves, with Play, or with the keys: the arrows move it a little, and Page Up and Page Down multiply or divide the rows by ten.
+- **Red** routes are heavy: one request reads over 100,000 rows, sends over 5,000 back, or runs over 1,000 queries. **Amber** ones are on their way, and **green** ones stay light.
+- **Details:** select a route to see its queries, each with its line of code. The ones that matter come with a square of graph paper: the filled part is what the query reads, and next to it stands the reason, such as a missing index or a loop.
+- **What helps** suggests indexes, limits, and combined queries, with the code to add. Switch one on to see the curves drop.
+- **How it counts** lists the assumptions, such as 10 admins and two years of dates. You can change how many rows a filter finds, and mark tables that never grow.
+- **Copy fix list** copies the fixes that are switched on, or all of them, as Markdown with files and line numbers.
+
+Growth Lab reads JavaScript and TypeScript, with routes from Express, Fastify, Hono, Elysia, Koa, NestJS, Next.js, SvelteKit, Remix, and tRPC. It understands SQL and the queries of Drizzle, Prisma, MongoDB, Mongoose, Sequelize, TypeORM, Knex, Kysely, and Supabase. Tables and indexes come from `.sql` files and from the definitions in the code, including partial, text search, location, and vector indexes.
+
+**Limits:** the code is read, never run, and no database is asked. A loop that tries again until something works counts once, and queries that only run after an error are left out. The numbers are estimates of rows and never of seconds, because the time also depends on the server, its memory, and the size of a row. Queries that are put together while the app runs may be missing, and the page lists the ones it could not read.
+
 ## Getting Started
 
 Install a recent Node.js release, then run:
@@ -265,7 +311,11 @@ src/
     readiness/   Preparedness rules, scoring, reports, and audit worker
     impact/      Dependency traversal, column/env/prompt tracing, impact graph, reports, and workers
     handoff/     Handoff model, report import, document generation, scope check, and ZIP export
-  data/         Built-in presets and demo repository
+    outage/      Outage Lab: finds parts, routes, and screens, and follows each failure between them
+    rehearsal/   Migration Rehearsal: plays migrations step by step and finds code that uses old names
+    growth/      Growth Lab: follows each route to its queries and estimates the rows they read
+  data/         Built-in presets, demo repository, and example projects
   hooks/        Workspace analysis, audit, and theme hooks
+  modules/      The suites beside Repository Hub, each loaded when it is first opened
 tests/          Node tests for core logic
 ```

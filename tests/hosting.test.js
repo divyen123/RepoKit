@@ -91,10 +91,16 @@ describe('finding the server', () => {
   });
 
   it('never tells website visitors to start the server themselves', () => {
-    for (const status of ['checking', 'waking', 'online', 'offline']) {
+    for (const status of ['checking', 'waking', 'online', 'failing', 'offline']) {
       assert.doesNotMatch(Object.values(describeServer(status, true)).join(' '), /apps\/server|3001/, status);
     }
     assert.match(describeServer('offline', false).detail, /apps\/server on port 3001/);
+  });
+
+  it('tells a server with a problem from one that is waking up', () => {
+    const { title, detail, hint } = describeServer('failing', true);
+    assert.deepEqual([title, detail], ['Server problem', 'Could not load your account']);
+    assert.match(hint, /has a problem right now/);
   });
 });
 
@@ -123,5 +129,10 @@ describe('answers that are not from the server', () => {
       signal.addEventListener('abort', () => reject(signal.reason));
     }));
     await assert.rejects(apiRequest('/api/projects', { timeoutMs: 5 }), /took too long to answer/);
+  });
+
+  it('explains a missing connection in place of the browser’s own words', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
+    await assert.rejects(apiRequest('/api/projects'), { message: 'No connection to the server. Check your internet and try again.' });
   });
 });

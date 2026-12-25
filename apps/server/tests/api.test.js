@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, it, mock } from 'node:test';
 import { buildServer } from '../src/app.js';
 import {
-  auditLogs, dbConnections, envSecrets, evalCache, llmApiKeys, projectMemberships, promptTemplates, users,
+  auditLogs, dbConnections, envSecrets, evalCache, llmApiKeys, projectMemberships, promptTemplates, schemaColumnNotes, schemaDiagrams, users,
 } from '../src/db/schema.js';
 import { appendAuditLog } from '../src/lib/audit.js';
 import { encryptValue, generateDek, verifyAuditChain, wrapDek } from '../src/lib/crypto.js';
@@ -157,6 +157,40 @@ describe('database hosts in hosted mode', () => {
         assert.match(res.json().error, /private network/);
       }
     }
+  });
+});
+
+describe('database connections of another project', () => {
+  const ours = { id: '11111111-1111-4111-8111-111111111111', projectId: 'p1', name: 'main' };
+  const theirs = { id: '22222222-2222-4222-8222-222222222222', projectId: 'p2', name: 'theirs' };
+  const note = { schemaName: 'public', tableName: 'users', columnName: 'email', note: 'Only for their team' };
+
+  it('stay closed to someone who knows the id of a connection', async (t) => {
+    const saved = { connectionId: theirs.id, ...note };
+    const { db, call } = await setup(t, { role: 'owner', tables: [[dbConnections, [ours, theirs]], [schemaColumnNotes, [saved]]] });
+    const changed = { ...note, note: 'Changed from outside' };
+    for (const [method, path, body] of [
+      ['GET', `connections/${theirs.id}/notes`],
+      ['PUT', `connections/${theirs.id}/notes`, changed],
+      ['POST', `connections/${theirs.id}/introspect`],
+      ['POST', `connections/${theirs.id}/query`, { sql: 'SELECT 1' }],
+      ['POST', 'diagrams', { connectionId: theirs.id, name: 'Copy' }],
+    ]) {
+      const res = await call(method, `/db/${path}`, body);
+      assert.deepEqual([res.statusCode, res.json()], [404, { error: 'Connection not found.' }], `${method} ${path}`);
+    }
+    assert.deepEqual(db.rows(schemaColumnNotes), [saved]);
+    assert.deepEqual(db.rows(schemaDiagrams), []);
+  });
+
+  it('do not get in the way of the own notes and diagrams', async (t) => {
+    const { call } = await setup(t, { role: 'developer', tables: [[dbConnections, [ours, theirs]], [schemaColumnNotes, [{ connectionId: theirs.id, ...note }]]] });
+    const mine = { ...note, note: 'Work address' };
+    assert.equal((await call('PUT', `/db/connections/${ours.id}/notes`, mine)).statusCode, 200);
+    const { notes } = (await call('GET', `/db/connections/${ours.id}/notes`)).json();
+    assert.deepEqual(notes.map((row) => row.note), ['Work address']);
+    assert.equal((await call('POST', '/db/diagrams', { connectionId: ours.id, name: 'Shop' })).statusCode, 201);
+    assert.equal((await call('POST', '/db/diagrams', { name: 'Without a connection' })).statusCode, 201);
   });
 });
 

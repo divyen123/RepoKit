@@ -3,17 +3,19 @@ import { sameImpactSource } from '../core/impact/lifecycle.js';
 
 /**
  * Traces columns, env keys and prompts in a worker. The files are read once, on first use. The impact map and
- * the pin ask separately, so each has a `slot` with its own latest answer.
+ * the pin ask separately, so each has a `slot` with its own latest answer. Outage Lab reads its map from the same worker.
  */
 export function useTraceAnalysis(analysis, files) {
   const worker = useRef(null);
   const asked = useRef({ next: 0, slots: {} });
   const [scan, setScan] = useState(null);
   const [answers, setAnswers] = useState({});
+  const [outage, setOutage] = useState(null);
   useEffect(() => () => {
     worker.current?.terminate();
     worker.current = null;
     asked.current.slots = {};
+    asked.current.outage = false;
   }, [analysis, files]);
 
   const open = useCallback(() => {
@@ -30,6 +32,7 @@ export function useTraceAnalysis(analysis, files) {
         if (worker.current !== current) return;
         if (data.type === 'progress') setScan({ source, done: data.done, total: data.total });
         if (data.type === 'targets') setScan({ source, targets: data.targets });
+        if (data.type === 'outage') setOutage({ source, map: data.map, done: data.done, total: data.total, error: data.error });
         if (data.type === 'result') {
           const slot = Object.keys(asked.current.slots).find((name) => asked.current.slots[name].id === data.id);
           if (slot) setAnswers((old) => ({ ...old, [slot]: { source, ...asked.current.slots[slot], result: data.result } }));
@@ -53,8 +56,15 @@ export function useTraceAnalysis(analysis, files) {
     worker.current?.postMessage({ id, target, options });
   }, [open]);
 
+  const readOutage = useCallback(() => {
+    open();
+    if (!worker.current || asked.current.outage) return;
+    asked.current.outage = true;
+    worker.current.postMessage({ outage: true });
+  }, [open]);
+
   return useMemo(() => {
     const current = (entry) => (entry && sameImpactSource(entry.source, analysis, files) ? entry : null);
-    return { scan: current(scan), impact: current(answers.impact), pin: current(answers.pin), open, trace };
-  }, [scan, answers, analysis, files, open, trace]);
+    return { scan: current(scan), impact: current(answers.impact), pin: current(answers.pin), outage: current(outage), open, trace, readOutage };
+  }, [scan, answers, outage, analysis, files, open, trace, readOutage]);
 }

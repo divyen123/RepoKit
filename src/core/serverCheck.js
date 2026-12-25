@@ -34,15 +34,14 @@ export function describeServer(status, hosted) {
     checking: ['Checking server…', 'One moment'],
     waking: ['The server is waking up…', 'This takes about a minute'],
     online: ['Server connected', 'PostgreSQL sync available'],
+    failing: ['Server problem', 'Could not load your account'],
     offline: ['Local mode (offline)', hosted ? 'The server is not answering' : 'Start apps/server on port 3001 to sync'],
+  };
+  const hints = {
+    failing: 'The server has a problem right now. When it is fixed,',
+    offline: 'The server is not answering right now. When it is back,',
   };
   const [title, detail] = texts[status];
   if (!hosted) return { title, detail, hint: 'Start apps/server + PostgreSQL and' };
-  return {
-    title,
-    detail,
-    hint: status === 'offline'
-      ? 'The server is not answering right now. When it is back,'
-      : 'The server is waking up, which takes about a minute. Then',
-  };
+  return { title, detail, hint: hints[status] || 'The server is waking up, which takes about a minute. Then' };
 }

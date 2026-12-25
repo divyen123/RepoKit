@@ -1,11 +1,14 @@
 # AGENTS.md
 
 ## Project Overview
-RepoKit is a developer platform with four top-level suites:
+RepoKit is a developer platform with seven top-level suites:
 1. **Repository Hub** (100% client-side, browser-only processing): Needs Attention, DNA, Change Impact, AI Readiness, Context Packer, Smart Context, AGENTS.md Studio, MCP Studio, and Agent Handoff
 2. **LLM Prompt Manager** (prompt versioning, eval matrix, model comparisons, cost/latency charts)
 3. **Team .env** (env matrix, AES-256-GCM envelope-encrypted vault, RBAC, audit logs, expiring share links, CLI)
 4. **Visual Database Schema** (PostgreSQL ER diagram canvas via `@xyflow/react`, CodeMirror 6 SQL editor, read-only sandbox)
+5. **Outage Lab** (100% client-side: a map of databases, services, API routes, and screens via `@xyflow/react`; switch a part off to see which screens hide the failure)
+6. **Migration Rehearsal** (100% client-side: plays SQL migrations like a film on a table diagram via `@xyflow/react`; screens that still use an old table or column turn red)
+7. **Growth Lab** (100% client-side: estimates the rows each API route reads as tables grow from 100 rows to a million, never seconds; switch a suggested index, limit, or combined query on to see the effect)
 
 ## Tech Stack
 - Frontend: React + Vite (JavaScript / JSX), Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`

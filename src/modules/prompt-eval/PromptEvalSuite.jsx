@@ -10,6 +10,7 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import GlideSelect from '../../components/GlideSelect.jsx';
 import PinButton from '../../components/PinButton.jsx';
+import RetryNotice from '../../components/RetryNotice.jsx';
 import { useFollow } from '../../context/FollowContext.js';
 import { useSaas } from '../../context/useSaas.js';
 import { apiRequest } from '../../core/apiClient.js';
@@ -47,6 +48,8 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
   const [savedPrompts, setSavedPrompts] = useState([]);
   const [recentRunsCount, setRecentRunsCount] = useState(0);
   const [loadedProjectId, setLoadedProjectId] = useState('');
+  const [loadProblem, setLoadProblem] = useState(null);
+  const [loadRound, setLoadRound] = useState(0);
   const [savingPrompt, setSavingPrompt] = useState(false);
   const [runningLive, setRunningLive] = useState(false);
 
@@ -63,18 +66,19 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
       setSavedPrompts(Array.isArray(promptsRes?.prompts) ? promptsRes.prompts : []);
       setRecentRunsCount(Array.isArray(runsRes?.runs) ? runsRes.runs.length : 0);
       setLoadedProjectId(projectId);
-    }).catch(() => {
-      // Keep local editor usable if background fetch fails
+      setLoadProblem(null);
+    }).catch((err) => {
+      if (!cancelled) setLoadProblem({ projectId, text: err.message });
     });
     return () => { cancelled = true; };
-  }, [isConnected, projectId]);
+  }, [isConnected, projectId, loadRound]);
 
-  const visibleSavedPrompts = isConnected && projectId && loadedProjectId === projectId ? savedPrompts : [];
-  const visibleRunsCount = isConnected && projectId && loadedProjectId === projectId ? recentRunsCount : 0;
+  const isLoaded = isConnected && loadedProjectId === projectId;
+  const problem = isConnected && loadProblem?.projectId === projectId ? loadProblem : null;
 
   useEffect(() => {
-    onStatsChange?.({ saved: visibleSavedPrompts.length, runs: visibleRunsCount });
-  }, [onStatsChange, visibleSavedPrompts.length, visibleRunsCount]);
+    onStatsChange?.(isLoaded ? { saved: savedPrompts.length, runs: recentRunsCount } : null);
+  }, [onStatsChange, isLoaded, savedPrompts.length, recentRunsCount]);
 
   const activeVersion = versions.find((v) => v.id === activeVersionId) || versions[0];
   const promptTarget = { kind: 'prompt', name: activeVersion.label, versionId: activeVersion.id, texts: [activeVersion.systemPrompt || '', activeVersion.userTemplate || ''] };
@@ -140,6 +144,11 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
     setActiveVersionId(id);
   }
 
+  function loadAgain() {
+    setLoadProblem((prev) => prev && { ...prev, isRetrying: true });
+    setLoadRound((prev) => prev + 1);
+  }
+
   async function handleSavePrompt() {
     if (!isConnected || !projectId) {
       setRunnerNote('Sign in and select a project in the top-right header pill to save prompt versions to PostgreSQL.');
@@ -158,8 +167,8 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
           userTemplate: activeVersion.userTemplate,
         },
       });
-      setSavedPrompts((prev) => (loadedProjectId === projectId ? [res.prompt, ...prev] : [res.prompt]));
-      setLoadedProjectId(projectId);
+      if (isLoaded) setSavedPrompts((prev) => [res.prompt, ...prev]);
+      else loadAgain(); // without the others, this one would look like all there is
       setRunnerNote(`Saved "${res.prompt.label}" to PostgreSQL.`);
     } catch (err) {
       setRunnerNote(`Save failed: ${err.message}`);
@@ -173,7 +182,11 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
       setRunnerNote('Sign in and select a project in the top-right header pill to store encrypted API keys and run live model evaluations.');
       return;
     }
-    const matchingSaved = visibleSavedPrompts.find((p) => p.label === activeVersion.label) || visibleSavedPrompts[0];
+    if (!isLoaded) {
+      setRunnerNote('Live eval not started. Your saved prompts are not loaded yet.');
+      return;
+    }
+    const matchingSaved = savedPrompts.find((p) => p.label === activeVersion.label) || savedPrompts[0];
     if (!matchingSaved) {
       setRunnerNote('Click "Save Version" first so the evaluation run references a saved PostgreSQL prompt.');
       return;
@@ -285,6 +298,11 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
 
       {/* Cards beside each other share a row, so they start and end at the same height. */}
       <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-auto p-5 md:grid-cols-2">
+          {problem && (
+            <RetryNotice className="col-span-full" button={problem.isRetrying ? 'Loading…' : 'Try again'} isBusy={problem.isRetrying} onRetry={loadAgain}>
+              Your saved prompts and past runs could not be loaded. {problem.text}
+            </RetryNotice>
+          )}
           {runnerNote && (
             <p role="status" className="col-span-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 text-xs text-[var(--text-secondary)]">
               {runnerNote}

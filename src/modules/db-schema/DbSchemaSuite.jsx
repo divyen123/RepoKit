@@ -37,8 +37,10 @@ import LiveDbPanel from './LiveDbPanel.jsx';
 import SqlEditor from './SqlEditor.jsx';
 import FollowNotice from '../../components/FollowNotice.jsx';
 import PinButton from '../../components/PinButton.jsx';
+import RetryNotice from '../../components/RetryNotice.jsx';
 import { useFollow } from '../../context/FollowContext.js';
 import { columnTarget } from '../../core/pin.js';
+import { useColumnNotes } from '../../hooks/useColumnNotes.js';
 import TableNode from './TableNode.jsx';
 
 const nodeTypes = { table: TableNode };
@@ -69,6 +71,8 @@ function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNode
 export default function DbSchemaSuite({ active = true, repoFiles = null, focus = null, onLiveStateChange, onSchemaChange, onShowImpact }) {
   const { pin } = useFollow();
   const { isConnected, activeProject } = useSaas();
+  const projectId = isConnected ? activeProject.id : '';
+  const [openProject, setOpenProject] = useState(projectId);
   const [ddl, setDdl] = useState(SAMPLE_PG_SCHEMA);
   const [liveSchema, setLiveSchema] = useState(null);
   const [activeConnectionId, setActiveConnectionId] = useState('');
@@ -80,7 +84,7 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
   const [rightTab, setRightTab] = useState('query');
   const [selectedTableId, setSelectedTableId] = useState('public.env_secrets');
   const [search, setSearch] = useState('');
-  const [notes, setNotes] = useState({
+  const { notes, setNotes, unsaved, saveNote, saveAgain } = useColumnNotes(projectId, activeConnectionId, {
     'public.env_secrets.ciphertext': 'Never logged or returned unmasked in list APIs.',
   });
   const [manualPositions, setManualPositions] = useState({});
@@ -89,8 +93,24 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
   const [queryStatus, setQueryStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
   const fileRef = useRef(null);
+  const noteBefore = useRef('');
   const manualPosRef = useRef(manualPositions);
   const lastEpochRef = useRef(0);
+
+  // A connection, its live tables and their notes belong to one project, so none of them stays when another one is opened.
+  if (projectId && projectId !== openProject) {
+    setOpenProject(projectId);
+    setActiveConnectionId('');
+    setQueryResult(null);
+    setQueryStatus('');
+    if (liveSchema) {
+      setLiveSchema(null);
+      setNotes({});
+      setManualPositions({});
+      setLayoutEpoch((prev) => prev + 1);
+      setSelectedTableId('');
+    }
+  }
 
   useEffect(() => {
     manualPosRef.current = manualPositions;
@@ -354,26 +374,9 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     }
   }
 
-  async function handlePersistNote(table, col, noteText) {
-    const noteKey = `${table.id}.${col.name}`;
-    setNotes((prev) => ({ ...prev, [noteKey]: noteText }));
-    if (!isConnected || !activeProject?.id || !activeConnectionId) return;
-    try {
-      await apiRequest(
-        `/api/projects/${activeProject.id}/db/connections/${activeConnectionId}/notes`,
-        {
-          method: 'PUT',
-          body: {
-            schemaName: table.schema,
-            tableName: table.name,
-            columnName: col.name,
-            note: noteText,
-          },
-        },
-      );
-    } catch {
-      // Keep local note text visible if offline
-    }
+  function handleNoteBlur(table, col, note) {
+    if (note === noteBefore.current) return; // nothing was typed, so there is nothing to save
+    saveNote({ schemaName: table.schema, tableName: table.name, columnName: col.name, note });
   }
 
   function handleResetDemo() {
@@ -385,6 +388,8 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     setSelectedTableId('public.env_secrets');
   }
 
+  const isSavingAgain = unsaved.every((note) => note.isSaving);
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-base)]">
       <input ref={fileRef} type="file" multiple accept=".sql,.ddl,.txt" className="hidden" onChange={handleUploadSql} />
@@ -392,6 +397,7 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
       <div className="space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-2.5">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-2 xl:flex-nowrap">
           <LiveDbPanel
+            key={openProject}
             inline
             activeConnectionId={activeConnectionId}
             onConnectionChange={setActiveConnectionId}
@@ -556,6 +562,13 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
             </button>
           </div>
 
+          {unsaved.length > 0 && (
+            <RetryNotice className="mx-4 mt-3" button={isSavingAgain ? 'Saving…' : 'Save again'} isBusy={isSavingAgain} onRetry={saveAgain}>
+              {unsaved.length === 1 ? 'This note is not saved: ' : `${unsaved.length} notes are not saved: `}
+              <span className="font-mono-code">{unsaved.map(({ body }) => `${body.tableName}.${body.columnName}`).join(', ')}</span>. {unsaved.at(-1).error}
+            </RetryNotice>
+          )}
+
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
             {rightTab === 'query' && (
               <>
@@ -648,7 +661,8 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
                             aria-label={`Team note for ${col.name}`}
                             value={notes[noteKey] || ''}
                             onChange={(e) => setNotes((prev) => ({ ...prev, [noteKey]: e.target.value }))}
-                            onBlur={(e) => void handlePersistNote(selectedTable, col, e.target.value)}
+                            onFocus={(e) => { noteBefore.current = e.target.value; }}
+                            onBlur={(e) => handleNoteBlur(selectedTable, col, e.target.value)}
                             placeholder="Add inline team note…"
                             className="mt-1.5 h-7 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                           />

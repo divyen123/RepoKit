@@ -1,12 +1,6 @@
-import { ArrowLeft, ArrowRight, Database, FlaskConical, FolderGit2, KeyRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FolderGit2 } from 'lucide-react';
 import { SUITES } from '../core/suites.js';
-
-const SUITE_ICONS = {
-  'folder-git': FolderGit2,
-  flask: FlaskConical,
-  'shield-key': KeyRound,
-  database: Database,
-};
+import { SUITE_ICONS } from './suiteIcons.js';
 
 export default function SuiteLauncher({ headingRef, onOpenSuite, onBack, hasLoadedRepo }) {
   return (

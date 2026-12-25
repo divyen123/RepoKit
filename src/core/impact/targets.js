@@ -1,13 +1,16 @@
 import { parsePostgresSchema } from '../pgSchemaParser.js';
 import { camelCase, isDistinctive } from './names.js';
+import { SQL } from './scan.js';
 import { isRollbackFile, withoutRollbacks } from '../sqlText.js';
 
 const PRISMA_READS = /^(?:find(?:Many|First|Unique)(?:OrThrow)?|create|update|upsert|delete)$/;
 const PRISMA_CALLS = /^(?:find(?:Many|First|Unique)(?:OrThrow)?|create(?:Many)?|update(?:Many)?|upsert|delete(?:Many)?|aggregate|groupBy|count)$/;
 const CONFIG_OWNER = /(?:config|cfg|conf|env|settings|options|opts)$/i;
 const SQL_NAME = '"?[\\w$]+"?';
-const SQL_TABLE = new RegExp(`\\b(?:from|join|into|update|table(?:\\s+if\\s+(?:not\\s+)?exists)?(?:\\s+only)?)\\s+(?:(${SQL_NAME})\\s*\\.\\s*)?(${SQL_NAME})(?:\\s+(?:as\\s+)?([a-z_]\\w*))?`, 'gi');
-const SQL_KEYWORD = /^(?:where|set|on|left|right|inner|outer|full|cross|join|order|group|limit|offset|values|using|returning|union|select|having|add|drop|rename|alter|default|for|as|lateral|natural)$/i;
+// A table can be followed by its alias, but in `FROM orders JOIN customers` the next word starts the next table.
+const SQL_KEYWORD = 'where|set|on|left|right|inner|outer|full|cross|join|order|group|limit|offset|values|using|returning|union|select|having|add|drop|rename|alter|default|for|as|lateral|natural';
+// `FOR UPDATE OF o` and `DO UPDATE SET` do not name a table.
+const SQL_TABLE = new RegExp(`\\b(?:from|join|into|(?<!\\b(?:for|key|do|on)\\s+)update|table(?:\\s+if\\s+(?:not\\s+)?exists)?(?:\\s+only)?)\\s+(?:(${SQL_NAME})\\s*\\.\\s*)?(${SQL_NAME})(?:\\s+(?:as\\s+)?(?!(?:${SQL_KEYWORD})\\b)([a-z_]\\w*))?`, 'gi');
 
 const snakeCase = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const plain = (name) => (name || '').replace(/"/g, '');
@@ -97,34 +100,65 @@ export function collectTables(scanned, contents) {
   return tables;
 }
 
-/** Which columns a query names. Aliases decide who owns a column that several tables share. */
-export function readQuery(text, tablesByName) {
+/**
+ * Which columns a query names. Aliases decide who owns a column that several tables share. Quoted text,
+ * parameters such as `:name`, and names the query gives its own output (`full_name AS name`) are not columns.
+ * `at` is where the query names the column.
+ */
+export function readQuery(source, tablesByName) {
+  const text = source.replace(/'(?:[^']|'')*'/g, (quoted) => quoted.replace(/[^\n]/g, ' '));
   const aliases = new Map(), used = new Map(), uses = [];
+  const outputs = new Set([...text.matchAll(/(?<!\bcast\s*\([^()]*)\bas\s+"?([\w$]+)/gi)].map((m) => m[1].toLowerCase()));
+  const sorting = text.search(/\b(?:order|group)\s+by\b(?![\s\S]*\bselect\b)/i), nested = (text.match(/\bselect\b/gi) || []).length > 1;
   for (const [, schema, rawName, rawAlias] of text.matchAll(SQL_TABLE)) {
     const name = plain(rawName).toLowerCase(), candidates = tablesByName.get(name) || [];
     const table = candidates.find((t) => t.id.toLowerCase() === `${plain(schema)}.${name}`.toLowerCase()) || candidates[0];
     aliases.set(name, table || null);
-    if (rawAlias && !SQL_KEYWORD.test(rawAlias)) aliases.set(rawAlias.toLowerCase(), table || null);
+    if (rawAlias) aliases.set(rawAlias.toLowerCase(), table || null);
     if (table) used.set(table.id, table);
   }
   for (const table of used.values()) {
     for (const column of table.columns.values()) {
-      let confidence = null;
-      for (const match of text.matchAll(new RegExp(`(?:(\\w+)"?\\s*\\.\\s*)?(?<![\\w$])"?${column.name.replace(/\$/g, '\\$')}"?(?![\\w$])`, 'gi'))) {
+      let confidence = null, at = 0;
+      for (const match of text.matchAll(new RegExp(`(?:(\\w+)"?\\s*\\.\\s*)?(?<![\\w$:@])"?${column.name.replace(/\$/g, '\\$')}"?(?![\\w$])`, 'gi'))) {
         const owner = match[1]?.toLowerCase();
-        if (owner && aliases.has(owner)) { if (aliases.get(owner) === table) { confidence = 'high'; break; } continue; }
+        if (owner && aliases.has(owner)) { if (aliases.get(owner) === table) { confidence = 'high'; at = match.index; break; } continue; }
+        const output = outputs.has(column.name.toLowerCase());
+        if (output && (/\bas\s+$/i.test(text.slice(0, match.index)) || (sorting >= 0 && match.index > sorting))) continue;
         const shared = [...used.values()].some((other) => other !== table && other.columns.has(column.name));
-        confidence ||= shared ? 'medium' : 'high';
+        // In a nested query, a bare name can also mean what the inner query called its output.
+        if (confidence !== 'high') { at = confidence ? at : match.index; confidence = shared || (output && nested) ? 'medium' : 'high'; }
       }
-      if (confidence) uses.push({ table, column, confidence });
+      if (confidence) uses.push({ table, column, confidence, at });
     }
     if (/\bselect\s+(?:distinct\s+)?(?:\w+\.)?\*|\breturning\s+\*/i.test(text)) uses.push({ table, whole: true });
   }
   return uses;
 }
 
-/** Every unit that names a column, or that reads whole rows of its table. */
-export function columnUses(tables, { units, tableUsers, facts }) {
+/**
+ * Fills in the texts that a query takes from other files. Each piece knows the unit it is written in, and `asked`,
+ * the line of the query that asks for it.
+ */
+function fillIn(unit, pieces, textFrom, asked = 0, above = []) {
+  return pieces.flatMap((piece) => {
+    const source = piece.name ? textFrom(unit, piece.name) : null, line = asked || piece.line;
+    return source?.pieces && !above.includes(source) ? fillIn(source, source.pieces, textFrom, line, [...above, source]) : [{ ...piece, unit, asked: line }];
+  });
+}
+
+/** The unit and line that hold a place in a text made of pieces. */
+function placeIn(pieces, at) {
+  let start = 0;
+  for (const { text, line, ...piece } of pieces) {
+    if (at < start + text.length) return { ...piece, line: line + text.slice(0, at - start).split('\n').length - 1 };
+    start += text.length;
+  }
+  return pieces.at(-1);
+}
+
+/** Every unit that names a column, or that reads whole rows of its table. `textFrom` finds a text that a file imports. */
+export function columnUses(tables, { units, tableUsers, facts, textFrom }) {
   const byName = new Map();
   for (const table of tables.values()) byName.set(table.name.toLowerCase(), [...(byName.get(table.name.toLowerCase()) || []), table]);
   const uses = new Map([...tables.values()].flatMap((t) => [...t.columns.values()]).map((column) => [column, []]));
@@ -150,12 +184,18 @@ export function columnUses(tables, { units, tableUsers, facts }) {
     for (const [unit, { names, whole, stop }] of tableUsers.forTable(table)) addOrm(table, unit, [...names], whole, stop);
   }
   for (const unit of units) {
-    for (const { text, line } of unit.sql) {
+    for (const { pieces: written, line } of unit.sql) {
+      const pieces = fillIn(unit, written, textFrom), text = pieces.map((piece) => piece.text).join('');
+      if (!SQL.test(`${text} `)) continue;
       for (const use of readQuery(text, byName)) {
-        const inside = (name) => line + Math.max(0, text.slice(0, text.search(new RegExp(`\\b${name}\\b`, 'i'))).split('\n').length - 1);
         // A CREATE TABLE held in a string describes the column; code importing that string does not read it.
         const stop = /\b(?:create|alter)\s+table\b/i.test(text);
-        if (use.column) add(use.column, unit, inside(use.column.name), `names ${use.table.name}.${use.column.name} in SQL`, { stop, confidence: stop ? 'medium' : use.confidence });
+        if (use.column) {
+          const place = placeIn(pieces, use.at), isShared = place.unit !== unit, name = `${use.table.name}.${use.column.name}`, confidence = stop ? 'medium' : use.confidence;
+          add(use.column, unit, isShared ? place.asked : place.line, `names ${name} in SQL`, { stop, confidence });
+          // Queries on other tables can share the same text, so only the query itself is followed to its screens.
+          if (isShared) add(use.column, place.unit, place.line, `names ${name} for a query`, { stop: true, confidence });
+        }
         else for (const column of use.table.columns.values()) add(column, unit, line, `reads whole rows of ${use.table.name}`, { whole: true, confidence: 'medium' });
       }
     }

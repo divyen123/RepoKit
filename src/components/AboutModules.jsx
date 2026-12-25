@@ -2,26 +2,17 @@ import {
   ArrowLeft,
   ArrowRight,
   ClipboardCheck,
-  Database,
   FileCode2,
-  FlaskConical,
   FolderGit2,
   GitBranch,
   Handshake,
-  KeyRound,
   Package,
   Plug,
   Sparkles,
   Workflow,
 } from 'lucide-react';
 import { SUITES } from '../core/suites.js';
-
-const SUITE_ICONS = {
-  'folder-git': FolderGit2,
-  flask: FlaskConical,
-  'shield-key': KeyRound,
-  database: Database,
-};
+import { SUITE_ICONS } from './suiteIcons.js';
 
 const HUB_MODULES = [
   {

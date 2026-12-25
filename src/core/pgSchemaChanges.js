@@ -1,8 +1,9 @@
 import { columnPattern, findMatchingParen, mentionsColumn, splitQualifiedName, splitStatements, splitTopLevelCommas, typeName, unquoteIdent } from './sqlText.js';
 
-const NAME = '(?:"(?:[^"]|"")+"|[\\w$]+)';
+export const NAME = '(?:"(?:[^"]|"")+"|[\\w$]+)';
+export const TABLE_NAME = `${NAME}(?:\\.${NAME})?`;
 const CHECK_START = new RegExp(`(?:\\bCONSTRAINT\\s+(${NAME})\\s+)?\\bCHECK\\s*\\(`, 'i');
-const FOREIGN_KEY = new RegExp(`(?:CONSTRAINT\\s+(${NAME})\\s+)?FOREIGN\\s+KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\s+(${NAME}(?:\\.${NAME})?)(?:\\s*\\(([^)]+)\\))?`, 'i');
+const FOREIGN_KEY = new RegExp(`(?:CONSTRAINT\\s+(${NAME})\\s+)?FOREIGN\\s+KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\s+(${TABLE_NAME})(?:\\s*\\(([^)]+)\\))?`, 'i');
 const COLUMN_WORDS = 'PRIMARY|NOT|NULL|UNIQUE|DEFAULT|REFERENCES|CHECK|CONSTRAINT|GENERATED|COLLATE';
 const COLUMN_TYPE = new RegExp(`^([a-zA-Z][\\w\\s]*?(?:\\([^)]*\\))?(?:\\[\\])?)(?=\\s+(?:${COLUMN_WORDS})\\b|$)`, 'i');
 const NAMED_TYPE = new RegExp(`^(?:${NAME}\\.)?${NAME}(?:\\s*\\([^)]*\\))?(?:\\[\\d*\\])*`);
@@ -63,7 +64,7 @@ export function readColumn(entry, table, relations) {
   const type = readType(text);
   const primaryKey = /\bPRIMARY\s+KEY\b/i.test(text);
   const defaultMatch = text.match(/\bDEFAULT\s+(.+?)(?=\s+(?:PRIMARY|NOT|NULL|UNIQUE|REFERENCES|CONSTRAINT)\b|$)/i);
-  const reference = text.match(new RegExp(`\\bREFERENCES\\s+(${NAME}(?:\\.${NAME})?)(?:\\s*\\(([^)]+)\\))?`, 'i'));
+  const reference = text.match(new RegExp(`\\bREFERENCES\\s+(${TABLE_NAME})(?:\\s*\\(([^)]+)\\))?`, 'i'));
   if (reference) {
     const target = splitQualifiedName(reference[1]);
     const toColumn = reference[2] ? unquoteIdent(reference[2].split(',')[0]) : 'id';
@@ -95,9 +96,25 @@ function alterColumn(column, action) {
   else if (/^DROP\s+(?:IDENTITY|EXPRESSION)/i.test(action)) column.generated = '';
 }
 
-function alterTable(table, action, { tableMap, relations }) {
+/** Gives a table another name or schema, and moves its foreign keys along. */
+function moveTable(table, next, { tableMap, relations }) {
+  const from = table.id;
+  tableMap.delete(from);
+  Object.assign(table, next);
+  table.id = `${table.schema}.${table.name}`;
+  tableMap.set(table.id, table);
+  for (const r of relations) {
+    if (r.fromTable === from) r.fromTable = table.id;
+    if (r.toTable === from) r.toTable = table.id;
+  }
+}
+
+function alterTable(table, action, context) {
+  const { relations } = context;
   const first = (pattern) => action.match(new RegExp(pattern.replaceAll('<name>', `(${NAME})`), 'i'));
   const columnNamed = (raw) => table.columns.find((c) => c.name === unquoteIdent(raw));
+  const wanted = (raw) => columnNamed(raw) || context.missing?.({ table: table.id, column: unquoteIdent(raw), optional: /^\w+\s+(?:COLUMN\s+)?IF\s+EXISTS\b/i.test(action) });
+  const dropLinks = (drop) => relations.splice(0, relations.length, ...relations.filter((r) => !(r.fromTable === table.id && drop(r))));
   let match;
   if (first('^ADD\\s+(?:CONSTRAINT\\s+<name>\\s+)?(?:PRIMARY\\s+KEY|UNIQUE|FOREIGN\\s+KEY|EXCLUDE|CHECK)\\b')) {
     relations.push(...readForeignKey(action, table));
@@ -109,28 +126,26 @@ function alterTable(table, action, { tableMap, relations }) {
     }
     nameChecks(table);
   } else if ((match = action.match(/^ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([\s\S]+)$/i))) {
-    if (!columnNamed(match[1].match(new RegExp(`^${NAME}`))?.[0])) readColumn(match[1], table, relations);
+    const raw = match[1].match(new RegExp(`^${NAME}`))?.[0];
+    if (!columnNamed(raw)) readColumn(match[1], table, relations);
+    else if (!/^ADD\s+(?:COLUMN\s+)?IF\s+NOT\s+EXISTS\b/i.test(action)) context.taken?.({ table: table.id, column: unquoteIdent(raw) });
     nameChecks(table);
   } else if ((match = first('^DROP\\s+CONSTRAINT\\s+(?:IF\\s+EXISTS\\s+)?<name>'))) {
     const name = unquoteIdent(match[1]);
     table.checks = table.checks.filter((c) => c.name !== name);
+    dropLinks((r) => r.name === name || `${table.name}_${r.fromColumn}_fkey` === name);
   } else if ((match = first('^DROP\\s+(?:COLUMN\\s+)?(?:IF\\s+EXISTS\\s+)?<name>'))) {
+    if (!wanted(match[1])) return;
     const name = unquoteIdent(match[1]);
     table.columns = table.columns.filter((c) => c.name !== name);
     table.checks = table.checks.filter((c) => !mentionsColumn(c.expression, name));
-    relations.splice(0, relations.length, ...relations.filter((r) => !(r.fromTable === table.id && r.fromColumn === name)));
+    dropLinks((r) => r.fromColumn === name);
   } else if ((match = first('^RENAME\\s+TO\\s+<name>'))) {
-    const from = table.id;
-    tableMap.delete(from);
-    table.name = unquoteIdent(match[1]);
-    table.id = `${table.schema}.${table.name}`;
-    tableMap.set(table.id, table);
-    for (const r of relations) {
-      if (r.fromTable === from) r.fromTable = table.id;
-      if (r.toTable === from) r.toTable = table.id;
-    }
+    moveTable(table, { name: unquoteIdent(match[1]) }, context);
+  } else if ((match = first('^SET\\s+SCHEMA\\s+<name>'))) {
+    moveTable(table, { schema: unquoteIdent(match[1]) }, context);
   } else if ((match = first('^RENAME\\s+(?:COLUMN\\s+)?<name>\\s+TO\\s+<name>'))) {
-    const column = columnNamed(match[1]);
+    const column = wanted(match[1]);
     if (!column) return;
     const from = column.name;
     column.name = unquoteIdent(match[2]);
@@ -138,9 +153,12 @@ function alterTable(table, action, { tableMap, relations }) {
       // Quoted text is matched first and kept, so only the column itself is renamed.
       check.expression = check.expression.replace(new RegExp(`'(?:[^']|'')*'|${columnPattern(from).source}`, 'gi'), (found) => (found[0] === "'" ? found : match[2]));
     }
-    for (const r of relations) if (r.fromTable === table.id && r.fromColumn === from) r.fromColumn = column.name;
+    for (const r of relations) {
+      if (r.fromTable === table.id && r.fromColumn === from) r.fromColumn = column.name;
+      if (r.toTable === table.id && r.toColumn === from) r.toColumn = column.name;
+    }
   } else if ((match = first('^ALTER\\s+(?:COLUMN\\s+)?<name>\\s+([\\s\\S]+)$'))) {
-    const column = columnNamed(match[1]);
+    const column = wanted(match[1]);
     if (column) alterColumn(column, match[2].trim());
   }
 }
@@ -171,19 +189,27 @@ function changeType(rest, { tableMap, enums }) {
 
 const CHANGE = /(?:^|\b(?:BEGIN|THEN)\s+)(CREATE\s+TYPE|ALTER\s+TYPE|ALTER\s+TABLE|DROP\s+TABLE)\s+([\s\S]+)$/i;
 
-/** Applies migrations in order, so a table looks the way it does after the last one. */
+/**
+ * Applies migrations in order, so a table looks the way it does after the last one. `context.missing` is
+ * asked for a table or column the script never made, and `context.taken` hears about one that is made twice.
+ */
 export function applySchemaChanges(sql, context) {
   const { tableMap, createdAt } = context;
   for (const { text, at } of splitStatements(sql)) {
     const [, command, rest] = text.match(CHANGE) || [];
     if (!command) continue;
     if (/TYPE$/i.test(command)) { changeType(rest, context); continue; }
-    const [, raw, actions] = rest.match(new RegExp(`^(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?(${NAME}(?:\\.${NAME})?)\\s*\\*?([\\s\\S]*)$`, 'i')) || [];
-    if (!raw) continue;
-    const { schema, name } = splitQualifiedName(raw), id = `${schema}.${name}`, table = tableMap.get(id);
-    // A later CREATE TABLE already describes the result.
-    if (!table || createdAt.get(id) > at) continue;
-    if (/^DROP/i.test(command)) tableMap.delete(id);
-    else for (const action of splitTopLevelCommas(actions)) alterTable(table, action, context);
+    const [, optional, list] = rest.match(/^(IF\s+EXISTS\s+)?(?:ONLY\s+)?([\s\S]+)$/i);
+    // DROP TABLE takes several names at once.
+    for (const part of /^DROP/i.test(command) ? splitTopLevelCommas(list) : [list]) {
+      const [, raw, actions] = part.match(new RegExp(`^(${TABLE_NAME})\\s*\\*?([\\s\\S]*)$`)) || [];
+      if (!raw) continue;
+      const { schema, name } = splitQualifiedName(raw), id = `${schema}.${name}`;
+      const table = tableMap.get(id) || context.missing?.({ table: id, optional: Boolean(optional) });
+      // A later CREATE TABLE already describes the result.
+      if (!table || createdAt.get(id) > at) continue;
+      if (/^DROP/i.test(command)) tableMap.delete(id);
+      else for (const action of splitTopLevelCommas(actions)) alterTable(table, action, context);
+    }
   }
 }

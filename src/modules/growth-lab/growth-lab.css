@@ -1,0 +1,202 @@
+/* Growth Lab. Built like a slide rule: a scale that multiplies by ten, one lane for each route, and a glass cursor that
+   runs across all of them. Green, amber and red only ever say how heavy something is. */
+
+.rk-growth {
+  /* Marks need colours further apart than text does, so these are not the text tokens. */
+  --load-0: #10b981; --load-1: #ca8a04; --load-2: #e11d48;
+  --cols: minmax(170px, 30%) minmax(0, 1fr) 112px; --glass: 30px;
+  --pane: color-mix(in srgb, var(--text-primary) 8%, transparent); --edge: color-mix(in srgb, var(--text-primary) 30%, transparent);
+  position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column;
+}
+[data-theme="light"] .rk-growth { --load-0: #047857; --load-2: #b91c1c; }
+.rk-growth :is(.rk-dna-button, .rk-cta, .rk-ws-ghost-btn) { display: inline-flex; align-items: center; gap: 6px; }
+.rk-growth :is(.rk-dna-button, .rk-cta, .rk-ws-icon-btn, .rk-ws-ghost-btn) > svg { width: 14px; height: 14px; }
+.rk-growth .rk-dna-button[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); }
+.rk-growth :is(button, summary, pre, .rk-growth-switch):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rk-growth :is(code, pre, .rk-lane-name, .rk-growth-place) { font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; }
+.rk-growth-summary { min-width: 0; flex: 1 1 18rem; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; text-wrap: pretty; }
+.rk-growth-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rk-growth-notice {
+  display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+  padding: 7px 18px; border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); font-size: 0.78rem;
+}
+.rk-growth-body { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.rk-growth-main { display: flex; min-width: 0; flex-direction: column; overflow: hidden auto; scroll-padding-top: 74px; }
+.rk-growth-body > aside { overflow: auto; border-left: 1px solid var(--border-subtle); background: var(--bg-card); }
+@media (min-width: 1024px) { .rk-growth-body { grid-template-columns: minmax(0, 1fr) 400px; } }
+
+/* The scale. Its columns are those of the lanes, so the glass runs on in one line. */
+.rk-rule { position: sticky; z-index: 3; top: 0; display: grid; flex: none; grid-template-columns: var(--cols); align-items: end; column-gap: 20px; padding: 10px 18px 0; border-bottom: 1px solid var(--border-strong); background: var(--bg-panel); }
+.rk-rule-reading { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
+.rk-rule-reading > p { font-size: 0.75rem; line-height: 1.3; color: var(--text-muted); }
+.rk-rule-reading strong { display: block; font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.035em; line-height: 1.05; color: var(--text-primary); }
+.rk-rule-play { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 50%; background: var(--cta-bg); color: var(--cta-text); }
+.rk-rule-play:hover { background: var(--cta-hover); }
+.rk-rule-play svg { width: 16px; height: 16px; fill: currentColor; }
+.rk-rule-scale { position: relative; height: 64px; }
+.rk-rule-scale > svg { position: absolute; bottom: 0; width: 100%; height: 20px; overflow: visible; }
+.rk-rule-scale path { fill: none; stroke: var(--text-muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rk-rule-scale > ol { position: absolute; inset: auto 0 24px; height: 14px; }
+.rk-rule-scale li { position: absolute; font-size: 0.7rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 14px; color: var(--text-secondary); translate: -50% 0; }
+.rk-rule-scale li:nth-child(1) { left: 0; translate: 0 0; }
+.rk-rule-scale li:nth-child(2) { left: 25%; }
+.rk-rule-scale li:nth-child(3) { left: 50%; }
+.rk-rule-scale li:nth-child(4) { left: 75%; }
+.rk-rule-scale li:nth-child(5) { right: 19px; translate: 0 0; } /* beside the glass, which starts here */
+.rk-rule-scale input { position: absolute; z-index: 2; inset: 0 calc(var(--glass) / -2); width: calc(100% + var(--glass)); height: 100%; margin: 0; opacity: 0; appearance: none; cursor: grab; touch-action: pan-y; }
+.rk-rule-scale input:active { cursor: grabbing; }
+.rk-rule-scale input::-webkit-slider-runnable-track { height: 100%; }
+.rk-rule-scale input::-webkit-slider-thumb { width: var(--glass); height: 100%; appearance: none; }
+.rk-rule-scale input::-moz-range-thumb { width: var(--glass); height: 100%; border: 0; }
+.rk-rule-unit { padding-bottom: 12px; font-size: 0.78rem; font-weight: 650; line-height: 1.3; text-align: right; }
+.rk-rule-unit small { display: block; font-size: 0.72rem; font-weight: 500; color: var(--text-muted); }
+
+/* The glass: a pane with a hairline, held by a grip at the top of the scale. */
+.rk-glass, .rk-lane-graph::after {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 100%); width: var(--glass); margin-left: calc(var(--glass) / -2); pointer-events: none;
+  background: linear-gradient(90deg, var(--edge) 1px, var(--pane) 1px, var(--pane) calc(50% - 0.75px), var(--text-primary) calc(50% - 0.75px) calc(50% + 0.75px), var(--pane) calc(50% + 0.75px) calc(100% - 1px), var(--edge) calc(100% - 1px));
+}
+.rk-glass { top: 6px; }
+.rk-glass > b { position: absolute; top: -6px; left: -2px; width: calc(100% + 4px); height: 18px; border-radius: 5px; background: repeating-linear-gradient(90deg, transparent 0 3px, var(--cta-text) 3px 4px) center / 11px 8px no-repeat, var(--cta-bg); transition: background-color 140ms ease; }
+.rk-rule-scale input:is(:hover, :active) + .rk-glass > b { background-color: var(--accent-hover); }
+.rk-rule-scale input:focus-visible + .rk-glass { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+
+/* The lanes */
+.rk-lanes { display: flex; flex: 1 0 auto; flex-direction: column; padding-bottom: 14px; }
+.rk-lanes-head { display: grid; flex: none; grid-template-columns: var(--cols); align-items: center; column-gap: 20px; min-height: 46px; padding: 6px 18px; }
+.rk-lanes-title { font-size: 0.8rem; font-weight: 650; }
+.rk-lanes-head .rk-dna-search { padding: 5px 8px; }
+.rk-lanes-head .rk-dna-search svg { width: 14px; height: 14px; flex: none; }
+.rk-lanes-levels { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.75rem; color: var(--text-secondary); }
+.rk-lanes-levels li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rk-lanes-levels b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.rk-growth i[data-level] { display: block; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--load-0); }
+.rk-growth i[data-level="1"] { width: 10px; height: 10px; background: var(--load-1); }
+.rk-growth i[data-level="2"] { width: 13px; height: 13px; background: var(--load-2); }
+.rk-growth stop { stop-color: var(--load-0); }
+.rk-growth stop[data-level="1"] { stop-color: var(--load-1); }
+.rk-growth stop[data-level="2"] { stop-color: var(--load-2); }
+
+/* A few routes share the height of the window. Many get their smallest height, and the list scrolls. */
+.rk-lanes > ol { display: grid; max-height: calc(var(--count) * 84px + 1px); flex: 1 0 auto; grid-auto-rows: minmax(51px, 1fr); border-top: 1px solid var(--border-subtle); user-select: none; }
+.rk-lanes > ol > li { display: grid; }
+.rk-lanes > ol[data-many] { display: block; max-height: none; }
+.rk-lanes > ol[data-many] > li, .rk-fixes > li:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-height: auto 51px; overflow-clip-margin: 8px; } /* only what is in view gets drawn */
+.rk-lane { display: grid; width: 100%; grid-template-columns: var(--cols); align-items: center; column-gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--border-subtle); text-align: left; }
+.rk-lane:hover { background: var(--bg-hover); }
+.rk-lane[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.rk-growth .rk-lane:focus-visible { outline-offset: -2px; }
+.rk-lane-name { overflow-wrap: anywhere; font-size: 0.76rem; line-height: 1.35; }
+.rk-lane-name em { font-size: 0.92em; font-style: normal; color: var(--text-muted); }
+.rk-lane > .rk-lane-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rk-lane-graph { position: relative; min-height: 50px; align-self: stretch; background: linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px) 0 0 / 25% 100%; touch-action: pan-y; }
+.rk-lane-graph::before { content: ""; position: absolute; z-index: 1; inset: 0 0 0 calc(var(--at) * 100%); background: color-mix(in srgb, var(--bg-base) 74%, transparent); }
+.rk-lane-graph::after { content: ""; z-index: 1; }
+.rk-lane-plot { position: absolute; inset: 11px 0 0; }
+.rk-lane-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rk-lane-plot path { vector-effect: non-scaling-stroke; }
+.rk-lane-fill { opacity: 0.2; }
+.rk-lane-line, .rk-lane-old { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.rk-lane-old { stroke: var(--text-muted); stroke-width: 1; }
+.rk-lane-plot > i[data-level] { position: absolute; z-index: 2; left: calc(var(--at) * 100%); box-shadow: 0 0 0 2px var(--bg-base); translate: -50% 50%; transition: width 160ms ease, height 160ms ease; }
+.rk-lane-read { font-variant-numeric: tabular-nums; line-height: 1.25; text-align: right; }
+.rk-lane-read > strong { display: block; font-size: 0.88rem; font-weight: 650; }
+.rk-lane-read > :is(small, del) { display: block; font-size: 0.7rem; color: var(--text-muted); }
+.rk-growth[data-counting] .rk-lanes > ol { opacity: 0.45; transition: opacity 160ms ease 200ms; }
+.rk-growth-empty, .rk-growth-note { font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); }
+.rk-growth-empty { padding: 18px; }
+.rk-quiet { padding: 14px 18px 0; font-size: 0.78rem; }
+.rk-quiet > ul { display: grid; gap: 7px; margin-top: 10px; }
+.rk-quiet li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.rk-quiet li > span:last-child { display: grid; gap: 2px; }
+.rk-growth summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
+.rk-growth summary:hover { color: var(--text-primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .rk-growth[data-settling] .rk-lane-plot path { transition: d 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .rk-growth[data-settling] .rk-lane-plot > i { transition: bottom 380ms cubic-bezier(0.22, 1, 0.36, 1), width 160ms ease, height 160ms ease; }
+}
+
+/* The panel beside the lanes */
+.rk-growth-panel { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 28px; }
+.rk-growth-panel h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.015em; }
+.rk-growth-panel h2 > span { margin-left: 4px; font-weight: 500; color: var(--text-muted); }
+.rk-growth-panel h3 { margin-top: 8px; font-size: 0.84rem; font-weight: 650; }
+.rk-growth-panel :is(p, li, td, th) { font-size: 0.78rem; line-height: 1.5; }
+.rk-growth-panel p { color: var(--text-secondary); }
+.rk-growth-panel code { font-size: 0.93em; color: var(--text-primary); }
+.rk-growth-back { align-self: flex-start; margin-left: -8px; }
+.rk-growth-place { overflow-wrap: anywhere; font-size: 0.7rem; color: var(--text-secondary); text-align: left; }
+.rk-growth-place b { font-weight: 600; color: var(--text-primary); }
+button.rk-growth-place { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+button.rk-growth-place:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+.rk-places { display: grid; gap: 4px; }
+
+/* Fixes, each with a switch */
+.rk-fixes-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
+.rk-fixes-head > p { grid-column: 1 / -1; }
+.rk-fix { padding: 11px 0; border-top: 1px solid var(--border-subtle); }
+.rk-fix > label { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; font-size: 0.84rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.rk-fix > p { margin-top: 3px; }
+.rk-fix > p b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.rk-fix > details { margin-top: 5px; font-size: 0.75rem; }
+.rk-fix > details > p { margin: 7px 0 3px; }
+.rk-growth-switch { position: relative; width: 36px; height: 21px; flex: none; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--bg-hover); appearance: none; cursor: pointer; transition: background 160ms ease; }
+.rk-growth-switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--text-secondary); transition: translate 160ms ease, background 160ms ease; }
+.rk-growth-switch:checked { border-color: var(--accent); background: var(--accent); }
+.rk-growth-switch:checked::before { background: #fff; translate: 15px 0; }
+.rk-fix-code { position: relative; margin-top: 7px; }
+.rk-fix-code > pre { overflow: auto; padding: 9px 42px 9px 11px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--bg-code); font-size: 0.72rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rk-fix-code > button { position: absolute; top: 5px; right: 5px; }
+
+/* One route */
+.rk-route-head > h2 { font-size: 0.98rem; font-weight: 600; letter-spacing: 0; }
+.rk-route-head > dl { display: grid; grid-template-columns: 1.4fr 1.2fr 0.8fr; gap: 8px; margin: 12px 0 8px; }
+.rk-route-head dt { font-size: 0.72rem; color: var(--text-muted); }
+.rk-route-head dd { font-size: 1.12rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.rk-route-head div { padding-left: 9px; border-left: 3px solid var(--load-0); }
+.rk-route-head div[data-level="1"] { border-color: var(--load-1); }
+.rk-route-head div[data-level="2"] { border-color: var(--load-2); }
+.rk-step { padding: 12px 0; border-top: 1px solid var(--border-subtle); }
+.rk-step > h4 { font-size: 0.84rem; font-weight: 600; line-height: 1.45; }
+.rk-step > p { font-variant-numeric: tabular-nums; }
+.rk-step[data-skipped] { opacity: 0.6; }
+.rk-step[data-harmless] { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 14px; padding-block: 9px; }
+.rk-step[data-harmless] > h4 { flex: 1 0 100%; font-weight: 500; }
+.rk-step > ul { display: grid; gap: 8px; margin: 9px 0; }
+.rk-step > ul > li { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 12px; color: var(--text-secondary); }
+.rk-step > ul > li > i { justify-self: end; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.rk-step li[data-tone="bad"] > i { background: var(--load-2); }
+.rk-step li[data-tone="warn"] > i { background: var(--load-1); }
+.rk-step li[data-tone="ok"] > i { background: var(--load-0); }
+
+/* A table on graph paper: ten squares across, and each square holds 10,000 rows. */
+.rk-sheet { position: relative; display: block; width: 61px; height: 61px; background: linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(0deg, var(--border-subtle) 1px, transparent 1px) 0 100% / 6px 6px; }
+.rk-sheet[data-piled] { margin-top: 15px; }
+.rk-sheet-table { --load: var(--load-0); position: absolute; bottom: 0; left: 0; outline: 1px solid var(--text-muted); }
+.rk-sheet-table[data-level="1"] { --load: var(--load-1); }
+.rk-sheet-table[data-level="2"] { --load: var(--load-2); }
+.rk-sheet-table > b { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(90deg, rgb(255 255 255 / 0.22) 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(0deg, rgb(255 255 255 / 0.22) 1px, transparent 1px) 0 100% / 6px 6px, var(--load); }
+.rk-sheet-table > i { position: absolute; inset: 0; background: var(--load); box-shadow: 0 0 0 1px var(--bg-card); }
+
+/* Settings and assumptions */
+.rk-growth-panel fieldset > legend { font-size: 0.84rem; font-weight: 650; }
+.rk-growth-panel fieldset > .rk-dna-segment { width: fit-content; margin: 7px 0 5px; }
+.rk-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.rk-growth-panel table { width: 100%; margin-top: 6px; border-collapse: collapse; }
+.rk-growth-panel :is(td, th) { padding: 5px 0; border-bottom: 1px solid var(--border-subtle); text-align: left; font-variant-numeric: tabular-nums; }
+.rk-growth-panel th { font-weight: 500; color: var(--text-secondary); }
+.rk-growth-panel div > ul:not([class]) { display: grid; gap: 4px; margin: 6px 0 0 16px; list-style: disc; color: var(--text-secondary); }
+.rk-growth-panel h3 + p { margin-top: 3px; }
+.rk-growth-panel p + .rk-places { margin-top: 7px; }
+
+/* A phone: the name and the number stand above the curve, and the curve gets the full width. The whole page scrolls, and only the scale stays. */
+@media (max-width: 767px) {
+  .rk-growth { --cols: minmax(0, 1fr) auto; display: block; overflow: hidden auto; scroll-padding-top: 136px; }
+  .rk-growth-body { display: block; }
+  .rk-growth-main { overflow: visible; }
+  .rk-rule > .rk-rule-scale, .rk-lane > .rk-lane-graph { grid-column: 1 / -1; grid-row: 2; }
+  .rk-lanes-head { row-gap: 8px; padding-block: 10px; }
+  .rk-lanes-head > * { grid-column: 1 / -1; }
+  .rk-lanes > ol { max-height: none; grid-auto-rows: auto; }
+  .rk-lane { padding-top: 9px; }
+}

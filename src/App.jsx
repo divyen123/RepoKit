@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Database, Download, FlaskConical, KeyRound, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { Clapperboard, Database, Download, FlaskConical, KeyRound, RotateCcw, Sparkles, Sprout, Unplug, Upload } from 'lucide-react';
 import AgentsMdTab from './components/AgentsMdTab.jsx';
 import AttentionTab from './components/AttentionTab.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
@@ -39,6 +39,9 @@ const HandoffStudio = lazy(() => import('./components/HandoffStudio.jsx'));
 const PromptEvalSuite = lazy(() => import('./modules/prompt-eval/PromptEvalSuite.jsx'));
 const TeamEnvSuite = lazy(() => import('./modules/team-env/TeamEnvSuite.jsx'));
 const DbSchemaSuite = lazy(() => import('./modules/db-schema/DbSchemaSuite.jsx'));
+const OutageLabSuite = lazy(() => import('./modules/outage-lab/OutageLabSuite.jsx'));
+const MigrationRehearsalSuite = lazy(() => import('./modules/migration-rehearsal/MigrationRehearsalSuite.jsx'));
+const GrowthLabSuite = lazy(() => import('./modules/growth-lab/GrowthLabSuite.jsx'));
 
 function LazyPanel({ active, fallback, children }) {
   const [visited, setVisited] = useState(false);
@@ -102,10 +105,23 @@ function TeamEnvHeaderMeta() {
   );
 }
 
-function PromptHeaderMeta({ savedCount = 0, runsCount = 0 }) {
+/** The title of a suite that works on the open project without a server. */
+function LocalHeaderMeta({ icon: Icon, title }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 pl-1">
+      <Icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+      <span className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</span>
+      <span className="hidden shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] md:inline-flex">
+        Read in your browser
+      </span>
+    </div>
+  );
+}
+
+function PromptHeaderMeta({ stats }) {
   const { isConnected, serverStatus } = useSaas();
   const badge = isConnected
-    ? `PostgreSQL · ${savedCount} saved · ${runsCount} runs`
+    ? `PostgreSQL · ${stats ? `${stats.saved} saved · ${stats.runs} runs` : 'Server Connected'}`
     : serverStatus === 'online'
       ? 'Server Ready · Sign In'
       : 'Local Eval Mode';
@@ -152,7 +168,7 @@ function WorkspaceShell() {
   const [handoffOnly, setHandoffOnly] = useState(false);
   const [activeSuite, setActiveSuite] = useState('hub');
   const [promptSubView, setPromptSubView] = useState('eval');
-  const [promptStats, setPromptStats] = useState({ saved: 0, runs: 0 });
+  const [promptStats, setPromptStats] = useState(null); // null until they are loaded
   const [dbLiveActive, setDbLiveActive] = useState(false);
   const [suiteShellOpen, setSuiteShellOpen] = useState(false);
   const [welcomeStep, setWelcomeStep] = useState('home');
@@ -572,7 +588,7 @@ function WorkspaceShell() {
               showNavToggle={false}
               headerExtras={activeSuite === 'prompts' ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <PromptHeaderMeta savedCount={promptStats.saved} runsCount={promptStats.runs} />
+                  <PromptHeaderMeta stats={promptStats} />
                   <button
                     type="button"
                     aria-pressed={promptSubView === 'enhance'}
@@ -592,6 +608,12 @@ function WorkspaceShell() {
                 <SchemaHeaderMeta liveActive={dbLiveActive} />
               ) : activeSuite === 'env' ? (
                 <TeamEnvHeaderMeta />
+              ) : activeSuite === 'outage' ? (
+                <LocalHeaderMeta icon={Unplug} title="Outage Lab" />
+              ) : activeSuite === 'rehearsal' ? (
+                <LocalHeaderMeta icon={Clapperboard} title="Migration Rehearsal" />
+              ) : activeSuite === 'growth' ? (
+                <LocalHeaderMeta icon={Sprout} title="Growth Lab" />
               ) : null}
               headerRightExtras={activeSuite === 'env' ? (
                 <div className="hidden shrink-0 items-center gap-1.5 md:flex">
@@ -652,6 +674,33 @@ function WorkspaceShell() {
                 repoFiles={state.repoName ? state.files : null}
                 onLiveStateChange={setDbLiveActive}
                 onShowImpact={showImpact}
+              />
+            </SuitePanel>
+            <SuitePanel active={inSuiteShell && activeSuite === 'outage'}>
+              <OutageLabSuite
+                active={inSuiteShell && activeSuite === 'outage'}
+                repoFiles={state.repoName ? state.files : null}
+                repoName={state.repoName || ''}
+                onOpenProject={openProjectPage}
+                onOpenFile={openFile}
+              />
+            </SuitePanel>
+            <SuitePanel active={inSuiteShell && activeSuite === 'rehearsal'}>
+              <MigrationRehearsalSuite
+                active={inSuiteShell && activeSuite === 'rehearsal'}
+                repoFiles={state.repoName ? state.files : null}
+                repoName={state.repoName || ''}
+                onOpenProject={openProjectPage}
+                onOpenFile={openFile}
+              />
+            </SuitePanel>
+            <SuitePanel active={inSuiteShell && activeSuite === 'growth'}>
+              <GrowthLabSuite
+                active={inSuiteShell && activeSuite === 'growth'}
+                repoFiles={state.repoName ? state.files : null}
+                repoName={state.repoName || ''}
+                onOpenProject={openProjectPage}
+                onOpenFile={openFile}
               />
             </SuitePanel>
           </main>

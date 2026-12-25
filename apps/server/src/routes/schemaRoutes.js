@@ -188,6 +188,17 @@ export async function introspectPostgres(client) {
   return { schemas: Array.from(schemas).sort(), tables: Array.from(tableMap.values()), relations, enums };
 }
 
+/** The saved connection, as long as it belongs to the project. Knowing its id is not enough to reach it. */
+async function requireConnection(db, projectId, connectionId, reply) {
+  const [conn] = await db
+    .select()
+    .from(dbConnections)
+    .where(and(eq(dbConnections.id, connectionId), eq(dbConnections.projectId, projectId)))
+    .limit(1);
+  if (!conn) reply.code(404).send({ error: 'Connection not found.' });
+  return conn || null;
+}
+
 export async function registerSchemaRoutes(app, { db, config }) {
   app.get('/api/projects/:projectId/db/connections', async (request, reply) => {
     const user = await requireAuth(db, request, reply);
@@ -260,12 +271,8 @@ export async function registerSchemaRoutes(app, { db, config }) {
     const access = await requireProjectRole(db, config.masterKek, user, request.params.projectId, 'schema:read', {}, reply);
     if (!access) return;
 
-    const [conn] = await db
-      .select()
-      .from(dbConnections)
-      .where(and(eq(dbConnections.id, request.params.connectionId), eq(dbConnections.projectId, access.project.id)))
-      .limit(1);
-    if (!conn) return reply.code(404).send({ error: 'Connection not found.' });
+    const conn = await requireConnection(db, access.project.id, request.params.connectionId, reply);
+    if (!conn) return;
 
     const url = decryptValue(conn, access.dek, dbConnAad(access.project.id, conn.name));
     const ssrf = validatePostgresUrl(url, { allowPrivateHosts: config.allowPrivateDbHosts });
@@ -301,12 +308,8 @@ export async function registerSchemaRoutes(app, { db, config }) {
     const guard = validateReadOnlySql(parsed.data.sql);
     if (!guard.ok) return reply.code(400).send({ error: guard.error });
 
-    const [conn] = await db
-      .select()
-      .from(dbConnections)
-      .where(and(eq(dbConnections.id, request.params.connectionId), eq(dbConnections.projectId, access.project.id)))
-      .limit(1);
-    if (!conn) return reply.code(404).send({ error: 'Connection not found.' });
+    const conn = await requireConnection(db, access.project.id, request.params.connectionId, reply);
+    if (!conn) return;
 
     const url = decryptValue(conn, access.dek, dbConnAad(access.project.id, conn.name));
     const ssrf = validatePostgresUrl(url, { allowPrivateHosts: config.allowPrivateDbHosts });
@@ -369,10 +372,13 @@ export async function registerSchemaRoutes(app, { db, config }) {
     const access = await requireProjectRole(db, config.masterKek, user, request.params.projectId, 'schema:read', {}, reply);
     if (!access) return;
 
+    const conn = await requireConnection(db, access.project.id, request.params.connectionId, reply);
+    if (!conn) return;
+
     const rows = await db
       .select()
       .from(schemaColumnNotes)
-      .where(eq(schemaColumnNotes.connectionId, request.params.connectionId));
+      .where(eq(schemaColumnNotes.connectionId, conn.id));
     return { notes: rows };
   });
 
@@ -396,11 +402,13 @@ export async function registerSchemaRoutes(app, { db, config }) {
     if (!access) return;
     const parsed = noteSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid note payload.' });
+    const conn = await requireConnection(db, access.project.id, request.params.connectionId, reply);
+    if (!conn) return;
 
     const [saved] = await db
       .insert(schemaColumnNotes)
       .values({
-        connectionId: request.params.connectionId,
+        connectionId: conn.id,
         schemaName: parsed.data.schemaName,
         tableName: parsed.data.tableName,
         columnName: parsed.data.columnName,
@@ -428,12 +436,14 @@ export async function registerSchemaRoutes(app, { db, config }) {
     if (!access) return;
     const parsed = diagramSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid diagram payload.' });
+    const { connectionId = null } = parsed.data;
+    if (connectionId && !(await requireConnection(db, access.project.id, connectionId, reply))) return;
 
     const [saved] = await db
       .insert(schemaDiagrams)
       .values({
         projectId: access.project.id,
-        connectionId: parsed.data.connectionId || null,
+        connectionId,
         name: parsed.data.name,
         positions: parsed.data.positions,
         snapshot: parsed.data.snapshot,

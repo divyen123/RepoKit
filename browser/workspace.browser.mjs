@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import JSZip from 'jszip';
+import { SUITES } from '../src/core/suites.js';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const context = await browser.newContext({
@@ -22,7 +23,7 @@ try {
   await page.goto(url);
   await page.getByRole('button', { name: 'Get Started' }).click();
   await page.getByRole('heading', { name: 'Choose a workspace module' }).waitFor();
-  assert.equal(await page.getByRole('list', { name: 'RepoKit core modules' }).getByRole('listitem').count(), 4);
+  assert.equal(await page.getByRole('list', { name: 'RepoKit core modules' }).getByRole('listitem').count(), SUITES.length);
   await page.getByRole('button', { name: /Team \.env/ }).click();
 
   // Dropdowns open with an animation, and the three-dot menu on the database page is one of them
@@ -46,6 +47,78 @@ try {
   const [schemaNotes] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   assert.equal(schemaNotes.suggestedFilename(), 'repokit-schema-notes.json');
   await schemaMenu.waitFor({ state: 'detached' });
+
+  // Outage Lab with its example shop: the switches, one screen in detail, the fix list, and the list view
+  await switcher.click();
+  await page.getByRole('option', { name: /Outage Lab/ }).click();
+  const outage = page.getByRole('status').filter({ hasText: /^With / });
+  await outage.filter({ hasText: 'With PostgreSQL off, 3 screens hide it and 2 tell the user.' }).waitFor();
+  await page.getByRole('switch', { name: 'Resend' }).click();
+  await outage.filter({ hasText: 'With PostgreSQL and Resend off, 3 screens hide it and 2 tell the user.' }).waitFor();
+  await page.getByRole('switch', { name: 'PostgreSQL' }).click();
+  await outage.filter({ hasText: 'With Resend off, 1 screen hides it.' }).waitFor();
+  await page.getByRole('button', { name: /^Checkout Hides the failure/ }).click();
+  await page.getByRole('heading', { name: 'The server hides the failure' }).waitFor();
+  await page.getByRole('button', { name: 'Copy fix list' }).click();
+  await page.getByRole('button', { name: 'Copied' }).waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /## Checkout\s+- \[ \] \*\*server\/routes\/orders\.js:\d+\*\*/);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: 'All parts and screens' }).click();
+  await page.getByRole('switch', { name: 'Resend' }).click();
+  await page.getByRole('status').filter({ hasText: 'Everything is on.' }).waitFor();
+
+  // Migration Rehearsal with its example workshop: the keys, a stop where a screen breaks, a change in the diagram, the fix list
+  await switcher.click();
+  await page.getByRole('option', { name: /Migration Rehearsal/ }).click();
+  const film = page.getByRole('slider', { name: 'Place in the film' }), filmAt = async (text) => assert.equal(await film.getAttribute('aria-valuetext'), text);
+  await page.getByText('After the last migration, 3 of 8 screens use names that are gone.').waitFor();
+  await page.getByRole('button', { name: 'Speed 1' }).click();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight');
+  await filmAt('Step 8 of 20. Creates mechanics with 2 columns');
+  await page.getByRole('button', { name: 'Speed 2' }).blur();
+  await page.keyboard.press('Space');
+  await page.getByText('CustomerList stops working.').waitFor();
+  await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  await filmAt('Step 10 of 20. Renames name to full_name in customers');
+  await page.getByRole('button', { name: /^CustomerList/ }).click();
+  await page.getByRole('heading', { name: 'customers.name is now full_name' }).waitFor();
+  await page.getByRole('article', { name: 'Table bikes' }).getByRole('button', { name: /^brand/ }).click();
+  await page.getByRole('button', { name: 'Drop this column' }).click();
+  await page.getByText('With your change, 5 of 8 screens use names that are gone.').waitFor();
+  await page.getByRole('button', { name: 'Copy fix list' }).click();
+  await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /## bikes\.brand was dropped\s+Changed by the draft migration\.\s+- \[ \] `server\/routes\/workshop\.js:\d+`/);
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByText('Step 20 of 20', { exact: true }).waitFor();
+
+  // Growth Lab with its example shop: the keys of the slider, a drag over the curves, one route in detail, a fix, the fix list
+  await switcher.click();
+  await page.getByRole('option', { name: /Growth Lab/ }).click();
+  const growth = page.getByRole('slider', { name: 'Rows in every table' }), growthSays = (text) => page.getByRole('status').filter({ hasText: text }).waitFor();
+  await growthSays('With 1,000,000 rows in every table, 5 of 8 routes are heavy and 1 is getting heavy.');
+  await growth.press('PageDown');
+  await growthSays('With 100,000 rows in every table, 3 of 8 routes are heavy and 3 are getting heavy.');
+  await growth.press('Home');
+  await growthSays('With 100 rows in every table, every route is light.');
+  const ordersLane = page.getByRole('button', { name: /^GET \/api\/orders / }), curves = await ordersLane.locator('svg').boundingBox();
+  await page.mouse.move(curves.x + 5, curves.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(curves.x + curves.width / 2, curves.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await growthSays(/^With 10,000 rows/);
+  assert.equal(await ordersLane.getAttribute('aria-pressed'), 'false', 'a drag does not open the route');
+  await growth.press('End');
+  await ordersLane.click();
+  await page.getByRole('heading', { name: 'GET /api/orders' }).waitFor();
+  await page.getByRole('img', { name: 'order_items: all 1,000,000 rows, 20 times' }).waitFor();
+  await page.getByRole('switch', { name: 'Add an index on order_items (order_id)' }).click();
+  await page.getByRole('img', { name: 'order_items: 10,000 of 1,000,000 rows' }).waitFor();
+  await page.getByRole('button', { name: 'Copy 1 fix' }).click();
+  await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /1\. \*\*Add an index on order_items \(order_id\)\*\* \(helps 1 route\)[^]+CREATE INDEX order_items_order_id_idx ON order_items \(order_id\);/);
+  await page.getByRole('button', { name: 'How it counts' }).click();
+  await page.getByRole('button', { name: 'orders', exact: true }).click();
+  await growthSays(/^With 1 fix on and 1,000,000 rows/);
 
   await switcher.click();
   await page.getByRole('option', { name: /Repository Hub/ }).click();
@@ -222,8 +295,82 @@ try {
     await rm(temp, { recursive: true, force: true });
   }
 
+  // Someone is signed in and the database fails: RepoKit says so, and nothing they typed is lost. The answers are made up here.
+  const account = await browser.newContext({ viewport: { width: 1520, height: 920 }, reducedMotion: 'reduce' }), sentNotes = [];
+  const liveSchema = { tables: [{ id: 'public.acme_clients', schema: 'public', name: 'acme_clients', columns: [{ name: 'email', type: 'text' }] }], relations: [] };
+  let isDown = true;
+  await account.route(({ pathname }) => pathname.startsWith('/api/'), (route) => {
+    const request = route.request(), { pathname } = new URL(request.url());
+    if (isDown && !request.url().endsWith('/api/health')) return route.fulfill({ status: 500, json: { error: 'Something went wrong on the server. Try again.' } });
+    if (request.method() === 'PUT') sentNotes.push([pathname, request.postDataJSON().note]);
+    return route.fulfill({ json: { ok: true, user: { id: 'u1', name: 'Ada', email: 'ada@example.com' }, projects: [{ id: 'p1', name: 'Acme', role: 'owner' }, { id: 'p2', name: 'Side shop', role: 'owner' }],
+      connections: [{ id: `c-${pathname.split('/')[3]}`, name: 'primary' }], schema: liveSchema, notes: [], prompts: [{ id: 't1' }], runs: [], keys: [], tokens: [] } });
+  });
+  const signedIn = await account.newPage();
+  signedIn.setDefaultTimeout(15000);
+  signedIn.on('pageerror', (error) => errors.push(error.message));
+  const alertAbout = (text) => signedIn.getByRole('alert').filter({ hasText: text });
+  const openSuite = async (name) => {
+    await signedIn.getByRole('combobox', { name: 'Switch RepoKit module' }).click();
+    await signedIn.getByRole('option', { name }).click();
+  };
+  await signedIn.goto(url);
+  await signedIn.getByRole('button', { name: 'Get Started' }).click();
+  await signedIn.getByRole('button', { name: /Team \.env/ }).click();
+  const serverButton = signedIn.getByRole('button', { name: /^Server connection status/ });
+  await serverButton.getByText('Server problem').waitFor();
+  await serverButton.click();
+  await alertAbout('Something went wrong on the server.').waitFor();
+  assert.equal(await signedIn.getByLabel('Password').count(), 0, 'nobody is asked to sign in again');
+  isDown = false;
+  await signedIn.getByRole('button', { name: 'Retry server connection' }).click();
+  await signedIn.getByText('ada@example.com').waitFor();
+  isDown = true;
+  await signedIn.getByRole('button', { name: 'Sign out' }).click();
+  await signedIn.getByText(/^You are still signed in\./).waitFor();
+  await signedIn.getByText('ada@example.com').waitFor();
+  await serverButton.click();
+
+  await openSuite(/Prompt Manager/);
+  await alertAbout('Your saved prompts and past runs could not be loaded.').waitFor();
+  isDown = false;
+  await signedIn.getByRole('button', { name: 'Try again' }).click();
+  await signedIn.getByText(/1 saved · 0 runs/).waitFor();
+  assert.equal(await alertAbout('saved prompts').count(), 0);
+
+  await openSuite(/DB Schema/);
+  await signedIn.getByRole('combobox', { name: 'Saved PostgreSQL connection' }).waitFor();
+  await signedIn.getByRole('tab', { name: 'Notes' }).click();
+  isDown = true;
+  await signedIn.getByLabel('Team note for key_name').fill('Upper case only');
+  await signedIn.getByRole('tab', { name: 'SQL Editor' }).click();
+  await alertAbout('This note is not saved: env_secrets.key_name.').waitFor();
+  isDown = false;
+  await signedIn.getByRole('button', { name: 'Save again' }).click();
+  await alertAbout('not saved').waitFor({ state: 'detached' });
+
+  // A connection and its live tables belong to one project, so a note never goes to the project that was open before.
+  const table = (id) => signedIn.locator(`.react-flow__node[data-id="${id}"]`);
+  await signedIn.getByRole('button', { name: 'Introspect' }).click();
+  await table('public.acme_clients').waitFor();
+  await serverButton.click();
+  await signedIn.getByRole('combobox', { name: 'Active SaaS project' }).click();
+  await signedIn.getByRole('option', { name: /Side shop/ }).click();
+  await serverButton.click();
+  await signedIn.getByText('Live DB (Side shop):').waitFor();
+  await signedIn.getByRole('combobox', { name: 'Saved PostgreSQL connection' }).waitFor();
+  await table('public.env_secrets').click();
+  assert.equal(await table('public.acme_clients').count(), 0, 'live tables stay in their project');
+  await signedIn.getByRole('tab', { name: 'Notes' }).click();
+  await signedIn.getByLabel('Team note for key_name').fill('Only for this shop');
+  const saved = signedIn.waitForResponse((response) => response.request().method() === 'PUT');
+  await signedIn.getByRole('tab', { name: 'SQL Editor' }).click();
+  await saved;
+  assert.deepEqual(sentNotes, [['/api/projects/p1/db/connections/c-p1/notes', 'Upper case only'], ['/api/projects/p2/db/connections/c-p2/notes', 'Only for this shop']]);
+  await account.close();
+
   assert.deepEqual(errors, []);
-  console.log('Browser workflow passed: all 9 simplified modules, animated dropdowns, search, grouped sidebar, auto-analysis, dark/light themes, keyboard nav, clipboard, downloads, ZIP export, narrow viewport, and a dropped folder.');
+  console.log('Browser workflow passed: all 9 simplified modules, animated dropdowns, search, grouped sidebar, auto-analysis, dark/light themes, keyboard nav, clipboard, downloads, ZIP export, narrow viewport, a dropped folder, and a failing database.');
 } finally {
   await browser.close();
 }

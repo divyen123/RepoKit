@@ -1,10 +1,7 @@
 import {
-  Database,
-  FlaskConical,
   FolderGit2,
   FolderOpen,
   FolderSync,
-  KeyRound,
   Loader2,
   Menu,
   RotateCcw,
@@ -23,15 +20,10 @@ import RequestLogPopover from './RequestLogPopover.jsx';
 import RuntimeUsagePopover from './RuntimeUsagePopover.jsx';
 import ServerStatusPopover from './ServerStatusPopover.jsx';
 import SpringCheck from './SpringCheck.jsx';
+import { SUITE_ICONS } from './suiteIcons.js';
 import ThemeToggle from './ThemeToggle.jsx';
 
 const IS_MAC = /mac/i.test(navigator.platform || navigator.userAgent);
-const SUITE_ICONS = {
-  'folder-git': FolderGit2,
-  flask: FlaskConical,
-  'shield-key': KeyRound,
-  database: Database,
-};
 
 export default function Header({
   onGoHome,

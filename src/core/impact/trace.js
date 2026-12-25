@@ -3,7 +3,7 @@ import { camelCase, isDistinctive } from './names.js';
 import { noteEnv, scanFiles } from './scan.js';
 import { collectEnvKeys, collectTables, columnUses, mentions } from './targets.js';
 
-const NAMED = 2, WHOLE = 1;
+export const NAMED = 2, WHOLE = 1;
 const MAX_DEPTH = 6;
 
 function createResolver(scanned) {
@@ -44,7 +44,7 @@ function createResolver(scanned) {
     const used = names.filter((name) => name !== 'default' && unit.props.has(name)).map((name) => exported(load.from, name));
     return used.length ? used : main ? [main] : names.length ? names.map((name) => exported(load.from, name)) : [facts.units[0]];
   }
-  return { named, loaded };
+  return { named, loaded, exported };
 }
 
 function push(map, key, value) {
@@ -63,7 +63,8 @@ function linkUnits(scanned) {
     const hits = used.members ? members.filter((member) => used.members.has(member)) : [];
     for (const target of hits.length ? hits.map((member) => used.members.get(member)) : [used]) {
       if (target === unit) continue;
-      push(dependents, target, { unit, name: hits.length ? `${name}.${target.member}` : name, line });
+      const full = hits.length ? `${name}.${target.member}` : name;
+      push(dependents, target, { unit, name: full, line: unit.pairs.get(full) ?? line });
       push(dependencies, unit, target);
     }
   }
@@ -139,8 +140,9 @@ export function matchesRoute(call, route) {
   return actual.length === expected.length;
 }
 
-function linkRequests(scanned) {
-  const prefixes = mountPrefixes(scanned), routes = new Map(), callers = new Map();
+/** Finds the routes that answer a request. */
+function indexRoutes(scanned) {
+  const prefixes = mountPrefixes(scanned), routes = new Map();
   for (const [path, facts] of scanned) {
     if (facts.test) continue;
     for (const unit of facts.units) {
@@ -152,13 +154,30 @@ function linkRequests(scanned) {
       }
     }
   }
-  const wildcards = [...routes.values()].flat().filter(({ route }) => /\*/.test(route.path));
+  const all = [...routes.values()].flat(), wildcards = all.filter(({ route }) => /\*/.test(route.path));
+  const routesFor = (call) => [...(routes.get(call.path.split('/').filter(Boolean).length) || []), ...wildcards]
+    .filter(({ route }) => matchesRoute(call, route)).map(({ unit }) => unit);
+  /** A client often adds the start of every path itself, so `/orders` can be the route `/api/orders`. */
+  function endingWith(call) {
+    const parts = call.path.split('/').filter(Boolean), found = [];
+    for (const { unit, route } of all) {
+      const segments = route.path.split('/').filter(Boolean), start = segments.length - parts.length;
+      if (start < 1 || segments.slice(0, start + 1).some((s) => isParameter(s) || s.startsWith('*'))) continue;
+      if (matchesRoute(call, { method: route.method, path: `/${segments.slice(start).join('/')}` })) found.push({ unit, start });
+    }
+    const shortest = Math.min(...found.map((f) => f.start));
+    return found.filter((f) => f.start === shortest).map((f) => f.unit);
+  }
+  return { routesFor, endingWith };
+}
+
+function linkRequests(scanned, { routesFor, endingWith }) {
+  const callers = new Map();
   for (const facts of scanned.values()) {
     for (const unit of facts.units) {
       for (const call of unit.calls) {
-        for (const { unit: handler, route } of [...(routes.get(call.path.split('/').filter(Boolean).length) || []), ...wildcards]) {
-          if (handler !== unit && matchesRoute(call, route)) push(callers, handler, { unit, line: call.line });
-        }
+        const exact = routesFor(call);
+        for (const handler of exact.length || !call.isOpen ? exact : endingWith(call)) if (handler !== unit) push(callers, handler, { unit, line: call.line });
       }
     }
   }
@@ -168,9 +187,15 @@ function linkRequests(scanned) {
 export function buildTraceIndex(files, onProgress = () => {}) {
   const scanned = scanFiles(files, onProgress), facts = [...scanned.values()], units = facts.flatMap((f) => f.units);
   const contents = new Map(files.filter((f) => scanned.get(f.path)?.source !== 'env').map((f) => [f.path, f.content]));
-  const links = linkUnits(scanned), tables = collectTables(scanned, contents);
+  const links = linkUnits(scanned), tables = collectTables(scanned, contents), routes = indexRoutes(scanned);
   const tableUsers = indexTableUsers(tables, scanned, links);
-  const uses = columnUses(tables, { units, tableUsers, facts });
+  const { exported } = createResolver(scanned);
+  /** The unit in another file that holds a text such as `COLUMNS`, or `columns.LIST` of `import * as columns`. */
+  const textFrom = (unit, path) => {
+    const [name, member] = path.split('.'), source = scanned.get(unit.path).imports.get(name);
+    return source && (!member || source.name === '*') ? exported(source.from, member || source.name) : null;
+  };
+  const uses = columnUses(tables, { units, tableUsers, facts, textFrom });
   const targets = new Map();
   const add = (target) => targets.set(target.id, target);
   for (const table of tables.values()) {
@@ -191,7 +216,7 @@ export function buildTraceIndex(files, onProgress = () => {}) {
         uses: readers.map((u) => ({ unit: u, line: u.words.get(name), text: `reads ${name}`, confidence: 'high' })) });
     }
   }
-  return { contents, scanned, units, targets, ...links, callers: linkRequests(scanned) };
+  return { contents, scanned, units, targets, ...links, routesFor: routes.routesFor, exported, callers: linkRequests(scanned, routes) };
 }
 
 const countFiles = (uses) => new Set(uses.filter((u) => !u.unit.test && !u.whole).map((u) => u.unit.path)).size;
@@ -318,6 +343,13 @@ function keepRelevant(best) {
   return kept;
 }
 
+/** Every unit a target reaches, with the step that led there. `kept` leaves out the ones that only pass rows along. */
+export function reachOf(index, target, depth = MAX_DEPTH) {
+  const best = walkUses(index, target, depth);
+  followRows(index, target, best, depth);
+  return { best, kept: keepRelevant(best) };
+}
+
 function listLines(lines) {
   const shown = [...new Set(lines)].sort((a, b) => a - b).slice(0, 6);
   return shown.length === 1 ? `Line ${shown[0]}` : `Lines ${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
@@ -373,9 +405,7 @@ export function traceTarget(index, analysis, request, options = {}) {
   const limit = Math.min(1000, Math.max(25, Number(options.limit) || 1000));
   const label = `${kind.noun} ${name}`, critical = new Set(options.critical || []);
   const byPath = new Map(analysis.files.map((f) => [f.path, f]));
-  const best = walkUses(index, target, depth);
-  followRows(index, target, best, depth);
-  const kept = keepRelevant(best), files = new Map();
+  const { best, kept } = reachOf(index, target, depth), files = new Map();
   for (const unit of kept) {
     if (options.includeTests === false && unit.test) continue;
     push(files, unit.path, { unit, entry: best.get(unit) });
