@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import JSZip from 'jszip';
-import { SUITES } from '../src/core/suites.js';
+import { SIDES, suitesOf } from '../src/core/suites.js';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const context = await browser.newContext({
@@ -22,9 +22,14 @@ const url = process.env.REPOKIT_URL || 'http://localhost:5173';
 try {
   await page.goto(url);
   await page.getByRole('button', { name: 'Get Started' }).click();
-  await page.getByRole('heading', { name: 'Choose a workspace module' }).waitFor();
-  assert.equal(await page.getByRole('list', { name: 'RepoKit core modules' }).getByRole('listitem').count(), SUITES.length);
-  await page.getByRole('button', { name: /Team \.env/ }).click();
+  await page.getByRole('heading', { name: 'What are you working on?' }).waitFor();
+  for (const side of SIDES) {
+    await page.getByRole('button', { name: new RegExp(`^${side.title} `) }).click();
+    await page.getByRole('heading', { name: `${side.title} modules` }).waitFor();
+    assert.equal(await page.getByRole('list', { name: `${side.title} modules` }).getByRole('listitem').count(), suitesOf(side.id).length);
+    await page.getByRole('button', { name: 'Backend or Frontend' }).click();
+  }
+  await page.getByRole('button', { name: 'Team .env', exact: true }).click();
 
   // Dropdowns open with an animation, and the three-dot menu on the database page is one of them
   await page.evaluate(() => {

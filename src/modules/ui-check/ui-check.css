@@ -1,0 +1,21 @@
+/* UI Check: the lists of wrong and right. */
+.rk-check-longer { display: inline-flex; align-items: center; gap: 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+.rk-check-longer input { width: 92px; accent-color: var(--accent); }
+.rk-check-longer output { min-width: 2.2em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.rk-check-group + .rk-check-group { margin-top: 20px; }
+.rk-check-group > h3 { display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle); font-size: 0.8rem; font-weight: 650; }
+.rk-check-group > h3 > span { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rk-check-group > ul > li { border-bottom: 1px solid var(--border-subtle); }
+.rk-check-group > ul > li > button:first-child { display: block; width: 100%; padding: 9px 0; text-align: left; }
+.rk-check-group > ul > li > button:first-child:hover b { text-decoration: underline; text-decoration-color: var(--wrong); text-underline-offset: 3px; }
+.rk-check-group li b { display: block; font-size: 0.83rem; font-weight: 620; }
+.rk-check-group li b > span { font-weight: 500; color: var(--text-muted); }
+.rk-check-group li b + span { display: block; margin-top: 1px; overflow-wrap: anywhere; font-size: 0.77rem; line-height: 1.45; color: var(--text-secondary); }
+.rk-check-group li[data-open] { box-shadow: inset 3px 0 0 var(--wrong); }
+.rk-check-group li[data-open] > * { margin-left: 12px; width: calc(100% - 12px) !important; }
+.rk-check-fixes { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
+.rk-check-group li:has(> div:first-child) { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; }
+.rk-check-right { display: grid; font-size: 0.82rem; }
+.rk-check-right li { display: flex; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+.rk-check-right svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--ok-text); }
+.rk-check-right + .rk-check-group { margin-top: 20px; }

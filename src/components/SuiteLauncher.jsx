@@ -1,18 +1,16 @@
 import { ArrowLeft, ArrowRight, FolderGit2 } from 'lucide-react';
-import { SUITES } from '../core/suites.js';
+import { getSide, suitesOf } from '../core/suites.js';
 import { SUITE_ICONS } from './suiteIcons.js';
 
-export default function SuiteLauncher({ headingRef, onOpenSuite, onBack, hasLoadedRepo }) {
+/** The modules of one side, as cards. */
+export default function SuiteLauncher({ side, headingRef, onOpenSuite, onBack, hasLoadedRepo }) {
+  const { title } = getSide(side);
   return (
     <section className="rk-suites-view" aria-labelledby="rk-suites-heading">
-      <div className="rk-about-intro">
-        <h1 ref={headingRef} id="rk-suites-heading" tabIndex={-1} className="rk-suites-heading">
-          Choose a workspace module
-        </h1>
-      </div>
+      <h1 ref={headingRef} id="rk-suites-heading" tabIndex={-1} className="rk-suites-heading">{title} modules</h1>
 
-      <ul className="rk-suites-grid" aria-label="RepoKit core modules">
-        {SUITES.map((suite) => {
+      <ul className="rk-suites-grid" aria-label={`${title} modules`}>
+        {suitesOf(side).map((suite) => {
           const Icon = SUITE_ICONS[suite.icon] || FolderGit2;
           const isActiveRepo = suite.id === 'hub' && hasLoadedRepo;
           return (
@@ -41,12 +39,8 @@ export default function SuiteLauncher({ headingRef, onOpenSuite, onBack, hasLoad
       </ul>
 
       <div className="rk-about-actions">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rk-transition rk-welcome-button rk-welcome-about-btn"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to home
+        <button type="button" onClick={onBack} className="rk-transition rk-welcome-button rk-welcome-about-btn">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Backend or Frontend
         </button>
       </div>
     </section>

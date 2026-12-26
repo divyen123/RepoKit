@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Database, Download, FlaskConical, KeyRound, RotateCcw, Sparkles, Sprout, Unplug, Upload } from 'lucide-react';
+import { Database, Download, FlaskConical, KeyRound, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import AgentsMdTab from './components/AgentsMdTab.jsx';
 import AttentionTab from './components/AttentionTab.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
@@ -12,6 +12,7 @@ import PackerTab from './components/PackerTab.jsx';
 import PinBar from './components/PinBar.jsx';
 import ProjectLoadingStatus from './components/ProjectLoadingStatus.jsx';
 import StatusBar from './components/StatusBar.jsx';
+import { SUITE_ICONS } from './components/suiteIcons.js';
 import WelcomeView from './components/WelcomeView.jsx';
 import PromptKeysPopover from './modules/prompt-eval/PromptKeysPopover.jsx';
 import { AnalysisContext } from './context/AnalysisContext.js';
@@ -23,9 +24,10 @@ import { useWorkspace } from './context/useWorkspace.js';
 import { buildAttention } from './core/attention.js';
 import { readDrop } from './core/fileSystem.js';
 import { columnTarget, envTarget, makePin } from './core/pin.js';
-import { HUB_TABS, SUITE_IDS, SUITES } from './core/suites.js';
+import { getSuiteById, HUB_TABS, SUITE_IDS, SUITES, suitesOf } from './core/suites.js';
 import { useFollowState } from './hooks/useFollowState.js';
 import { useRepositoryAnalysis } from './hooks/useRepositoryAnalysis.js';
+import { usePageRelay } from './hooks/usePageRelay.js';
 import { useLeaveWarning, usePlace } from './hooks/usePlace.js';
 import { useScopeResult } from './hooks/useScopeResult.js';
 import { useTheme } from './hooks/useTheme.js';
@@ -39,9 +41,14 @@ const HandoffStudio = lazy(() => import('./components/HandoffStudio.jsx'));
 const PromptEvalSuite = lazy(() => import('./modules/prompt-eval/PromptEvalSuite.jsx'));
 const TeamEnvSuite = lazy(() => import('./modules/team-env/TeamEnvSuite.jsx'));
 const DbSchemaSuite = lazy(() => import('./modules/db-schema/DbSchemaSuite.jsx'));
-const OutageLabSuite = lazy(() => import('./modules/outage-lab/OutageLabSuite.jsx'));
-const MigrationRehearsalSuite = lazy(() => import('./modules/migration-rehearsal/MigrationRehearsalSuite.jsx'));
-const GrowthLabSuite = lazy(() => import('./modules/growth-lab/GrowthLabSuite.jsx'));
+const FrontendSuites = lazy(() => import('./modules/frontend/FrontendSuites.jsx'));
+const FRONTEND_IDS = suitesOf('frontend').map(({ id }) => id);
+/** The modules that work in the browser alone. They all get the open project and the same links. */
+const LOCAL_SUITES = {
+  outage: lazy(() => import('./modules/outage-lab/OutageLabSuite.jsx')),
+  rehearsal: lazy(() => import('./modules/migration-rehearsal/MigrationRehearsalSuite.jsx')),
+  growth: lazy(() => import('./modules/growth-lab/GrowthLabSuite.jsx')),
+};
 
 function LazyPanel({ active, fallback, children }) {
   const [visited, setVisited] = useState(false);
@@ -106,11 +113,12 @@ function TeamEnvHeaderMeta() {
 }
 
 /** The title of a suite that works on the open project without a server. */
-function LocalHeaderMeta({ icon: Icon, title }) {
+function LocalHeaderMeta({ suite }) {
+  const Icon = SUITE_ICONS[suite.icon];
   return (
     <div className="flex min-w-0 items-center gap-2 pl-1">
       <Icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-      <span className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</span>
+      <span className="truncate text-sm font-semibold text-[var(--text-primary)]">{suite.title}</span>
       <span className="hidden shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] md:inline-flex">
         Read in your browser
       </span>
@@ -258,6 +266,13 @@ function WorkspaceShell() {
     setShowHome(false);
     setSuiteShellOpen(true);
   }, [state.repoName, forgetImpactTarget]);
+
+  // A page that the bookmark sends from the user's own app. It opens in the Frontend module that is in use, or else in UI Check.
+  const [sentPage, setSentPage] = useState(null);
+  const relay = usePageRelay({
+    canTake: Boolean(state.repoName) && !state.isSampleRepo,
+    onSent: (page) => { setSentPage({ page }); if (!suiteShellOpen || !FRONTEND_IDS.includes(activeSuite)) openSuite('ui-check'); },
+  });
 
   const showImpact = useCallback((target) => {
     dispatch({ type: 'SHOW_IMPACT', target });
@@ -555,7 +570,9 @@ function WorkspaceShell() {
             step={welcomeStep}
             isDragging={isDragging}
             onGetStarted={() => setWelcomeStep('suites')}
+            onOpenSide={setWelcomeStep}
             onOpenSuite={(id) => openSuite(id)}
+            onGoHome={() => { resetDrag(); forgetImpactTarget(); setWelcomeStep('home'); }}
             onOpenHandoff={() => {
               forgetImpactTarget();
               if (state.repoName) { setShowHome(false); setActiveSuite('hub'); setSuiteShellOpen(false); dispatch({ type: 'SET_ACTIVE_TAB', tab: 'handoff' }); }
@@ -564,7 +581,7 @@ function WorkspaceShell() {
             onBack={() => {
               resetDrag();
               forgetImpactTarget();
-              setWelcomeStep((prev) => (prev === 'upload' ? 'suites' : 'home'));
+              setWelcomeStep((prev) => (prev === 'upload' ? 'backend' : 'suites'));
             }}
             replayIntro={showHome && welcomeStep === 'home'}
             theme={theme}
@@ -608,12 +625,8 @@ function WorkspaceShell() {
                 <SchemaHeaderMeta liveActive={dbLiveActive} />
               ) : activeSuite === 'env' ? (
                 <TeamEnvHeaderMeta />
-              ) : activeSuite === 'outage' ? (
-                <LocalHeaderMeta icon={Unplug} title="Outage Lab" />
-              ) : activeSuite === 'rehearsal' ? (
-                <LocalHeaderMeta icon={Clapperboard} title="Migration Rehearsal" />
-              ) : activeSuite === 'growth' ? (
-                <LocalHeaderMeta icon={Sprout} title="Growth Lab" />
+              ) : LOCAL_SUITES[activeSuite] || FRONTEND_IDS.includes(activeSuite) ? (
+                <LocalHeaderMeta suite={getSuiteById(activeSuite)} />
               ) : null}
               headerRightExtras={activeSuite === 'env' ? (
                 <div className="hidden shrink-0 items-center gap-1.5 md:flex">
@@ -642,7 +655,13 @@ function WorkspaceShell() {
               ) : null}
             />
           )}
-          {inSuiteShell && pinBar}
+          {inSuiteShell && !FRONTEND_IDS.includes(activeSuite) && pinBar}
+          {inSuiteShell && relay.step !== 'idle' && (
+            <div className="rk-relay" role="status">
+              <p>{relay.step === 'waiting' ? 'Copying the page from your app…' : 'The page opened in your other RepoKit tab, where your project is open.'}</p>
+              {relay.step === 'passed' && <button type="button" className="rk-dna-button" onClick={relay.take}>Use it here instead</button>}
+            </div>
+          )}
           <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
             <SuitePanel active={inSuiteShell && activeSuite === 'prompts'}>
               <PromptEvalSuite
@@ -676,33 +695,28 @@ function WorkspaceShell() {
                 onShowImpact={showImpact}
               />
             </SuitePanel>
-            <SuitePanel active={inSuiteShell && activeSuite === 'outage'}>
-              <OutageLabSuite
-                active={inSuiteShell && activeSuite === 'outage'}
+            <SuitePanel active={inSuiteShell && FRONTEND_IDS.includes(activeSuite)}>
+              <FrontendSuites
+                activeSuite={activeSuite}
+                isShown={inSuiteShell}
                 repoFiles={state.repoName ? state.files : null}
                 repoName={state.repoName || ''}
+                sent={sentPage}
                 onOpenProject={openProjectPage}
                 onOpenFile={openFile}
               />
             </SuitePanel>
-            <SuitePanel active={inSuiteShell && activeSuite === 'rehearsal'}>
-              <MigrationRehearsalSuite
-                active={inSuiteShell && activeSuite === 'rehearsal'}
-                repoFiles={state.repoName ? state.files : null}
-                repoName={state.repoName || ''}
-                onOpenProject={openProjectPage}
-                onOpenFile={openFile}
-              />
-            </SuitePanel>
-            <SuitePanel active={inSuiteShell && activeSuite === 'growth'}>
-              <GrowthLabSuite
-                active={inSuiteShell && activeSuite === 'growth'}
-                repoFiles={state.repoName ? state.files : null}
-                repoName={state.repoName || ''}
-                onOpenProject={openProjectPage}
-                onOpenFile={openFile}
-              />
-            </SuitePanel>
+            {Object.entries(LOCAL_SUITES).map(([id, Suite]) => (
+              <SuitePanel key={id} active={inSuiteShell && activeSuite === id}>
+                <Suite
+                  active={inSuiteShell && activeSuite === id}
+                  repoFiles={state.repoName ? state.files : null}
+                  repoName={state.repoName || ''}
+                  onOpenProject={openProjectPage}
+                  onOpenFile={openFile}
+                />
+              </SuitePanel>
+            ))}
           </main>
         </div>
 

@@ -11,7 +11,7 @@ import { HUB_TABS, SUITE_IDS } from '../src/core/suites.js';
 
 describe('place in the address', () => {
   it('turns every page into an address and back', () => {
-    const pages = [...HUB_TABS.map((tab) => ({ page: 'hub', tab: tab.id })), ...SUITE_IDS.filter((id) => id !== 'hub').map((page) => ({ page })), ...['home', 'suites', 'upload', 'handoff'].map((page) => ({ page }))];
+    const pages = [...HUB_TABS.map((tab) => ({ page: 'hub', tab: tab.id })), ...SUITE_IDS.filter((id) => id !== 'hub').map((page) => ({ page })), ...['home', 'suites', 'backend', 'frontend', 'upload', 'handoff'].map((page) => ({ page }))];
     for (const place of pages) assert.deepEqual(hashToPlace(placeToHash(place)), place);
     assert.equal(new Set(pages.map(placeToHash)).size, pages.length);
   });

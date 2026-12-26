@@ -1,0 +1,63 @@
+import { useCallback, useMemo, useState } from 'react';
+import { usePage } from '../../context/PageContext.js';
+import { clampWidth } from '../../core/page/widths.js';
+import { useCauses } from '../../hooks/useCauses.js';
+import { byId, nameOf } from '../../page/frame.js';
+import ChangeList from '../frontend/ChangeList.jsx';
+import PageBar from '../frontend/PageBar.jsx';
+import PageFrame from '../frontend/PageFrame.jsx';
+import PageNotice from '../frontend/PageNotice.jsx';
+import Cause from './Cause.jsx';
+import RuleFight from './RuleFight.jsx';
+import './layout-debugger.css';
+
+const TONES = { culprit: 'wrong', target: 'pick', rival: 'rival' };
+
+/** Lines from the part to the box that stops it. */
+function Wires({ boxes, cause }) {
+  const at = (id) => boxes.find((box) => box.id === id), from = cause && at(cause.target);
+  const ends = [...new Set([cause?.culprit, cause?.rival])].filter((id) => id && id !== cause.target).map((id) => [id, at(id)]).filter(([, box]) => box);
+  if (!from || !ends.length) return null;
+  const x = from.left + Math.min(from.width / 2, 60), y = from.top + from.height / 2;
+  return <svg className="rk-why-wires" aria-hidden="true">{ends.map(([id, box]) => { const endX = box.left + 14, endY = Math.max(14, box.top + 14); return <g key={id} data-tone={id === cause.culprit ? 'wrong' : 'rival'}><path d={`M${x} ${y}C${x} ${(y + endY) / 2} ${endX} ${(y + endY) / 2} ${endX} ${endY}`} /><circle cx={endX} cy={endY} r="4.5" /></g>; })}<circle cx={x} cy={y} r="4.5" data-tone="pick" /></svg>;
+}
+
+/** Finds layout rules that fail without a word, and shows which part around them is the reason. */
+export default function LayoutDebuggerSuite({ active }) {
+  const { page, changes, addChange } = usePage();
+  const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [doc, setDoc] = useState(null), [tab, setTab] = useState('found'), [picked, setPicked] = useState(null), [opened, setOpened] = useState(null);
+  if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('found'); setPicked(null); setOpened(null); }
+  const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []), ready = useCallback((frame) => setDoc(frame), []);
+  const { causes, part, isBusy, fightFor } = useCauses({ page, changes, width, picked, isOn: active });
+  const list = tab === 'part' ? part?.causes : tab === 'found' ? causes : null, cause = list?.find(({ id }) => id === opened);
+  const marks = useMemo(() => {
+    if (cause) return [...cause.chain.filter(({ id, role }) => role || id !== cause.target).map(({ id, role, call, note }) => ({ id, tone: TONES[role] || 'around', note: role === 'culprit' || role === 'rival' ? `${call} ${note}` : '' })), ...(cause.places || []).filter((id) => id !== cause.target).map((id) => ({ id, tone: 'pick' }))];
+    return tab === 'part' && picked ? [{ id: picked, tone: 'pick' }] : tab === 'found' ? (causes || []).map(({ target }) => ({ id: target, tone: 'quiet' })) : [];
+  }, [cause, tab, picked, causes]);
+
+  const pick = (id) => { setPicked(id); setOpened(null); setTab(id ? 'part' : 'found'); };
+  function open(next) {
+    setOpened(next?.id ?? null);
+    if (next?.width) setWidth(next.width);
+    if (next && doc) requestAnimationFrame(() => byId(doc, next.target)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  }
+  const use = (fix) => { fix.forEach(addChange); setOpened(null); }, tabs = [['found', 'Doesn’t work', causes?.length], ...(picked ? [['part', 'This part']] : []), ['changes', 'Changes', changes.length]];
+  const el = picked && byId(doc, picked), rows = (items) => <ul className="rk-why-list">{items.map((item) => <Cause key={item.id} cause={item} isOpen={item.id === opened} onOpen={open} onPick={pick} onUse={use} />)}</ul>;
+  return (
+    <div className="rk-fe-module rk-why">
+      <PageBar width={width} onWidth={setWidth} />
+      <PageNotice />
+      <div className="rk-fe-body">
+        {active && <PageFrame page={page} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={ready} onPick={pick}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
+        <aside aria-label="Reasons">
+          <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>
+          <div id="rk-why-panel" role="tabpanel" aria-labelledby={`rk-why-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>
+            {tab === 'found' && (!causes ? <p className="rk-fe-hint" role="status">Trying out the page…</p> : <>{causes.length ? rows(causes) : <p className="rk-fe-hint">Everything that is written in the code happens at this size.</p>}<p className="rk-fe-hint rk-why-ask">Click any part of the page to ask why it looks or behaves as it does.</p></>)}
+            {tab === 'part' && (el && part ? <><h3 className="rk-why-name">{nameOf(el)}</h3>{part.causes.length ? rows(part.causes) : <p className="rk-fe-hint">It has no sticky position, no z-index and no anchor, and nothing covers it.</p>}<RuleFight key={`${picked} ${changes.length}`} properties={part.properties} fightFor={fightFor} onUse={use} /></> : <p className="rk-fe-hint" role="status">Looking…</p>)}
+            {tab === 'changes' && <ChangeList />}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

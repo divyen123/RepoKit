@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_SUITE_ID, getSuiteById, SUITE_IDS, SUITES } from '../src/core/suites.js';
+import { SUITE_ICONS } from '../src/components/suiteIcons.js';
+import { DEFAULT_SUITE_ID, getSide, getSuiteById, SIDES, SUITE_IDS, SUITES, suitesOf } from '../src/core/suites.js';
 
 describe('suites registry', () => {
-  it('defines the seven core RepoKit suites with Repository Hub as default', () => {
+  it('puts every module on one side, with Repository Hub as default', () => {
     assert.equal(DEFAULT_SUITE_ID, 'hub');
-    assert.deepEqual(SUITE_IDS, ['hub', 'prompts', 'env', 'schema', 'outage', 'rehearsal', 'growth']);
-    assert.equal(SUITES.length, 7);
+    assert.deepEqual(suitesOf('backend').map(({ id }) => id), ['hub', 'prompts', 'env', 'schema', 'outage', 'rehearsal', 'growth']);
+    assert.deepEqual(SIDES.flatMap(({ id }) => suitesOf(id)), SUITES);
+    assert.equal(new Set(SUITE_IDS).size, SUITES.length);
+    for (const { icon } of [...SUITES, ...SIDES]) assert.ok(SUITE_ICONS[icon], icon);
+    assert.equal(getSide('frontend').title, 'Frontend');
     assert.equal(getSuiteById('hub').title, 'Repository Hub');
     assert.equal(getSuiteById('env').title, 'Team .env');
     assert.equal(getSuiteById('schema').title, 'Visual Database Schema');

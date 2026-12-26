@@ -1,0 +1,48 @@
+// Joins what was found on several screens, and says it in words. Used by the web page and by the command line.
+
+const px = (value) => `${Math.round(value)}px`;
+export const KINDS = [['past', 'Sticks out of the page'], ['label', 'Words are cut off'], ['bars', 'Bars lie on each other'], ['tap', 'Too small for a finger']];
+
+/** One sentence for one finding. */
+export function sentence(item) {
+  if (item.kind === 'past') return item.hiddenBy ? `${px(item.by)} of it can’t be seen, because ${item.hiddenBy.split(' > ').at(-1)} hides it.` : `It is ${px(item.by)} too wide, so the page scrolls sideways.`;
+  if (item.kind === 'label') return item.side === 'out' ? `The words are ${px(item.by)} longer than their box.` : `${px(item.by)} of the words ${item.side === 'y' ? 'below ' : ''}can’t be seen.`;
+  if (item.kind === 'bars') return `It covers ${px(item.by)} of “${item.otherName}”.`;
+  return `It is ${px(item.box.width)} by ${px(item.box.height)}. A finger needs at least 24px.`;
+}
+
+/**
+ * `scans` are [{ id, label, width, found }]. The same part on several screens becomes one entry, the worst first, and so do
+ * parts that repeat, such as a button in every row: { kind, name, selector, part, places, screens: [{ id, label, by, box, text, boxes }] }.
+ */
+export function joinScans(scans) {
+  const list = new Map();
+  for (const { id, label, found } of scans) {
+    for (const item of found) {
+      const key = `${item.kind} ${item.selector.replace(/:nth-child\(\d+\)/g, '')} ${item.other || ''}`, entry = list.get(key) || { key, kind: item.kind, selector: item.selector, part: item.id, other: item.otherId, name: item.name, places: [], screens: [] };
+      if (!entry.places.some(({ selector }) => selector === item.selector)) entry.places.push({ selector: item.selector, part: item.id, name: item.name });
+      const screen = entry.screens.find((other) => other.id === id), place = { selector: item.selector, part: item.id, box: item.box };
+      if (screen) screen.boxes.push(place); else entry.screens.push({ id, label, by: item.by, box: item.box, text: sentence(item), boxes: [place] });
+      list.set(key, entry);
+    }
+  }
+  const order = KINDS.map(([kind]) => kind);
+  return [...list.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.screens.length - a.screens.length || b.screens[0].by - a.screens[0].by);
+}
+
+/** Selectors and places as text, to paste into a ticket or a chat. */
+export function reportText(items, address = '') {
+  const lines = KINDS.flatMap(([kind, title]) => {
+    const list = items.filter((item) => item.kind === kind);
+    return list.length ? [`\n${title}`, ...list.flatMap((item) => [`- ${item.name}${item.places.length > 1 ? `, in ${item.places.length} places` : ''}. ${item.screens[0].text}`, ...item.places.flatMap(({ selector }) => [`    ${selector}`, ...item.screens.flatMap(({ label, boxes }) => boxes.filter((place) => place.selector === selector).map(({ box }) => `        ${label}: x ${box.x}, y ${box.y}, ${box.width} × ${box.height}`))])])] : [];
+  });
+  return `${address ? `${address}\n` : ''}${lines.length ? lines.join('\n').trimStart() : 'Everything fits on these screens.'}\n`;
+}
+
+/** The biggest scale at which all screens fit into a room, in one row or in two: { scale, rows }. */
+export function packScreens(screens, room, gap = 20, title = 30, smallest = 0.28) {
+  const ways = [[screens], [screens.slice(0, -1), screens.slice(-1)]].filter((rows) => rows.every((row) => row.length));
+  return ways.map((rows) => ({
+    rows, scale: Math.max(smallest, Math.min(1, ...rows.map((row) => (room.width - gap * (row.length - 1)) / row.reduce((sum, { width }) => sum + width, 0)), (room.height - rows.length * title - gap * (rows.length - 1)) / rows.reduce((sum, row) => sum + Math.max(...row.map(({ height }) => height)), 0))),
+  })).sort((a, b) => b.scale - a.scale)[0];
+}

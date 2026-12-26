@@ -1,0 +1,184 @@
+/* The Frontend side is a drawing table: the page lies under a ruler, and mistakes are measured with thin lines.
+   Red and green are only used for wrong and right. */
+
+.rk-fe-room { height: 100%; min-height: 0; }
+.rk-fe-module, .rk-fe-dialog {
+  --wrong: #e11d48; --right: #10b981; --pick: #2f7cf6; --on-mark: #fff;
+}
+[data-theme="light"] :is(.rk-fe-module, .rk-fe-dialog) { --wrong: #be123c; --right: #047857; --pick: #1d5fd1; }
+.rk-fe-module { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+.rk-fe-module :is(.rk-dna-button, .rk-cta, .rk-ws-ghost-btn), .rk-fe-dialog :is(.rk-dna-button, .rk-cta) { display: inline-flex; align-items: center; gap: 6px; }
+:is(.rk-fe-module, .rk-fe-dialog) :is(.rk-dna-button, .rk-cta, .rk-ws-icon-btn, .rk-ws-ghost-btn, .rk-fe-link) > svg { width: 14px; height: 14px; flex: none; }
+.rk-fe-module .rk-dna-button[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); }
+:is(.rk-fe-module, .rk-fe-dialog) :is(button, a, input, select, textarea, summary, pre, [role="slider"], [role="application"]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rk-fe-module .rk-ws-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+:is(.rk-fe-module, .rk-fe-dialog) code, .rk-fe-diff { font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; font-size: 0.92em; }
+
+.rk-fe-notice, .rk-relay {
+  display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+  padding: 7px 18px; border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); font-size: 0.78rem;
+}
+.rk-fe-bar { padding-block: 8px; }
+.rk-fe-page { min-width: 0; max-width: min(340px, 100%); }
+.rk-fe-page > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-fe-steps { display: inline-flex; gap: 6px; }
+.rk-fe-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rk-fe-tools .rk-dna-segment { flex-wrap: nowrap; }
+
+.rk-fe-body { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 372px; }
+.rk-fe-body > aside { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-left: 1px solid var(--border-subtle); background: var(--bg-card); }
+.rk-fe-body > aside > .rk-scroll { min-height: 0; flex: 1; overflow: auto; padding: 14px 16px 24px; }
+.rk-fe-tabs { display: flex; flex: none; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--border-subtle); }
+.rk-fe-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px 9px; border-bottom: 2px solid transparent; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.rk-fe-tabs button:hover { color: var(--text-primary); }
+.rk-fe-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--text-primary); }
+.rk-fe-tabs button > span { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rk-fe-tabs span[data-tone="wrong"] { color: var(--err-text); }
+.rk-fe-tabs span[data-tone="right"] { color: var(--ok-text); }
+.rk-fe-hint { font-size: 0.8rem; line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+.rk-fe-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The table */
+.rk-table { display: flex; min-width: 0; min-height: 0; flex-direction: column; padding: 0 22px 16px; overflow: hidden; background: var(--bg-base); }
+.rk-ruler { position: relative; height: 34px; flex: none; margin: 0 auto; }
+.rk-ruler > svg { position: absolute; bottom: 4px; left: 0; overflow: visible; }
+.rk-ruler line { stroke: var(--text-muted); opacity: 0.6; }
+.rk-ruler text { font-size: 10px; font-variant-numeric: tabular-nums; text-anchor: end; fill: var(--text-muted); }
+.rk-ruler-break { position: absolute; bottom: 0; height: 12px; }
+.rk-ruler-break::before { content: ""; position: absolute; inset: 7px 0 1px; border-radius: 2px; background: var(--wrong); }
+.rk-ruler-break:hover::before { inset-block: 4px 1px; }
+.rk-ruler-end { position: absolute; z-index: 2; bottom: 2px; left: 100%; display: flex; height: 24px; align-items: center; translate: -50% 0; cursor: ew-resize; touch-action: none; user-select: none; }
+.rk-ruler-end > b { padding: 2px 8px; border-radius: 5px; background: var(--cta-bg); color: var(--cta-text); font-size: 0.72rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rk-table-room { position: relative; min-height: 0; flex: 1; }
+.rk-sheet { position: relative; height: 100%; margin: 0 auto; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--border-strong); }
+.rk-sheet > iframe { display: block; border: 0; background: #fff; transform-origin: 0 0; }
+.rk-glass-sheet { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.rk-fe-module .rk-glass-sheet:focus-visible { outline-offset: -2px; }
+
+/* Marks and dimension lines */
+.rk-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rk-marks > i { --tone: var(--wrong); position: absolute; font-style: normal; }
+.rk-marks > i[data-tone="quiet"] { border-bottom: 2px solid var(--tone); }
+.rk-marks > i[data-tone="wrong"] { outline: 1.5px solid var(--tone); background: color-mix(in srgb, var(--tone) 9%, transparent); }
+.rk-marks > i[data-tone="pick"] { --tone: var(--pick); outline: 2px solid var(--tone); }
+.rk-marks > i[data-tone="hover"] { --tone: var(--pick); outline: 1px dashed var(--tone); }
+.rk-marks > i[data-tone="right"] { --tone: var(--right); outline: 1.5px solid var(--tone); }
+.rk-marks em, .rk-dim > b { position: absolute; width: max-content; padding: 1px 5px; border-radius: 3px; background: var(--tone); color: var(--on-mark); font-size: 11px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 15px; white-space: nowrap; }
+.rk-marks em { bottom: calc(100% + 3px); left: -1px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.rk-marks > i[data-low] em { bottom: auto; top: calc(100% + 3px); }
+.rk-dim { position: absolute; color: var(--tone); }
+.rk-dim[data-kind="height"] { top: 0; bottom: 0; left: 3px; width: 9px; border-block: 1.5px solid; background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; }
+.rk-dim[data-kind="height"] > b { top: calc(100% + 4px); left: -5px; }
+.rk-dim:is([data-kind="left"], [data-kind="right"], [data-kind="centre"]) { inset-block: -14px; border-left: 1.5px solid; }
+.rk-dim[data-kind="left"] { left: -0.75px; }
+.rk-dim[data-kind="right"] { right: -0.75px; }
+.rk-dim[data-kind="centre"] { left: 50%; }
+.rk-dim[data-kind="gap-x"] { top: 50%; right: 100%; width: var(--size); height: 9px; margin-top: -4.5px; border-inline: 1.5px solid; background: linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat; }
+.rk-dim[data-kind="gap-y"] { bottom: 100%; left: 50%; width: 9px; height: var(--size); margin-left: -4.5px; border-block: 1.5px solid; background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat; }
+.rk-dim[data-kind^="gap"] > b { bottom: calc(100% + 3px); left: 50%; translate: -50% 0; }
+.rk-dim[data-kind="gap-y"] > b { bottom: auto; top: 50%; left: calc(100% + 3px); translate: 0 -50%; }
+.rk-dim[data-kind="corner"] { top: 0; left: 0; width: max(9px, var(--size)); height: max(9px, var(--size)); border: 0 solid; border-width: 2.5px 0 0 2.5px; border-top-left-radius: var(--size); }
+.rk-dim[data-kind="corner"] > b { bottom: 100%; left: 0; }
+
+/* The panel: one part of the page */
+.rk-fe-style { display: grid; gap: 14px; }
+.rk-fe-style > nav { display: flex; flex-wrap: wrap; gap: 2px; margin: -4px -6px -8px; font-size: 0.74rem; color: var(--text-muted); }
+.rk-fe-style > nav > button { padding: 3px 6px; border-radius: 5px; }
+.rk-fe-style > nav > button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rk-fe-style > nav > button + button::before { content: "›"; margin-right: 8px; margin-left: -4px; }
+.rk-fe-style > nav > button[aria-current] { font-weight: 650; color: var(--text-primary); }
+.rk-fe-style > h3 { overflow-wrap: anywhere; font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.rk-fe-code { margin-top: -10px; font-size: 0.76rem; color: var(--text-muted); }
+.rk-fe-scope .rk-dna-segment { flex-wrap: nowrap; }
+.rk-fe-scope button { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-fe-words { display: grid; gap: 5px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.rk-fe-words textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); color: var(--text-primary); font-weight: 400; resize: vertical; }
+.rk-fe-style fieldset { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.rk-fe-style fieldset[data-pairs] { grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.rk-fe-style fieldset[data-pairs] input { width: 40px; }
+.rk-fe-style fieldset[data-pairs] > div:nth-of-type(5) { grid-column: 1 / -1; }
+.rk-fe-style fieldset[data-pairs] > legend { grid-column: 1 / -1; }
+.rk-fe-style legend { float: left; width: 100%; margin-bottom: 4px; font-size: 0.8rem; font-weight: 650; }
+.rk-fe-style fieldset > div { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.78rem; color: var(--text-secondary); }
+.rk-fe-style fieldset > div[data-changed] > span:first-child { font-weight: 650; color: var(--accent-text); }
+.rk-fe-style select { padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); color: var(--text-primary); }
+.rk-fe-style .rk-dna-segment button { padding-block: 3px; }
+.rk-fe-number { display: inline-flex; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); }
+.rk-fe-number button { display: grid; width: 26px; place-items: center; color: var(--text-muted); }
+.rk-fe-number button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rk-fe-number svg { width: 12px; height: 12px; }
+.rk-fe-number input { width: 58px; padding: 4px 2px; background: transparent; color: var(--text-primary); font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; }
+.rk-fe-number input::-webkit-inner-spin-button { appearance: none; }
+.rk-fe-module .rk-fe-number :focus-visible { outline-offset: -2px; }
+.rk-fe-color { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.rk-fe-color input { width: 30px; height: 24px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); cursor: pointer; }
+.rk-fe-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; padding: 9px 10px; border: 1px solid var(--accent-border); border-radius: 8px; background: var(--accent-soft); font-size: 0.78rem; }
+.rk-fe-ask > p { width: 100%; font-weight: 600; }
+
+/* The panel: all changes */
+.rk-fe-changes { display: grid; gap: 14px; font-size: 0.8rem; }
+.rk-fe-changes > *, .rk-fe-style > * { min-width: 0; }
+.rk-fe-changes > ul { display: grid; }
+.rk-fe-changes > ul > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.rk-fe-changes small { display: block; font-size: 0.74rem; color: var(--text-muted); }
+.rk-fe-save { display: flex; flex-wrap: wrap; gap: 6px; }
+.rk-fe-status:empty { display: none; }
+.rk-fe-changes summary { overflow-wrap: anywhere; font-weight: 600; cursor: pointer; }
+.rk-fe-diff { margin-top: 6px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--bg-panel); font-size: 0.72rem; line-height: 1.6; }
+.rk-fe-diff > span { display: block; width: max-content; min-width: 100%; }
+.rk-fe-diff > span + span { border-top: 1px dashed var(--border-strong); }
+.rk-fe-diff code { display: block; padding: 0 10px; font-size: inherit; }
+.rk-fe-diff code[data-type="add"] { background: var(--ok-bg); color: var(--ok-text); }
+.rk-fe-diff code[data-type="remove"] { background: var(--err-bg); color: var(--err-text); }
+.rk-fe-byhand h3 { margin-bottom: 4px; font-weight: 650; }
+.rk-fe-byhand li { padding: 5px 0; overflow-wrap: anywhere; }
+
+/* Opening a page */
+.rk-fe-dialog { width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); margin: auto; padding: 0; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-card); color: var(--text-primary); }
+.rk-fe-dialog::backdrop { background: var(--scrim); }
+.rk-fe-dialog > div { max-height: inherit; overflow: auto; padding: 18px 22px 22px; }
+.rk-fe-dialog header { display: flex; align-items: center; justify-content: space-between; }
+.rk-fe-dialog h2 { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.02em; }
+.rk-fe-dialog section { padding: 14px 0; font-size: 0.83rem; line-height: 1.55; color: var(--text-secondary); }
+.rk-fe-dialog section + section { border-top: 1px solid var(--border-subtle); }
+.rk-fe-dialog h3 { margin-bottom: 3px; font-size: 0.9rem; font-weight: 650; color: var(--text-primary); }
+.rk-fe-dialog ol { display: grid; gap: 7px; margin: 10px 0; padding-left: 20px; list-style: decimal; }
+.rk-fe-bookmark { margin-left: 4px; cursor: grab; }
+.rk-fe-files { display: grid; max-height: 220px; margin-top: 6px; overflow: auto; }
+.rk-fe-files button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; text-align: left; overflow-wrap: anywhere; color: var(--text-primary); }
+.rk-fe-files button:hover:not(:disabled) { background: var(--bg-hover); }
+.rk-fe-files button[aria-current] { background: var(--accent-soft); }
+.rk-fe-files button:disabled { color: var(--text-muted); cursor: not-allowed; }
+.rk-fe-files svg { width: 14px; height: 14px; flex: none; }
+.rk-fe-files small { margin-left: auto; }
+
+@media (max-width: 1100px) { .rk-fe-body { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (max-width: 860px) {
+  .rk-fe-body { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+  .rk-fe-body > aside { border-top: 1px solid var(--border-strong); border-left: 0; }
+  .rk-table { padding: 0 14px 10px; }
+  .rk-ruler-end { translate: -90% 0; }
+  .rk-fe-bar { padding: 6px 12px; }
+}
+@media (pointer: coarse) { .rk-fe-number button { width: 34px; min-height: 34px; } .rk-ruler-end { height: 32px; } }
+.rk-fe-data { display: grid; gap: 6px; }
+.rk-fe-data label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rk-fe-data span { font-size: 0.78rem; color: var(--text-secondary); }
+.rk-fe-data .rk-ws-input { width: 210px; min-width: 0; height: 30px; padding-block: 0; }
+.rk-fe-data p { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+.rk-fe-fix { display: grid; gap: 6px; min-width: 0; justify-items: start; font-size: 0.78rem; }
+.rk-fe-fix > * { min-width: 0; max-width: 100%; }
+.rk-fe-fix > div, .rk-fe-fix > pre { width: 100%; }
+.rk-fe-fix h4 { font-size: 0.8rem; font-weight: 650; }
+.rk-fe-fix small { color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* A running app in a frame */
+.rk-app-address { display: flex; min-width: 0; flex: 1 1 320px; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rk-app-address .rk-ws-input { width: min(320px, 100%); height: 32px; }
+@media (max-width: 860px) { .rk-app-address { display: flex; width: 100%; flex-wrap: nowrap; } .rk-app-address .rk-ws-input { min-width: 0; flex: 1; } .rk-app-address > button { flex: none; } }
+.rk-app-address > span { font-size: 0.78rem; color: var(--err-text); }
+.rk-app { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #fff; }
+.rk-app > iframe { display: block; width: 100%; height: 100%; border: 0; }
+.rk-app-silent { position: absolute; inset: auto 16px 16px; display: grid; max-width: 460px; justify-items: start; gap: 8px; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card); font-size: 0.83rem; line-height: 1.5; color: var(--text-secondary); }
+.rk-app-silent h3 { font-size: 0.95rem; font-weight: 650; color: var(--text-primary); }
+.rk-app-lines { margin: 8px 0 6px; padding: 9px 11px; overflow: auto; border-radius: 7px; background: var(--bg-panel); }

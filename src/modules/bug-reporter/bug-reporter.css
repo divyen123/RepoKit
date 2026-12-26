@@ -1,0 +1,25 @@
+/* Bug Reporter: the app on the left, the finished ticket on the right. */
+.rk-bug .rk-fe-body { grid-template-columns: minmax(0, 1fr) 430px; }
+.rk-bug-start { font-size: 0.83rem; line-height: 1.55; color: var(--text-secondary); }
+.rk-bug-start h3 { font-size: 1rem; font-weight: 650; color: var(--text-primary); }
+.rk-bug-start ol { display: grid; gap: 8px; margin: 12px 0 14px; padding-left: 20px; list-style: decimal; }
+.rk-bug-list { display: flex; flex: none; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--border-subtle); }
+.rk-bug-list button { min-width: 28px; height: 26px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.rk-bug-list button:hover { background: var(--bg-hover); }
+.rk-bug-list button[aria-pressed="true"] { background: var(--wrong); color: #fff; }
+.rk-bug-report { display: grid; gap: 13px; }
+.rk-bug-report > * { min-width: 0; }
+.rk-bug-report > header { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.rk-bug-report h3 { overflow-wrap: anywhere; font-size: 1rem; font-weight: 650; line-height: 1.3; }
+.rk-bug-report .rk-fe-code { margin-top: -10px; overflow-wrap: anywhere; line-height: 1.5; }
+.rk-bug-report > img { max-width: 100%; max-height: 210px; justify-self: start; border: 1px solid var(--border-strong); border-radius: 6px; }
+.rk-bug-report fieldset { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; }
+.rk-bug-report legend { margin-bottom: 5px; font-weight: 600; color: var(--text-secondary); }
+.rk-bug-report fieldset label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.rk-bug-report fieldset label[data-empty] { opacity: 0.5; cursor: default; }
+.rk-bug-report fieldset span { font-variant-numeric: tabular-nums; color: var(--err-text); }
+.rk-bug-report pre { padding: 10px 12px; border-radius: 7px; background: var(--bg-panel); font-size: 0.74rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rk-bug footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border-subtle); }
+.rk-bug footer small { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+@media (max-width: 1100px) { .rk-bug .rk-fe-body { grid-template-columns: minmax(0, 1fr) 360px; } }
+@media (max-width: 860px) { .rk-bug .rk-fe-body { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); } }

@@ -144,13 +144,13 @@ describe('the list of files to save', () => {
   const { writeBundle } = config.plugins.flat().find((plugin) => plugin.name === 'list-files-for-offline');
 
   /** Pretends to build the given files and reads the list back from sw.js. */
-  function build(t, { page = 'page', worker = read('public/sw.js'), assets = ['b.js', 'a.css'] } = {}) {
+  function build(t, { page = 'page', worker = read('public/sw.js'), assets = ['b.js', 'a.css'], bundle = {} } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'repokit-build-'));
     t.after(() => rmSync(dir, { recursive: true }));
     mkdirSync(join(dir, 'assets'));
     for (const name of assets) writeFileSync(join(dir, 'assets', name), '');
     for (const [name, text] of [['index.html', page], ['favicon.svg', ''], ['sw.js', worker]]) writeFileSync(join(dir, name), text);
-    writeBundle({ dir });
+    writeBundle({ dir }, bundle);
     return JSON.parse(readFileSync(join(dir, 'sw.js'), 'utf8').match(/BUILD = (.*);/)[1]);
   }
 
@@ -160,6 +160,12 @@ describe('the list of files to save', () => {
     assert.equal(build(t).version, version);
     assert.notEqual(build(t, { page: 'changed' }).version, version);
     assert.notEqual(build(t, { assets: ['b.js', 'a2.css'] }).version, version);
+  });
+
+  it('leaves out the 3D engine and the picture codecs', (t) => {
+    const bundle = Object.fromEntries([['stage-1.js', 'D:\\repo\\node_modules\\three\\build\\three.webgpu.js'], ['encode-1.js', '/repo/node_modules/@jsquash/avif/encode.js'], ['app.js', '/repo/src/three/app.js']].map(([name, id]) => [`assets/${name}`, { fileName: `assets/${name}`, moduleIds: [id] }]));
+    const { files } = build(t, { assets: ['stage-1.js', 'encode-1.js', 'app.js', 'avif_enc-1.wasm', 'basis_transcoder-1.wasm', 'draco_decoder-1.wasm'], bundle });
+    assert.deepEqual(files, ['/assets/app.js']);
   });
 
   it('stops the build if sw.js has no place for it', (t) => {

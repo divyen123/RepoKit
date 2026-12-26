@@ -1306,6 +1306,24 @@ body:has(.rk-welcome[data-elevated="true"])::-webkit-scrollbar,
   margin-bottom: 2px;
 }
 
+.rk-sides-grid { column-gap: 22px; }
+.rk-side-card { cursor: default; padding: 26px 26px 20px; }
+.rk-side-open { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; text-align: left; }
+.rk-side-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; cursor: pointer; } /* the whole card opens the side */
+.rk-side-open:focus-visible { outline: none; }
+.rk-side-card:has(.rk-side-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.rk-side-card .rk-glass-icon { width: 42px; height: 42px; margin-bottom: 4px; border-radius: 12px; }
+.rk-side-card .rk-glass-title { font-size: 1.3rem; }
+.rk-side-modules { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; pointer-events: none; }
+.rk-side-modules button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05); font-size: 0.78rem; font-weight: 550; color: #e2e8f0; pointer-events: auto; transition: background-color 160ms ease, border-color 160ms ease;
+}
+.rk-side-modules button:hover { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.12); }
+.rk-side-modules button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-theme="light"] .rk-side-modules button { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.6); color: var(--text-primary); }
+[data-theme="light"] .rk-side-modules button:hover { border-color: var(--accent-border); background: #fff; }
+
 .rk-suite-badge {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -3286,3 +3304,5 @@ details[open] > .rk-adv-summary > .rk-adv-chevron {
 .rk-palette-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; border-top: 1px solid var(--border-subtle); font-size: 0.7rem; color: var(--text-muted); }
 .rk-search-btn { display: inline-flex; height: 30px; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-card); font-size: 0.75rem; color: var(--text-secondary); }
 .rk-search-btn:hover { border-color: var(--border-strong); background: var(--bg-hover); color: var(--text-primary); }
+
+.rk-suites-heading:focus-visible { outline: none; } /* it only gets the focus so that screen readers start here */

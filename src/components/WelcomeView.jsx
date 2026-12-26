@@ -1,9 +1,12 @@
 import { ArrowLeft, ArrowRight, FolderInput, FolderSync, Info, Sparkles } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../context/useWorkspace.js';
+import { SIDES } from '../core/suites.js';
 import AboutModules from './AboutModules.jsx';
+import SideChooser from './SideChooser.jsx';
 import SuiteLauncher from './SuiteLauncher.jsx';
 
+const SIDE_STEPS = SIDES.map((side) => side.id);
 const ParticleRays = lazy(() => import('./ParticleRays.jsx'));
 let introPlayed = false;
 
@@ -12,7 +15,7 @@ function prefersReducedMotion() {
 }
 
 export default function WelcomeView({
-  onOpenFolder, onReturnToWorkspace, step, isDragging, onGetStarted, onOpenSuite, onBack, onOpenHandoff,
+  onOpenFolder, onReturnToWorkspace, step, isDragging, onGetStarted, onOpenSide, onOpenSuite, onBack, onGoHome, onOpenHandoff,
   replayIntro = false, theme, hasLoadedRepo = false,
 }) {
   const { state, openWritableFolder, canUseDirectoryPicker, loadSampleRepo } = useWorkspace();
@@ -32,19 +35,19 @@ export default function WelcomeView({
   const focusReturnRef = useRef(false);
 
   const isAbout = step === 'home' && aboutOpen;
-  const isSuites = step === 'suites';
+  const isSuites = step === 'suites' || SIDE_STEPS.includes(step);
   const isElevated = isAbout || isSuites;
   const activeExitingHero = step === 'home' ? exitingHero : null;
 
   useEffect(() => {
-    if (step !== 'home' && step !== 'suites') {
+    if (step === 'upload') {
       window.clearTimeout(exitTimerRef.current);
       pendingFlipRef.current = null;
       brandAnimRef.current?.cancel();
       brandAnimRef.current = null;
     }
-    if (step === 'suites') suitesHeadingRef.current?.focus({ preventScroll: true });
     if (step === 'upload') uploadHeadingRef.current?.focus();
+    else if (step !== 'home') suitesHeadingRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   useEffect(() => () => {
@@ -102,7 +105,7 @@ export default function WelcomeView({
     onGetStarted();
   }, [onGetStarted, captureBrandRect]);
 
-  const handleBackFromSuites = useCallback(() => {
+  const goHome = useCallback(() => {
     const brandRect = captureBrandRect();
     window.clearTimeout(exitTimerRef.current);
     brandAnimRef.current?.cancel();
@@ -110,8 +113,8 @@ export default function WelcomeView({
     pendingFlipRef.current = prefersReducedMotion() ? null : brandRect;
     setExitingHero(null);
     setAboutOpen(false);
-    onBack();
-  }, [onBack, captureBrandRect]);
+    onGoHome();
+  }, [onGoHome, captureBrandRect]);
 
   useLayoutEffect(() => {
     const prev = pendingFlipRef.current;
@@ -233,7 +236,7 @@ export default function WelcomeView({
             {isElevated ? (
               <button
                 type="button"
-                onClick={() => (isAbout ? closeAbout(true) : handleBackFromSuites())}
+                onClick={() => (isAbout ? closeAbout(true) : goHome())}
                 className="rk-welcome-wordmark rk-welcome-wordmark-btn"
                 aria-label="RepoKit — back to home"
                 title="Back to home"
@@ -289,10 +292,14 @@ export default function WelcomeView({
               )}
             </>
           ) : step === 'suites' ? (
+            <SideChooser headingRef={suitesHeadingRef} onOpenSide={onOpenSide} onOpenSuite={onOpenSuite} onBack={goHome} />
+          ) : isSuites ? (
             <SuiteLauncher
+              key={step}
+              side={step}
               headingRef={suitesHeadingRef}
               onOpenSuite={onOpenSuite}
-              onBack={handleBackFromSuites}
+              onBack={onBack}
               hasLoadedRepo={hasLoadedRepo}
             />
           ) : (

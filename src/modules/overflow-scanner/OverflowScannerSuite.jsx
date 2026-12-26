@@ -1,0 +1,109 @@
+import { AppWindow, Camera, ClipboardList } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePage } from '../../context/PageContext.js';
+import { copyToClipboard, downloadBlob } from '../../core/download.js';
+import { joinScans, KINDS, packScreens, reportText } from '../../core/page/devices.js';
+import { DEVICES } from '../../core/page/widths.js';
+import { byId, nameOf } from '../../page/frame.js';
+import { drawGrid } from '../../page/grid.js';
+import { scanPage } from '../../page/overflow.js';
+import { goToPlace, placeOf } from '../../page/sync.js';
+import { fixFit } from '../../page/why/fits.js';
+import ChangeList from '../frontend/ChangeList.jsx';
+import Fix from '../frontend/Fix.jsx';
+import PageBar from '../frontend/PageBar.jsx';
+import PageNotice from '../frontend/PageNotice.jsx';
+import CommandLine from './CommandLine.jsx';
+import DeviceFrame from './DeviceFrame.jsx';
+import LiveScreens from './LiveScreens.jsx';
+import '../ui-check/ui-check.css';
+import './overflow-scanner.css';
+
+const isTouch = (id) => id !== 'desktop';
+
+/** The same part on every screen, with its size there. */
+function sizesOf(docs, id) {
+  const el = byId(docs.desktop, id), rows = DEVICES.flatMap(({ id: screen, label }) => { const box = byId(docs[screen], id)?.getBoundingClientRect(); return box ? [[label, box.width ? `${Math.round(box.width)} × ${Math.round(box.height)}` : 'not shown']] : []; });
+  return el ? { id, name: nameOf(el), rows } : null;
+}
+function PartSizes({ part: { name, rows } }) {
+  return <section className="rk-scan-part"><h3>{name}</h3><dl>{rows.map(([label, size]) => <div key={label}><dt>{label}</dt><dd>{size}</dd></div>)}</dl></section>;
+}
+
+/** Shows a page on four screens at once and marks everything that does not fit: a copy of a page, or an app that runs. */
+export default function OverflowScannerSuite({ active }) {
+  const [isLive, setIsLive] = useState(false);
+  return isLive ? <LiveScreens active={active} onClose={() => setIsLive(false)} /> : <CopiedScreens active={active} onLive={() => setIsLive(true)} />;
+}
+
+function CopiedScreens({ active, onLive }) {
+  const { page, changes, addChange } = usePage(), room = useRef(null), docs = useRef({});
+  const [size, setSize] = useState(null), [big, setBig] = useState(null), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [tab, setTab] = useState('found'), [fixes, setFixes] = useState({}), [status, setStatus] = useState(''), [shown, setShown] = useState(page);
+  if (shown !== page) { setShown(page); setScans({}); setOpened(null); setPicked(null); setTab('found'); setFixes({}); setStatus(''); }
+  useLayoutEffect(() => { const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height })); observer.observe(room.current); return () => observer.disconnect(); }, []);
+
+  const ready = useCallback((id, doc, made) => { docs.current = { ...docs.current, [id]: doc }; setScans((old) => ({ ...old, [id]: { made, ...scanPage(doc.defaultView, { isTouch: isTouch(id) }) } })); setFixes({}); }, []);
+  const isDone = DEVICES.every(({ id }) => scans[id]?.made === changes), items = useMemo(() => joinScans(DEVICES.filter(({ id }) => scans[id]).map((screen) => ({ ...screen, found: scans[screen.id].found }))), [scans]);
+  const current = items.find(({ key }) => key === opened);
+  const pack = useMemo(() => {
+    if (!size) return null;
+    if (!big) return packScreens(DEVICES, size);
+    const main = DEVICES.find(({ id }) => id === big);
+    return { rows: [[main]], scale: Math.min(1, size.width / main.width, Math.max(0.5, (size.height - 34) / main.height)) };
+  }, [size, big]);
+  const marksOn = (id) => [...items.flatMap((item, i) => (item.screens.find((screen) => screen.id === id)?.boxes || []).map(({ part }) => ({ id: part, text: String(i + 1), tone: current ? (current === item ? 'wrong' : 'faint') : 'wrong' }))), ...(picked ? [{ id: picked.id, tone: 'pick' }] : [])];
+
+  // A fix is tried on all screens. That takes a moment, so only for the one that is open.
+  useEffect(() => {
+    if (!current || fixes[current.key] !== undefined || !isDone) return undefined;
+    const timer = setTimeout(() => setFixes((old) => ({ ...old, [current.key]: fixFit(current, DEVICES.map(({ id }) => ({ id, doc: docs.current[id], isTouch: isTouch(id) }))) })), 30);
+    return () => clearTimeout(timer);
+  }, [current, fixes, isDone]);
+
+  function follow(id, under) { const place = placeOf(docs.current[id], under); for (const [other, doc] of Object.entries(docs.current)) if (other !== id && doc.defaultView) goToPlace(doc, place); }
+  function open(item) {
+    setOpened(item?.key ?? null); setPicked(null);
+    if (item) for (const doc of Object.values(docs.current)) if (doc.defaultView) byId(doc, item.part)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  async function picture() {
+    setStatus('Drawing all screens…');
+    try { const blob = await drawGrid(DEVICES.map((screen) => ({ ...screen, doc: docs.current[screen.id] })), items, `${page.title}, ${items.length} place${items.length === 1 ? '' : 's'} to fix`); downloadBlob('screens.png', blob); setStatus('Saved as screens.png.'); } catch (error) { setStatus(error.message); }
+  }
+
+  const tabs = [['found', 'Doesn’t fit', items.length], ['changes', 'Changes', changes.length]];
+  return (
+    <div className="rk-fe-module rk-scan">
+      <PageBar><button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button><button type="button" className="rk-dna-button" disabled={!isDone || big} onClick={picture}><Camera aria-hidden="true" /> Save picture</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button></PageBar>
+      <PageNotice />
+      <div className="rk-fe-body">
+        <div ref={room} className="rk-scan-wall rk-scroll" data-big={big || undefined}>
+          {active && pack && pack.rows.map((row, i) => <div key={i} className="rk-scan-row">{row.map((screen) => <DeviceFrame key={`${screen.id} ${page.key}`} screen={screen} page={page} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />)}</div>)}
+        </div>
+        <aside aria-label="What does not fit">
+          <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-scan-${id}`} aria-selected={tab === id} aria-controls="rk-scan-panel" onClick={() => setTab(id)}>{label}<span data-tone={id === 'found' ? 'wrong' : id}>{count}</span></button>)}</div>
+          <div id="rk-scan-panel" role="tabpanel" aria-labelledby={`rk-scan-${tab}`} className="rk-scroll">
+            <p className="rk-fe-status" role="status">{status}</p>
+            {tab === 'changes' ? <ChangeList /> : (
+              <>
+                {picked && <PartSizes part={picked} />}
+                {!items.length && <p className="rk-fe-hint">{isDone ? 'Everything fits on all four screens.' : 'Looking at all four screens…'}</p>}
+                {KINDS.map(([kind, title]) => {
+                  const list = items.filter((item) => item.kind === kind);
+                  return list.length > 0 && (
+                    <section key={kind} className="rk-check-group"><h3>{title} <span>{list.length}</span></h3><ul>{list.map((item) => (
+                      <li key={item.key} data-open={item.key === opened || undefined}>
+                        <button type="button" aria-expanded={item.key === opened} onClick={() => open(item.key === opened ? null : item)}><b><i className="rk-scan-number">{items.indexOf(item) + 1}</i> {item.name}{item.places.length > 1 && <span> in {item.places.length} places</span>}</b><span>{item.screens[0].text}</span><span className="rk-scan-screens">{item.screens.map(({ id, label }) => <em key={id}>{label}</em>)}</span></button>
+                        {item.key === opened && <div className="rk-scan-more">{item.places.slice(0, 6).map(({ selector }) => <code key={selector}>{selector}</code>)}{item.places.length > 6 && <span>and {item.places.length - 6} more in “Copy selectors”</span>}<table><thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th></tr></thead><tbody>{item.screens.map(({ id, label, box }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td></tr>)}</tbody></table>{fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />}</div>}
+                      </li>
+                    ))}</ul></section>
+                  );
+                })}
+                <CommandLine />
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

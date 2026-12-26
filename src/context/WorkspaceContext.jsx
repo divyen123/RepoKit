@@ -17,6 +17,7 @@ import {
   nothingToOpen,
   readFiles,
   supportsDirectoryPicker,
+  writeCheckedFiles,
   writeTextFileToDir,
 } from '../core/fileSystem.js';
 import { buildFileTree, collectAllFolderPaths } from '../core/fileTree.js';
@@ -695,22 +696,38 @@ export function WorkspaceProvider({ children }) {
     return fileExistsInDir(dirHandleRef.current, filename);
   }, []);
 
-  const saveTextToRepo = useCallback(async (filename, content, { skipConfirm = false } = {}) => {
+  /** The project's folder with write access. Asks for it once if the project was opened without. */
+  const openProjectFolder = useCallback(async () => {
     if (!supportsDirectoryPicker()) {
       return { ok: false, error: 'Direct folder saving requires a Chromium browser (Chrome/Edge).' };
     }
-
-    let handle = dirHandleRef.current;
-    if (!handle) {
-      try {
-        handle = await window.showDirectoryPicker({ mode: 'readwrite' });
-        dirHandleRef.current = handle;
-        dispatch({ type: 'SET_WRITABLE_FOLDER', value: true });
-      } catch (err) {
-        if (err?.name === 'AbortError') return { ok: false, cancelled: true };
-        return { ok: false, error: err?.message || 'Could not pick folder.' };
-      }
+    if (dirHandleRef.current) return { ok: true, handle: dirHandleRef.current };
+    try {
+      return { ok: true, isNew: true, handle: await window.showDirectoryPicker({ mode: 'readwrite' }) };
+    } catch (err) {
+      if (err?.name === 'AbortError') return { ok: false, cancelled: true };
+      return { ok: false, error: err?.message || 'Could not pick folder.' };
     }
+  }, []);
+
+  const keepProjectFolder = useCallback((handle) => {
+    dirHandleRef.current = handle;
+    dispatch({ type: 'SET_WRITABLE_FOLDER', value: true });
+  }, []);
+
+  /** Writes changed files into the project, but only where the file on disk is still the one that was opened. */
+  const saveChangedFiles = useCallback(async (files) => {
+    const { handle, isNew, ...failed } = await openProjectFolder();
+    if (!handle) return failed;
+    const res = await writeCheckedFiles(handle, files);
+    if (res.ok && isNew) keepProjectFolder(handle); // a wrong folder is not kept
+    return { ...res, folderName: handle.name };
+  }, [openProjectFolder, keepProjectFolder]);
+
+  const saveTextToRepo = useCallback(async (filename, content, { skipConfirm = false } = {}) => {
+    const { handle, isNew, ...failed } = await openProjectFolder();
+    if (!handle) return failed;
+    if (isNew) keepProjectFolder(handle);
 
     if (!skipConfirm) {
       const exists = await fileExistsInDir(handle, filename);
@@ -721,7 +738,7 @@ export function WorkspaceProvider({ children }) {
 
     const res = await writeTextFileToDir(handle, filename, content);
     return { ...res, folderName: handle.name };
-  }, []);
+  }, [openProjectFolder, keepProjectFolder]);
 
   const isExactMode = Boolean(
     state.packer.useExactTokenizer && state.exactTokenizerStatus === 'ready',
@@ -801,6 +818,7 @@ export function WorkspaceProvider({ children }) {
       canUseDirectoryPicker,
       checkRepoFileExists,
       saveTextToRepo,
+      saveChangedFiles,
       setUseExactTokenizer,
       isExactMode,
       activeTokenCounter,
@@ -827,6 +845,7 @@ export function WorkspaceProvider({ children }) {
       canUseDirectoryPicker,
       checkRepoFileExists,
       saveTextToRepo,
+      saveChangedFiles,
       setUseExactTokenizer,
       isExactMode,
       activeTokenCounter,

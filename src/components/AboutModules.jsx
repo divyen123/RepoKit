@@ -11,7 +11,7 @@ import {
   Sparkles,
   Workflow,
 } from 'lucide-react';
-import { SUITES } from '../core/suites.js';
+import { SIDES, suitesOf } from '../core/suites.js';
 import { SUITE_ICONS } from './suiteIcons.js';
 
 const HUB_MODULES = [
@@ -76,32 +76,33 @@ const HUB_MODULES = [
 export default function AboutModules({ headingRef, onBack, onGetStarted }) {
   return (
     <section className="rk-about-view" aria-labelledby="rk-about-heading">
-      <div className="rk-about-section">
-        <h2 ref={headingRef} id="rk-about-heading" tabIndex={-1} className="rk-about-section-label">
-          Core Modules
-        </h2>
-        <div className="rk-about-suites-grid" role="list" aria-label="RepoKit core modules">
-          {SUITES.map((suite) => {
-            const Icon = SUITE_ICONS[suite.icon] || FolderGit2;
-            return (
-              <article
-                key={suite.id}
-                role="listitem"
-                data-tone={suite.tone}
-                className="rk-glass-card"
-              >
-                <div className="rk-glass-card-head">
-                  <span className="rk-glass-icon" data-tone={suite.tone} aria-hidden="true">
-                    <Icon className="h-[20px] w-[20px]" strokeWidth={1.9} />
-                  </span>
-                </div>
-                <h3 className="rk-glass-title">{suite.title}</h3>
-                <p className="rk-glass-desc">{suite.description}</p>
-              </article>
-            );
-          })}
+      <h1 ref={headingRef} id="rk-about-heading" tabIndex={-1} className="sr-only">About RepoKit</h1>
+      {SIDES.map((side) => (
+        <div key={side.id} className="rk-about-section">
+          <h2 className="rk-about-section-label">{side.title}</h2>
+          <div className="rk-about-suites-grid" role="list" aria-label={`${side.title} modules`}>
+            {suitesOf(side.id).map((suite) => {
+              const Icon = SUITE_ICONS[suite.icon] || FolderGit2;
+              return (
+                <article
+                  key={suite.id}
+                  role="listitem"
+                  data-tone={suite.tone}
+                  className="rk-glass-card"
+                >
+                  <div className="rk-glass-card-head">
+                    <span className="rk-glass-icon" data-tone={suite.tone} aria-hidden="true">
+                      <Icon className="h-[20px] w-[20px]" strokeWidth={1.9} />
+                    </span>
+                  </div>
+                  <h3 className="rk-glass-title">{suite.title}</h3>
+                  <p className="rk-glass-desc">{suite.description}</p>
+                </article>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ))}
 
       <div className="rk-about-section">
         <h2 className="rk-about-section-label">Inside Repository Hub (Local &amp; Browser-Only)</h2>

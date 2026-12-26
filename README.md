@@ -1,6 +1,8 @@
 # RepoKit
 
-RepoKit is a developer platform organized into seven top-level suites launched from **Get Started** and switchable at any time from the header:
+RepoKit is a developer platform with two sides, **Backend** and **Frontend**. **Get Started** asks which one you want and shows its modules as cards. You can switch to any module at any time from the header.
+
+### Backend
 
 1. **Repository Hub** *(100% browser-only, local processing)* — Needs Attention, Context Packer, AGENTS.md Studio, MCP Studio, Repository DNA, Smart Context, AI Readiness, Change Impact, and Agent Handoff Studio.
 2. **LLM Prompt Manager** — Prompt version editor with variable extraction and inline diffs, test-case eval matrix, regex / JSON Valid / JSON Schema evaluators, a Database Check that compares a prompt's JSON Schema with the PostgreSQL table it is saved to (types, enums, `CHECK` rules, lengths, required columns), model comparison charts, and SaaS runner endpoints (`apps/server/src/routes/promptRoutes.js`).
@@ -10,7 +12,19 @@ RepoKit is a developer platform organized into seven top-level suites launched f
 6. **Migration Rehearsal** *(100% browser-only, local processing)* — Plays the SQL migrations of the open project like a film. The table diagram changes step by step, and screens that still use an old table or column turn red.
 7. **Growth Lab** *(100% browser-only, local processing)* — Estimates how many rows each API route of the open project reads while its tables grow from 100 rows to a million. Lists without a limit, lookups without an index, and queries in loops turn red, and every suggested fix can be tried out before it is written.
 
-> **Privacy boundary:** **Repository Hub** remains 100% client-side with zero uploads, zero telemetry, and no `localStorage` persistence of source files or secrets. The optional SaaS backend (`apps/server/`) powers shared team persistence using PostgreSQL, Drizzle ORM, HTTP-only session cookies, and AES-256-GCM envelope encryption (per-project DEK wrapped by a master KEK with unique 96-bit IVs and AAD binding).
+### Frontend
+
+All seven run 100% in the browser. Each opens with an example, so you can try it without a project. See [Frontend modules](#frontend-modules).
+
+1. **UI Check** — Finds what is slightly off on a page, such as heights that differ by 2px or text that gets cut off, and saves the fix to your code.
+2. **Page Builder** — Builds a new page by dragging the parts, colours, and sizes your project already has.
+3. **Layout Debugger** — Shows why `position: sticky`, `z-index`, or a class doesn't work, with a fix that was tried first.
+4. **Overflow Scanner** — Shows a page on a phone, a foldable, a tablet, and a desktop at once, and marks what doesn't fit.
+5. **Network Chaos** — Holds, swaps, slows down, and breaks the answers your app gets, and tells you what the app got wrong.
+6. **Bug Reporter** — Click what is broken and drag a red box over it to get one prompt with everything a coding agent needs.
+7. **Asset Workbench** — Makes pictures, SVG files, and 3D models lighter, and tunes curves, gradients, and shaders.
+
+> **Privacy boundary:** **Repository Hub** and all **Frontend** modules remain 100% client-side with zero uploads, zero telemetry, and no `localStorage` persistence of source files or secrets. The optional SaaS backend (`apps/server/`) powers shared team persistence using PostgreSQL, Drizzle ORM, HTTP-only session cookies, and AES-256-GCM envelope encryption (per-project DEK wrapped by a master KEK with unique 96-bit IVs and AAD binding).
 
 ### Running the SaaS backend & CLI
 
@@ -237,6 +251,64 @@ Growth Lab reads JavaScript and TypeScript, with routes from Express, Fastify, H
 
 **Limits:** the code is read, never run, and no database is asked. A loop that tries again until something works counts once, and queries that only run after an error are left out. The numbers are estimates of rows and never of seconds, because the time also depends on the server, its memory, and the size of a row. Queries that are put together while the app runs may be missing, and the page lists the ones it could not read.
 
+## Frontend modules
+
+UI Check, Page Builder, Layout Debugger, and Overflow Scanner look at the same page. Open it once with **Open a page**:
+
+- **From your running app:** drag **Send to RepoKit** to your bookmarks bar, open your app, and click the bookmark. RepoKit gets a copy of the page as it looks right now. This works with any framework.
+- **From your project:** a plain HTML page of the open project loads with its styles.
+
+Network Chaos, Bug Reporter, and the live view of Overflow Scanner show your running app itself. For that, the app needs the **RepoKit helper**. Choose **Get the helper** for a Vite plugin that only runs during development, or for a Chrome extension for other apps. The live website may first ask whether RepoKit can reach apps on your computer.
+
+### UI Check
+
+- **Wrong** lists what is off, and measures it on the page with thin red lines. **Right** lists what is consistent.
+- Click a finding for its fixes, or click any part of the page to change its size, spacing, colours, corners, and words. The lists answer as you go.
+- If other parts share a style, RepoKit asks whether to change only this one or all of them.
+- **Save to your code** shows the old and new lines first. It writes to folders opened with write access in Chrome or Edge. Otherwise, copy the changes.
+- Connect a text to a database column to see whether the longest value the column allows still fits.
+
+### Page Builder
+
+- Drag parts of the open page into rows and columns, then change their sizes and styles. The same checks run while you build.
+- Drop in a database table to get a form with the right fields and length limits.
+- **Code** gives the page as React or HTML and saves it as a new file. It never overwrites a file, and you still write what the buttons do.
+
+### Layout Debugger
+
+Click a part that misbehaves. RepoKit draws the chain of boxes around it and marks the one that causes the problem: the box that stops `sticky`, the layer that traps a `z-index`, the rule, `@layer`, or Tailwind class that wins, or the edge an anchored box runs into. Each fix is tried on a copy first and shown as a before and after change.
+
+### Overflow Scanner
+
+- Scrolling and picking on one screen happens on all four. With the helper, so do clicks and typing in your running app.
+- It marks what sticks out of the page, cut-off words, bars that overlap, and buttons too small for a finger, with their selectors. **Save picture** puts all screens in one marked picture.
+- The same checks run from the command line, without packages to install. Exit code 1 means that something doesn't fit:
+
+```bash
+node apps/cli/repokit-scan.mjs http://localhost:5173 --out screens.png --json report.json
+```
+
+### Network Chaos
+
+- **Order of answers** lets the first request finish last, which shows old answers that overwrite new ones.
+- **Waiting time** adds 3G, slow 3G, or a time out, or holds requests so you can look at the loading state. It also measures how far the page jumps.
+- **What comes back** sends half of the JSON, broken JSON, 429, 500, or no connection.
+- Every request says what the app made of it, suggests a fix, and can be copied as a `fetch` call. GraphQL requests are told apart by their operation.
+
+### Bug Reporter
+
+The prompt holds the file and line, sizes, styles, Tailwind classes, the latest console errors, and failed requests with what was sent. Passwords, tokens, and card numbers are taken out. The file and line come from [React Grab](https://github.com/aidenybai/react-grab)'s open-source engine for React, and from source attributes elsewhere.
+
+### Asset Workbench
+
+- Drop pictures, SVG files, `.glb` files, or a folder with a `.gltf` model. A movable line and a lens show before and after of the same place, and **Go to the worst place** jumps to where the file lost most.
+- Pictures become WebP, AVIF, JPEG, or PNG. **As small as it can be** looks for the lowest quality that still looks the same everywhere.
+- SVG files lose what editors left behind, and their paths get shorter. **Copy as React** gives a component.
+- 3D models show triangles, draw calls, and texture memory, and a budget for a phone or laptop. Their textures shrink, and the geometry stays as it is. Draco, meshopt, and KTX2 models open too.
+- The **Tuner** hands out curves and gradients as CSS, Tailwind, and React, and shaders as TSL, Three.js, and React.
+
+**Limits:** saving changes to code works for React and plain HTML; in Vue and Svelte projects, copy them by hand. In UI Check and Layout Debugger, "wrong" means that something differs from what is around it. That can be on purpose. The limits of the 3D budget are rules of thumb. The live modules were tested in Chrome.
+
 ## Getting Started
 
 Install a recent Node.js release, then run:
@@ -268,13 +340,13 @@ node --test
 npm run build
 ```
 
-For the browser workflow check, start **npm run dev** and run **npm run test:browser** in another terminal. The check requires installed Google Chrome and defaults to the local Vite server on port 5173. Set REPOKIT_URL to use another local server.
+For the browser checks of both sides, start **npm run dev** and run **npm run test:browser** in another terminal. The check requires installed Google Chrome and defaults to the local Vite server on port 5173. Set REPOKIT_URL to use another local server.
 
 The Node test runner covers the core logic, including preview search. There is no `npm test` script; use `node --test`.
 
 The production build writes static files to `dist/`. No server-side code is required. To deploy below a URL subpath, set Vite's `base` option in `vite.config.js`.
 
-The exact-tokenizer data is intentionally in a separate lazy chunk. Vite currently warns that this chunk exceeds its 500 KB minified chunk threshold; the build still succeeds. The tokenizer chunk is about 1.09 MB minified and 510 KB gzip in the current build.
+The exact-tokenizer data and the 3D engine are intentionally in separate lazy chunks. Vite currently warns that these chunks exceed its 500 KB minified chunk threshold; the build still succeeds. The 3D engine and the picture codecs are not part of the offline copy. The tokenizer chunk is about 1.09 MB minified and 510 KB gzip in the current build.
 
 ## Browser Support
 
@@ -296,6 +368,7 @@ Folder and clipboard APIs can behave differently across browsers. Direct folder 
 - `localStorage` is used for lightweight preferences, theme selection, and sanitized `AGENTS.md` presets only.
 - The optional tokenizer uses locally bundled JavaScript data; it does not call a CDN or model API.
 - After the first visit, the browser keeps a copy of RepoKit's own files (`public/sw.js`), so it opens without internet. Projects, secrets, and answers from the server are never part of that copy.
+- Pages, pictures, and models opened on the Frontend side stay in memory too. The helper talks only to the RepoKit window that shows your app.
 - File processing stays in memory. Downloads use `Blob` URLs, copying uses `navigator.clipboard.writeText`, and folder writes use the browser's File System Access API when available.
 
 ## Project Layout
@@ -314,8 +387,16 @@ src/
     outage/      Outage Lab: finds parts, routes, and screens, and follows each failure between them
     rehearsal/   Migration Rehearsal: plays migrations step by step and finds code that uses old names
     growth/      Growth Lab: follows each route to its queries and estimates the rows they read
+    page/        Frontend: findings, code changes, reasons, screen sizes, and written pages
+    helper/      Frontend: broken answers, requests, and bug prompts
+    assets/      Asset Workbench: 3D files, SVG paths, damage, budgets, and code for the tuner
   data/         Built-in presets, demo repository, and example projects
+  helper/       The helper that runs inside of other apps, bundled into the plugin and the extension
   hooks/        Workspace analysis, audit, and theme hooks
   modules/      The suites beside Repository Hub, each loaded when it is first opened
+  page/         Measures and changes the page shown in a Frontend module
+  shaders/      Shaders of the Asset Workbench, for the preview and for copying
+apps/cli/       Command line tools: Team .env and the screen scanner
+browser/        Checks of both sides in real Chrome
 tests/          Node tests for core logic
 ```

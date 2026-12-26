@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSharedAnalysis } from '../context/AnalysisContext.js';
 import { useWorkspace } from '../context/useWorkspace.js';
 import { DEFAULT_IGNORE_PATTERNS } from '../core/ignoreRules.js';
-import { getSuiteById, SUITES } from '../core/suites.js';
+import { getSide, getSuiteById, SUITES } from '../core/suites.js';
 import GlideSelect from './GlideSelect.jsx';
 import RequestLogPopover from './RequestLogPopover.jsx';
 import RuntimeUsagePopover from './RuntimeUsagePopover.jsx';
@@ -137,7 +137,7 @@ export default function Header({
     return {
       value: suite.id,
       searchText: suite.title,
-      tag: suite.badge,
+      tag: getSide(suite.side).title,
       label: (
         <span className="inline-flex items-center gap-2">
           <SuiteIcon size={14} className="shrink-0 text-[var(--text-muted)]" aria-hidden="true" />

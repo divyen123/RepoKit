@@ -1,0 +1,59 @@
+import { RotateCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CALM, LEVERS } from '../../core/helper/chaos.js';
+import { verdictsOf } from '../../core/helper/requests.js';
+import { chaosExample } from '../../data/chaosExample.js';
+import { useLiveApp } from '../../hooks/useLiveApp.js';
+import AppBar from '../frontend/AppBar.jsx';
+import AppFrame from '../frontend/AppFrame.jsx';
+import HelperDialog from '../frontend/HelperDialog.jsx';
+import RequestRow from './RequestRow.jsx';
+import './network-chaos.css';
+
+const TRIES = { order: 'Now type a word in a search field, letter by letter.', wait: 'Now do something in the app that loads data.', answer: 'Now do something in the app that saves or loads data.' };
+
+/** Pulls levers on the requests of a running app, and tells what the app made of the answers. */
+export default function NetworkChaosSuite({ active }) {
+  const [address, setAddress] = useState(null), [round, setRound] = useState(0), [levers, setLevers] = useState(CALM), [requests, setRequests] = useState([]), [clock, setClock] = useState(0), [isAsking, setIsAsking] = useState(false);
+  const onMessage = useCallback((message) => {
+    if (message.type === 'here') { setRequests(message.requests || []); if (message.levers) setLevers({ ...CALM, ...message.levers }); }
+    if (message.type === 'request' && message.request) setRequests((old) => (old.some(({ id }) => id === message.request.id) ? old.map((sent) => (sent.id === message.request.id ? message.request : sent)) : [...old, message.request].slice(-60)));
+    if (message.type === 'levers') setLevers({ ...CALM, ...message.levers });
+    if (message.type === 'cleared') setRequests([]);
+  }, []);
+  const app = useLiveApp({ address, onMessage }), { post } = app;
+  const pull = (change) => { const next = { ...levers, ...change }; setLevers(next); post({ type: 'levers', levers: next }); };
+  const restart = (next) => { setAddress(next); setRound(round + 1); setRequests([]); setLevers(CALM); };
+
+  const isWaiting = requests.some(({ endAt }) => endAt === undefined), newest = requests.at(-1);
+  // Only while something waits, so that its bar grows.
+  useEffect(() => { if (!active || !isWaiting) return undefined; const began = Date.now(), timer = setInterval(() => setClock(Date.now() - began), 200); return () => { clearInterval(timer); setClock(0); }; }, [active, isWaiting, newest?.id]);
+  const { from, span, now } = useMemo(() => { const last = requests.slice(-12), start = last[0]?.sentAt ?? 0, end = Math.max(...last.map(({ sentAt, endAt }) => endAt ?? sentAt), start) + clock; return { from: start, span: Math.max(400, end - start), now: end }; }, [requests, clock]);
+  const wrong = requests.flatMap(verdictsOf).filter(({ tone }) => tone === 'wrong').length, pulled = LEVERS.find(([name]) => levers[name] !== 'normal');
+
+  return (
+    <div className="rk-fe-module rk-chaos">
+      <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}><button type="button" className="rk-dna-button" onClick={() => setRound(round + 1)}><RotateCw aria-hidden="true" /> Load again</button></AppBar>
+      <div className="rk-fe-body">
+        <AppFrame app={app} round={round} address={address} example={chaosExample} title="Harbor House booking" active={active} onHelper={() => setIsAsking(true)} />
+        <aside aria-label="Levers and requests">
+          <div className="rk-levers">
+            {LEVERS.map(([name, title, options]) => (
+              <fieldset key={name}><legend>{title}</legend><div>
+                {options.map(([value, label]) => <label key={value} data-on={levers[name] === value || undefined}><input type="radio" name={`rk-${name}`} checked={levers[name] === value} onChange={() => pull({ [name]: value })} />{label}</label>)}
+                {name === 'wait' && levers.wait === 'pin' && <button type="button" className="rk-dna-button" disabled={!isWaiting} onClick={() => post({ type: 'release' })}>Let them go</button>}
+              </div></fieldset>
+            ))}
+            <label className="rk-levers-only"><span>Only addresses or queries with</span><input className="rk-ws-input" value={levers.only} placeholder="/api/rooms" spellCheck={false} onChange={(event) => pull({ only: event.target.value })} /></label>
+          </div>
+          <div className="rk-asks rk-scroll" role="region" aria-label="Requests" tabIndex={-1}>
+            <header><h3>Requests <span>{requests.length}</span></h3>{wrong > 0 && <b>{wrong} went wrong in the app</b>}{requests.length > 0 && <button type="button" className="rk-ws-ghost-btn" onClick={() => { post({ type: 'clear' }); setRequests([]); }}>Clear</button>}</header>
+            {!requests.length && <p className="rk-fe-hint">{pulled ? TRIES[pulled[0]] : 'Pull a lever, then use the app. You see what each request brought back, and what the app made of it.'}</p>}
+            <ol>{requests.toReversed().map((sent) => <RequestRow key={`${round} ${sent.id}`} sent={sent} from={Math.min(from, sent.sentAt)} span={span} now={now} home={address ? new URL(address).origin : 'https://harbor.example'} />)}</ol>
+          </div>
+        </aside>
+      </div>
+      {isAsking && <HelperDialog onClose={() => setIsAsking(false)} />}
+    </div>
+  );
+}

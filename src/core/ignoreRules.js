@@ -38,6 +38,7 @@ export const BINARY_EXTENSIONS = new Set([
   '.exe', '.dll', '.so', '.dylib', '.bin', '.wasm',
   '.sqlite', '.sqlite3', '.db',
   '.class', '.pyc', '.pyo', '.o', '.a', '.lib',
+  '.glb', '.ktx2', '.hdr', '.exr', '.fbx', '.blend',
   '.psd', '.sketch', '.fig', '.jar', '.nupkg', '.dmg', '.iso',
 ]);
 

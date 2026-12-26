@@ -201,6 +201,50 @@ export async function verifyWritePermission(dirHandle) {
   return false;
 }
 
+/** The folder that holds `path` and the file's own name. With `create`, missing folders are made. */
+async function openParent(dirHandle, path, create = false) {
+  const parts = normalizeRelPath(path).split('/'), name = parts.pop();
+  if (!name || parts.some((part) => !part || part === '.' || part === '..') || name === '..') throw new Error(`“${path}” is not a file inside the project.`);
+  let folder = dirHandle;
+  for (const part of parts) folder = await folder.getDirectoryHandle(part, { create });
+  return { folder, name };
+}
+
+/** The text of a file on disk right now, or null when there is no such file. */
+export async function readTextFromDir(dirHandle, path) {
+  try {
+    const { folder, name } = await openParent(dirHandle, path);
+    return await (await (await folder.getFileHandle(name)).getFile()).text();
+  } catch (err) {
+    if (err?.name === 'NotFoundError') return null;
+    throw err;
+  }
+}
+
+/**
+ * Writes several files, or none. Each is { path, text, expected }: `expected` is the text it must still have on disk,
+ * and null means that the file must not exist yet. So nobody's newer work is written over.
+ */
+export async function writeCheckedFiles(dirHandle, files) {
+  try {
+    if (!await verifyWritePermission(dirHandle)) return { ok: false, error: 'Write permission was denied by the browser.' };
+    for (const { path, expected } of files) {
+      const now = await readTextFromDir(dirHandle, path);
+      if (now === expected) continue;
+      if (expected === null) return { ok: false, path, error: `${path} already exists. Choose another name.` };
+      return { ok: false, path, error: now === null ? `${path} is not in this folder. Choose the folder of the open project.` : `${path} has changed since you opened the project. Open the project again, so nothing gets lost.` };
+    }
+    for (const { path, text } of files) {
+      const { folder, name } = await openParent(dirHandle, path, true), writable = await (await folder.getFileHandle(name, { create: true })).createWritable();
+      await writable.write(text);
+      await writable.close();
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'The files could not be saved.' };
+  }
+}
+
 export async function fileExistsInDir(dirHandle, filename) {
   if (!dirHandle) return false;
   try {

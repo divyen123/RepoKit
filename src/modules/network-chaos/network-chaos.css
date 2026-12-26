@@ -1,0 +1,46 @@
+/* Network Chaos: the levers are drawn as slots with a handle, and every request is a bar on the same time line. */
+.rk-chaos .rk-fe-body { grid-template-columns: minmax(0, 1fr) 430px; }
+.rk-levers { display: grid; flex: none; gap: 12px; padding: 14px 16px 16px; border-bottom: 1px solid var(--border-subtle); }
+.rk-levers legend, .rk-levers-only > span { margin-bottom: 5px; font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); }
+.rk-levers fieldset > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rk-levers fieldset label { position: relative; padding: 5px 10px 9px; border-radius: 6px; font-size: 0.78rem; color: var(--text-secondary); cursor: pointer; transition: color 120ms, translate 120ms; }
+.rk-levers fieldset label::after { content: ""; position: absolute; right: 8px; bottom: 3px; left: 8px; height: 3px; border-radius: 2px; background: var(--border-strong); transition: background 120ms, height 120ms; }
+.rk-levers fieldset label:hover { color: var(--text-primary); }
+.rk-levers fieldset label[data-on] { font-weight: 650; color: var(--text-primary); }
+.rk-levers fieldset label[data-on]::after { height: 4px; background: var(--accent); }
+.rk-levers fieldset label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.rk-levers fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+.rk-levers fieldset .rk-dna-button { margin-left: auto; }
+.rk-levers-only { display: grid; }
+.rk-levers-only .rk-ws-input { height: 32px; }
+.rk-asks { min-height: 0; flex: 1; overflow: auto; padding: 12px 16px 24px; }
+.rk-asks > header { display: flex; min-height: 28px; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 0.78rem; }
+.rk-asks > header h3 { font-size: 0.86rem; font-weight: 650; }
+.rk-asks > header h3 span { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rk-asks > header b { color: var(--err-text); }
+.rk-asks > header button { margin-left: auto; }
+.rk-ask { min-width: 0; padding: 8px 0 10px; border-bottom: 1px solid var(--border-subtle); font-size: 0.78rem; }
+.rk-ask > button { display: grid; width: 100%; gap: 5px; text-align: left; }
+.rk-ask-name { display: flex; min-width: 0; align-items: baseline; gap: 7px; }
+.rk-ask-name b { font-size: 0.72rem; color: var(--text-muted); }
+.rk-ask-name code { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-ask-name em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rk-ask-name em[data-bad] { color: var(--err-text); }
+.rk-ask-line { position: relative; display: block; height: 7px; overflow: hidden; border-radius: 2px; background: var(--bg-panel); }
+.rk-ask-line > i { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; background: var(--text-muted); }
+.rk-ask-line > i[data-late] { background: var(--accent); }
+.rk-ask-line > i[data-state="open"] { background: repeating-linear-gradient(135deg, var(--accent) 0 5px, transparent 5px 9px); }
+.rk-ask-line > i[data-state="stopped"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+.rk-ask > p { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--right); line-height: 1.45; overflow-wrap: anywhere; }
+.rk-ask > p[data-tone="wrong"] { border-color: var(--wrong); }
+.rk-ask-more { display: grid; gap: 10px; min-width: 0; margin-top: 10px; justify-items: start; }
+.rk-ask-more > * { min-width: 0; max-width: 100%; }
+.rk-ask-more > section, .rk-ask-more > pre, .rk-ask-more > dl { width: 100%; }
+.rk-ask-more dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+.rk-ask-more dt { color: var(--text-muted); }
+.rk-ask-more dd { overflow-wrap: anywhere; text-align: right; }
+.rk-ask-more > pre { max-height: 130px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rk-ask-more h4 { font-size: 0.8rem; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .rk-levers fieldset label, .rk-levers fieldset label::after { transition: none; } }
+@media (max-width: 1100px) { .rk-chaos .rk-fe-body { grid-template-columns: minmax(0, 1fr) 360px; } }
+@media (max-width: 860px) { .rk-chaos .rk-fe-body { grid-template: minmax(260px, 2fr) minmax(0, 3fr) / minmax(0, 1fr); } .rk-chaos .rk-fe-body > aside { overflow: auto; } .rk-asks { flex: none; overflow: visible; } }
