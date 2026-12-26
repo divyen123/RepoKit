@@ -42,11 +42,16 @@ try {
   assert.equal(await shown('.rk-screen').count(), 4);
   assert.match((await saved(page.getByRole('button', { name: 'Save picture' }))).name, /\.png$/);
 
+  // The app in the frame comes late, as on slow internet. A lever that was pulled before that must still count.
+  await page.route(/helperFiles/, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 1500); }); await route.continue(); });
   await go('network-chaos');
   const levers = panel('Levers and requests'), app = shown('.rk-app iframe').contentFrame();
   await levers.getByRole('group', { name: 'Order of answers' }).getByText('First one last', { exact: true }).click();
   await app.locator('#q').pressSequentially('lo', { delay: 90 });
   await levers.getByText(/old answer/i).first().waitFor();
+  await page.getByRole('button', { name: 'Load again' }).click();
+  await app.locator('#q').waitFor();
+  assert.ok(await levers.getByRole('radio', { name: 'First one last' }).isChecked(), 'levers stay after loading again');
 
   await go('bug-reporter');
   await app.locator('#pay').click();

@@ -24,7 +24,7 @@ async function isKeptOut(address, states) {
 }
 
 /**
- * Talks to the helper in the frames of an app. `onMessage(message, index)` gets everything the helper says.
+ * Talks to the helper in the frames of an app. `onMessage(message, index, post)` gets everything the helper says, and can answer.
  * `address` is null for an example, which runs in a frame without an address of its own.
  */
 export function useLiveApp({ address, onMessage }) {
@@ -42,12 +42,12 @@ export function useLiveApp({ address, onMessage }) {
       const index = frames.current.findIndex((frame) => frame && frame.contentWindow === event.source);
       if (index < 0 || event.data?.repokit !== 'helper' || event.origin !== (address ? new URL(address).origin : 'null')) return;
       if (event.data.type === 'here') { clearInterval(timers.current[index]); setStatus({ key: address, step: 'here' }); }
-      latest.current(event.data, index);
+      latest.current(event.data, index, post);
     };
     window.addEventListener('message', hear);
     const running = timers.current;
     return () => { window.removeEventListener('message', hear); running.forEach(clearInterval); };
-  }, [address]);
+  }, [address, post]);
 
   /** Calls until the helper answers. Goes on the frame's onLoad. */
   const greet = useCallback((index) => {

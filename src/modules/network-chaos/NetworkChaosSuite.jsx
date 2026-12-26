@@ -1,5 +1,5 @@
 import { RotateCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CALM, LEVERS } from '../../core/helper/chaos.js';
 import { verdictsOf } from '../../core/helper/requests.js';
 import { chaosExample } from '../../data/chaosExample.js';
@@ -15,15 +15,17 @@ const TRIES = { order: 'Now type a word in a search field, letter by letter.', w
 /** Pulls levers on the requests of a running app, and tells what the app made of the answers. */
 export default function NetworkChaosSuite({ active }) {
   const [address, setAddress] = useState(null), [round, setRound] = useState(0), [levers, setLevers] = useState(CALM), [requests, setRequests] = useState([]), [clock, setClock] = useState(0), [isAsking, setIsAsking] = useState(false);
-  const onMessage = useCallback((message) => {
-    if (message.type === 'here') { setRequests(message.requests || []); if (message.levers) setLevers({ ...CALM, ...message.levers }); }
+  // Levers that the app has not confirmed yet. On slow internet, people are faster than the app.
+  const unheard = useRef(null);
+  const onMessage = useCallback((message, index, answer) => {
+    if (message.type === 'here') { setRequests(message.requests || []); if (unheard.current) answer({ type: 'levers', levers: unheard.current }); else if (message.levers) setLevers({ ...CALM, ...message.levers }); }
     if (message.type === 'request' && message.request) setRequests((old) => (old.some(({ id }) => id === message.request.id) ? old.map((sent) => (sent.id === message.request.id ? message.request : sent)) : [...old, message.request].slice(-60)));
-    if (message.type === 'levers') setLevers({ ...CALM, ...message.levers });
+    if (message.type === 'levers') { unheard.current = null; setLevers({ ...CALM, ...message.levers }); }
     if (message.type === 'cleared') setRequests([]);
   }, []);
   const app = useLiveApp({ address, onMessage }), { post } = app;
-  const pull = (change) => { const next = { ...levers, ...change }; setLevers(next); post({ type: 'levers', levers: next }); };
-  const restart = (next) => { setAddress(next); setRound(round + 1); setRequests([]); setLevers(CALM); };
+  const pull = (change) => { const next = { ...levers, ...change }; unheard.current = next; setLevers(next); post({ type: 'levers', levers: next }); };
+  const restart = (next) => { unheard.current = null; setAddress(next); setRound(round + 1); setRequests([]); setLevers(CALM); };
 
   const isWaiting = requests.some(({ endAt }) => endAt === undefined), newest = requests.at(-1);
   // Only while something waits, so that its bar grows.
@@ -33,7 +35,7 @@ export default function NetworkChaosSuite({ active }) {
 
   return (
     <div className="rk-fe-module rk-chaos">
-      <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}><button type="button" className="rk-dna-button" onClick={() => setRound(round + 1)}><RotateCw aria-hidden="true" /> Load again</button></AppBar>
+      <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}><button type="button" className="rk-dna-button" onClick={() => { unheard.current = levers; setRound(round + 1); }}><RotateCw aria-hidden="true" /> Load again</button></AppBar>
       <div className="rk-fe-body">
         <AppFrame app={app} round={round} address={address} example={chaosExample} title="Harbor House booking" active={active} onHelper={() => setIsAsking(true)} />
         <aside aria-label="Levers and requests">
