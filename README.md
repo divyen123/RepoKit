@@ -346,7 +346,7 @@ The Node test runner covers the core logic, including preview search. There is n
 
 The production build writes static files to `dist/`. No server-side code is required. To deploy below a URL subpath, set Vite's `base` option in `vite.config.js`.
 
-The exact-tokenizer data and the 3D engine are intentionally in separate lazy chunks. Vite currently warns that these chunks exceed its 500 KB minified chunk threshold; the build still succeeds. The 3D engine and the picture codecs are not part of the offline copy. The tokenizer chunk is about 1.09 MB minified and 510 KB gzip in the current build.
+The production build ships the exact tokenizer’s rank table as a local JSON file. The app loads it on demand and includes it in the offline copy. Asset Workbench loads the 3D engine and picture codecs only when needed and excludes them from the offline copy.
 
 ## Browser Support
 
@@ -366,7 +366,7 @@ Folder and clipboard APIs can behave differently across browsers. Direct folder 
 - All repository parsing, secret scanning, bundle generation, and MCP linting run in the browser.
 - RepoKit does not send files or MCP environment values to a server and does not persist them in `localStorage`.
 - `localStorage` is used for lightweight preferences, theme selection, and sanitized `AGENTS.md` presets only.
-- The optional tokenizer uses locally bundled JavaScript data; it does not call a CDN or model API.
+- The optional tokenizer uses local data and makes no requests to a CDN or model API.
 - After the first visit, the browser keeps a copy of RepoKit's own files (`public/sw.js`), so it opens without internet. Projects, secrets, and answers from the server are never part of that copy.
 - Pages, pictures, and models opened on the Frontend side stay in memory too. The helper talks only to the RepoKit window that shows your app.
 - File processing stays in memory. Downloads use `Blob` URLs, copying uses `navigator.clipboard.writeText`, and folder writes use the browser's File System Access API when available.

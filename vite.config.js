@@ -9,6 +9,39 @@ import { build, defineConfig } from 'vite';
 // Workbench needs them, and not saved in advance on every computer.
 const HEAVY_CODE = /node_modules[\\/](?:three|@jsquash)[\\/]/, HEAVY_FILE = /^(?:avif_enc|basis_transcoder|draco_)/;
 
+// Split the renderer along Three's own module boundaries. The final group keeps the
+// rest of the startup code together without pulling in any dynamically loaded suites.
+const codeSplitting = {
+  groups: [
+    { name: 'react', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+    { name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/ },
+    { name: 'three-nodes', test: /three[\\/]build[\\/]three\.nodes\.js$/ },
+    { name: 'three-webgpu', test: /three[\\/]build[\\/]three\.webgpu\.js$/ },
+    { name: 'app', tags: ['$initial'] },
+  ],
+};
+
+/** Keep the rank table out of executable JS. The hashed JSON joins the offline files in sw.js. */
+function tokenizerData() {
+  const ranks = 'js-tiktoken/ranks/cl100k_base';
+  return {
+    name: 'tokenizer-data',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId: (source) => source === ranks ? '\0' + ranks : null,
+    async load(id) {
+      if (id !== '\0' + ranks) return null;
+      const { default: table } = await import('js-tiktoken/ranks/cl100k_base');
+      const ref = this.emitFile({ type: 'asset', name: 'cl100k_base.json', source: JSON.stringify(table) });
+      return `export default async function loadRanks() {
+        const response = await fetch(import.meta.ROLLUP_FILE_URL_${ref}, { mode: 'same-origin' });
+        if (!response.ok) throw new Error('Could not load the local tokenizer data.');
+        return response.json();
+      }`;
+    },
+  };
+}
+
 /** Writes the names of the built files into sw.js, which saves them so that RepoKit opens without internet. */
 function listFilesForOffline() {
   return {
@@ -64,8 +97,18 @@ export function bundleFrameCode() {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), bundleFrameCode(), listFilesForOffline()],
-  worker: { format: 'es' },
+  plugins: [react(), tailwindcss(), bundleFrameCode(), tokenizerData(), listFilesForOffline()],
+  // React Flow imports the compiler's memo cache helper. React 19 supplies it directly.
+  resolve: { alias: { 'react-compiler-runtime': 'react/compiler-runtime' } },
+  build: { rolldownOptions: { output: { codeSplitting } } },
+  worker: {
+    format: 'es',
+    plugins: () => [tokenizerData()],
+    // The repository, trace, growth and migration workers all parse source code.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'babel-parser', test: /node_modules[\\/]@babel[\\/]parser[\\/]/ }] } },
+    },
+  },
   server: {
     proxy: {
       '/api': {

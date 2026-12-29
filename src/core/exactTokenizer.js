@@ -1,5 +1,5 @@
 // Lazy-loaded offline cl100k_base tokenizer (js-tiktoken/lite).
-// Zero bytes are added to the initial bundle; ranks are bundled in a separate dynamic chunk.
+// Development and Node use the package directly. The production build loads its local JSON on demand.
 
 let encoderInstance = null;
 let loadPromise = null;
@@ -15,8 +15,8 @@ export async function loadExactTokenizer() {
       import('js-tiktoken/lite'),
       import('js-tiktoken/ranks/cl100k_base'),
     ])
-      .then(([{ Tiktoken }, ranksMod]) => {
-        const ranks = ranksMod.default || ranksMod;
+      .then(async ([{ Tiktoken }, { default: source }]) => {
+        const ranks = typeof source === 'function' ? await source() : source;
         encoderInstance = new Tiktoken(ranks);
         return encoderInstance;
       })

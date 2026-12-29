@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { build as buildApp } from 'vite';
 import config from '../vite.config.js';
 
 const read = (path, encoding = 'utf8') => readFileSync(new URL(`../${path}`, import.meta.url), encoding);
@@ -170,5 +171,32 @@ describe('the list of files to save', () => {
 
   it('stops the build if sw.js has no place for it', (t) => {
     assert.throws(() => build(t, { worker: 'const BUILD = {};' }), /no place for the list/);
+  });
+
+  it('shares one offline rank table between the app and search worker and keeps 3D on demand', async (t) => {
+    const { output } = await buildApp({ ...config, configFile: false, logLevel: 'warn', build: { ...config.build, write: false } });
+    const assets = output.filter((file) => file.fileName.startsWith('assets/'));
+    const bundle = Object.fromEntries(assets.map((file) => [file.fileName, file]));
+    const { files } = build(t, { assets: assets.map((file) => file.fileName.slice('assets/'.length)), bundle });
+    const tables = assets.filter((file) => /\/cl100k_base-.*\.json$/.test(file.fileName));
+    assert.equal(tables.length, 1);
+    const [table] = tables;
+    assert.ok(files.includes('/' + table.fileName));
+    assert.deepEqual(JSON.parse(table.source), (await import('js-tiktoken/ranks/cl100k_base')).default);
+
+    const loader = assets.find((file) => file.isDynamicEntry && file.code.includes(table.fileName));
+    const worker = assets.find((file) => /\/exactTokenizer-.*\.js$/.test(file.fileName));
+    assert.ok(worker.source.includes(loader.fileName.slice('assets/'.length)));
+    assert.ok(assets.some((file) => file.isEntry && file.dynamicImports.includes(loader.fileName)));
+    const initial = new Set(assets.filter((file) => file.isEntry));
+    for (const file of initial) for (const path of file.imports) initial.add(bundle[path]);
+    for (const file of initial) {
+      assert.ok(files.includes('/' + file.fileName));
+      assert.ok(!file.moduleIds.some((id) => /js-tiktoken|node_modules[\\/]three[\\/]/.test(id)));
+    }
+    for (const file of assets.filter((item) => item.type === 'chunk')) {
+      assert.ok(Buffer.byteLength(file.code) <= 500_000, file.fileName);
+      if (file.moduleIds.some((id) => /node_modules[\\/]three[\\/]/.test(id))) assert.ok(!files.includes('/' + file.fileName));
+    }
   });
 });
