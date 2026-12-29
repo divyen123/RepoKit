@@ -1,7 +1,11 @@
 export const MAX_FILE_BYTES = 500 * 1024; // 500 KB cap per file
 
-/** Default names added after the first release: virtual environments and caches, often thousands of files. */
-export const LATER_IGNORE_PATTERNS = ['.venv', 'venv', 'site-packages', '.tox', '.mypy_cache', '.ruff_cache', '.gradle'];
+/** Default names added after the first release, by the version of the list that brought them. They often stand for thousands of files. */
+const LATER_IGNORE_PATTERNS = {
+  2: ['.venv', 'venv', 'site-packages', '.tox', '.mypy_cache', '.ruff_cache', '.gradle'],
+  3: ['.claude/worktrees'], // whole copies of the project, one for each session of Claude Code
+};
+export const IGNORE_VERSION = 3;
 
 export const DEFAULT_IGNORE_PATTERNS = [
   'node_modules',
@@ -27,8 +31,10 @@ export const DEFAULT_IGNORE_PATTERNS = [
   'poetry.lock',
   '.DS_Store',
   'Thumbs.db',
-  ...LATER_IGNORE_PATTERNS,
+  ...Object.values(LATER_IGNORE_PATTERNS).flat(),
 ];
+/** A list saved with an older version gets the names that were added since. Those that were taken out by hand stay out. */
+export const updatedPatterns = (saved, version) => [...new Set([...saved, ...Object.entries(LATER_IGNORE_PATTERNS).flatMap(([added, names]) => (added > version ? names : []))])];
 
 export const BINARY_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.avif', '.tiff',

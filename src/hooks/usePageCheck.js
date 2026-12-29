@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react';
 import { scanWidths } from '../core/page/widths.js';
 import { syncChanges } from '../page/changes.js';
-import { boxGroups, breaksNow, colorUses, roomFor, shortTexts } from '../page/measure.js';
+import { boxGroups, breaksNow, colorUses, placedByScripts, roomFor, shortTexts } from '../page/measure.js';
 import { createPacer, useHiddenFrame } from './useHiddenFrame.js';
 
 const setWidth = (frame, width) => { frame.style.width = `${width}px`; };
 const WAIT = 180, MOST_TEXTS = 500;
+/** What breaks at this width, without the parts that scripts would put somewhere else on such a screen. */
+function reliable(doc, page, width) {
+  const breaks = breaksNow(doc);
+  if (!page.follows?.length || width === page.width) return breaks;
+  const placed = placedByScripts(doc, page.follows);
+  return breaks.filter(({ id, other }) => !placed.has(id) && !placed.has(other));
+}
 
 /**
- * Measures the page after every change: { now, scan, isBusy }. `now` belongs to the chosen width,
- * `scan` tells for many widths what breaks there.
+ * Measures the page after every change: { now, scan, isBusy }. `now` belongs to the chosen width and to `page`, which is the page as it is
+ * on such a screen. `scan` tells for many widths what breaks there, and goes by the page as it was opened.
  */
-export function usePageCheck({ page, changes, width, isOn }) {
-  const hidden = useHiddenFrame(page, isOn), [now, setNow] = useState(null), [scan, setScan] = useState(null);
+export function usePageCheck({ page, opened = page, changes, width, isOn }) {
+  const hidden = useHiddenFrame(page, isOn), other = useHiddenFrame(opened, isOn && opened !== page), wide = opened === page ? hidden : other, [now, setNow] = useState(null), [scan, setScan] = useState(null);
   const isFresh = now?.page === page && now.changes === changes && now.width === width;
 
   useEffect(() => {
@@ -23,7 +30,7 @@ export function usePageCheck({ page, changes, width, isOn }) {
         await pace();
         setWidth(frame, width);
         syncChanges(doc, changes);
-        const groups = boxGroups(doc), colors = colorUses(doc), breaks = breaksNow(doc), texts = [];
+        const groups = boxGroups(doc), colors = colorUses(doc), breaks = reliable(doc, page, width), texts = [];
         for (const el of shortTexts(doc).slice(0, MOST_TEXTS)) { await pace(); setWidth(frame, width); texts.push(roomFor(el)); }
         setNow({ page, changes, width, measured: { groups, colors, breaks, texts } });
       } catch (error) { if (error.name !== 'AbortError') throw error; }
@@ -32,19 +39,21 @@ export function usePageCheck({ page, changes, width, isOn }) {
   }, [hidden, page, changes, width]);
 
   // The other widths come after the chosen one, which people are waiting for.
-  const canScan = Boolean(hidden) && now?.page === page && now.changes === changes;
+  const canScan = Boolean(wide) && now?.page === page && now.changes === changes;
   useEffect(() => {
     if (!canScan) return undefined;
-    const { doc, frame } = hidden, stop = new AbortController(), pace = createPacer(stop.signal, doc);
+    const { doc, frame } = wide, stop = new AbortController(), pace = createPacer(stop.signal, doc);
     (async () => {
       const list = [];
       try {
-        for (const size of scanWidths()) { await pace(); setWidth(frame, size); list.push({ width: size, breaks: breaksNow(doc) }); }
-        setScan({ page, list });
+        await pace();
+        syncChanges(doc, changes);
+        for (const size of scanWidths()) { await pace(); setWidth(frame, size); list.push({ width: size, breaks: reliable(doc, opened, size) }); }
+        setScan({ page: opened, list });
       } catch (error) { if (error.name !== 'AbortError') throw error; }
     })();
     return () => stop.abort();
-  }, [canScan, hidden, page, changes]);
+  }, [canScan, wide, opened, changes]);
 
-  return { now: now?.page === page ? now : null, scan: scan?.page === page ? scan.list : null, isBusy: !isFresh };
+  return { now: now?.page === page ? now : null, scan: scan?.page === opened ? scan.list : null, isBusy: !isFresh };
 }

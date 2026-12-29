@@ -7,13 +7,13 @@ const px = (value) => `${value}px`, many = (count, one, more = `${one}s`) => `${
 const PROPS = { height: 'height', corner: 'border-radius', gap: null, edge: null };
 const TITLES = {
   height: () => 'Almost the same height', corner: () => 'Almost the same corners', gap: () => 'One gap is a little different',
-  edge: ({ side }) => (side === 'centre' ? 'Almost centred' : `Almost the same ${side} edge`), color: () => 'Two colours nobody can tell apart',
+  edge: ({ side }) => (side === 'centre' ? 'Almost centred' : `Almost the same ${side} edge`), color: ({ values }) => `${values.length === 2 ? 'Two' : values.length} colours nobody can tell apart`,
 };
 const PARTS = { color: 'text', 'background-color': 'background', 'border-color': 'border' };
 
 function describe(item) {
   const [a, b] = item.values, [first, second] = item.labels || [];
-  if (item.kind === 'color') return `${item.values[0]} and ${item.values[1]} are both used as a ${PARTS[item.prop]} colour.`;
+  if (item.kind === 'color') { const { values } = item, rest = values.length > 5 ? values.length - 4 : 0, shown = values.slice(0, rest ? 4 : -1).join(', '); return `${shown} and ${rest ? `${rest} more` : values.at(-1)} are ${values.length === 2 ? 'both' : 'all'} used as a ${PARTS[item.prop]} colour.`; }
   if (item.kind === 'gap') return `The gap before ${second} is ${px(a)}, the others are ${px(b)}.`;
   if (item.kind === 'edge') return `${first} and ${second} are ${px(item.off)} apart.`;
   return `${first} is ${px(a)}, ${second} is ${px(b)}.`;
@@ -21,7 +21,7 @@ function describe(item) {
 
 /** The changes that would settle it, one per value that both could have. */
 function fixes(item) {
-  if (item.kind === 'color') return [{ text: `Use ${item.values[1]}`, edits: [{ target: item.ids[0], prop: item.prop, value: item.values[1] }] }];
+  if (item.kind === 'color') { const value = item.values.at(-1); return [{ text: `Use ${value}`, edits: item.odd.map((targets) => ({ target: targets[0], targets, prop: item.prop, value })) }]; }
   const prop = PROPS[item.kind];
   if (!prop) return [];
   return [...item.values].sort((a, b) => b - a).map((value) => ({ text: `Both ${px(value)}`, edits: item.ids.filter((_, i) => item.values[i] !== value).map((target) => ({ target, prop, value: px(value) })) }));
@@ -40,7 +40,7 @@ export function judge({ groups, colors, texts, breaks }, limits = {}) {
     const text = texts.find((other) => other.id === item.id);
     if (item.kind === 'cut' && text?.isCut) continue; // told below, with the number of letters that fit
     wrong.push({ id: `${item.kind} ${item.id}`, group: 'fit', kind: item.kind, ids: [item.id, item.other].filter(Boolean), places: [[item.id]], fixes: [],
-      title: { past: 'Sticks out of the page', cut: 'Cut off', overlap: 'Two parts lie on each other' }[item.kind], detail: item.kind === 'overlap' ? `They overlap by ${px(item.by)}.` : `${px(item.by)} can’t be seen.` });
+      title: { past: 'Sticks out of the page', cut: 'Cut off', overlap: 'Two parts lie on each other' }[item.kind], detail: item.kind === 'overlap' ? `They overlap by ${px(item.by)}.` : `${item.label ? `${item.label}: ` : ''}${px(item.by)} can’t be seen.` });
   }
   for (const text of texts) {
     const limit = limits[text.id], short = text.text.length > 28 ? `${text.text.slice(0, 27)}…` : text.text, room = { group: 'room', ids: [text.id], places: [[text.id]], fixes: [], limit: text.limit, max: limit?.max };

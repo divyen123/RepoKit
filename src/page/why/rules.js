@@ -1,5 +1,6 @@
 import { byStrength, reasonFor, specificity, splitList } from '../../core/page/cascade.js';
-import { applyChange, isTailwind, layerOrder } from '../changes.js';
+import { loudClass } from '../../core/page/classes.js';
+import { applyChange, layerOrder, tailwindIn } from '../changes.js';
 import { idOf, isHtml, isShown, nameOf, styleOf } from '../frame.js';
 import { activeRules, classOfRule, matches, whoSets } from '../rules.js';
 import { changeOf, link } from './shared.js';
@@ -33,12 +34,12 @@ export function contested(el, { rules }) {
 
 /** The smallest change with which `loser` decides `prop`: a class, a more exact selector, or !important as the last way out. */
 export function letWin(el, prop, loser, winner, order) {
-  const doc = el.ownerDocument, own = loser.type === 'rule' && classOfRule(el, loser.own), rival = winner.type === 'rule' && classOfRule(el, winner.own), options = [];
+  const doc = el.ownerDocument, tailwind = tailwindIn(doc), own = loser.type === 'rule' && classOfRule(el, loser.own), rival = winner.type === 'rule' && classOfRule(el, winner.own), options = [];
   const base = { target: idOf(el), label: nameOf(el), was: styleOf(el).getPropertyValue(prop), src: el.dataset.rkSrc || '', count: 1 };
   const rule = { ...base, kind: 'rule', selector: loser.own, sheet: loser.sheet, at: loser.at || '' }, isPlain = (selector) => !/[,&]/.test(selector);
-  if (own && isTailwind(doc) && /(?:^|\.)utilities$/.test(loser.layer)) {
+  if (own && tailwind && /(?:^|\.)utilities$/.test(loser.layer)) {
     if (rival && /(?:^|\.)utilities$/.test(winner.layer) && [...winner.rule.style].every((name) => [...loser.rule.style].includes(name))) options.push({ ...base, kind: 'class', prop: '', value: loser.value, drop: [rival], add: [] });
-    options.push({ ...base, kind: 'class', prop, value: loser.value, drop: [own], add: [`${own}!`] });
+    options.push({ ...base, kind: 'class', prop, value: loser.value, drop: [own], add: [loudClass(own, tailwind)] });
   } else if (loser.type === 'rule') {
     if (own && isPlain(loser.own) && !winner.important) options.push(...[rival && isPlain(winner.own) ? `.${CSS.escape(rival)}${loser.own}` : null, `${loser.own}${loser.own}`].filter(Boolean).map((next) => ({ ...rule, prop: 'selector', value: next, was: loser.own, isRename: true })));
     options.push({ ...rule, prop, value: loser.value, important: true });

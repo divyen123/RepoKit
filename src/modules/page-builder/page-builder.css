@@ -1,41 +1,129 @@
 /* Page Builder: the shelf with the parts, the new page, and the panel for the picked part. */
-.rk-build-body { display: grid; min-height: 0; flex: 1; grid-template-columns: 252px minmax(0, 1fr) 340px; }
+.rk-build-body { display: grid; min-height: 0; flex: 1; grid-template-columns: 252px minmax(0, 1fr) 316px; }
 .rk-build-body > aside { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-left: 1px solid var(--border-subtle); background: var(--bg-card); }
 .rk-build-body > aside > .rk-scroll { min-height: 0; flex: 1; overflow: auto; padding: 14px 16px 24px; }
-.rk-build[data-dragging] { cursor: grabbing; user-select: none; }
-.rk-shelf { overflow: auto; padding: 12px 8px 24px; border-right: 1px solid var(--border-subtle); background: var(--bg-card); }
-.rk-shelf > h2 { margin: 16px 4px 6px; font-size: 0.8rem; font-weight: 650; }
-.rk-shelf > h2:first-child { margin-top: 0; }
-.rk-shelf-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.rk-shelf-layout button { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border: 1px dashed var(--border-strong); border-radius: 7px; font-size: 0.7rem; line-height: 1.25; text-align: left; color: var(--text-muted); cursor: grab; }
-.rk-shelf-layout button:hover { border-style: solid; background: var(--bg-hover); }
-.rk-shelf-layout b { display: block; font-size: 0.78rem; font-weight: 620; color: var(--text-primary); }
-.rk-shelf-layout svg, .rk-shelf-tables svg { width: 15px; height: 15px; flex: none; }
+.rk-build[data-dragging], .rk-build[data-dragging] * { cursor: grabbing !important; user-select: none; }
+.rk-build .rk-glass-sheet { cursor: default; }
+
+/* The shelf */
+.rk-shelf, .rk-outline { user-select: none; }
+.rk-shelf { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-right: 1px solid var(--border-subtle); background: var(--bg-card); }
+.rk-shelf > .rk-scroll { min-height: 0; flex: 1; overflow: auto; padding: 10px 8px 24px; }
+.rk-shelf h2 { margin: 16px 4px 6px; font-size: 0.8rem; font-weight: 650; }
+.rk-shelf button { touch-action: pan-y; }
+.rk-shelf :is(.rk-shelf-boxes, .rk-shelf-tiles, .rk-shelf-art, .rk-shelf-tables) button { cursor: grab; }
+.rk-shelf-boxes { display: grid; margin-bottom: 14px; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rk-shelf-boxes button { display: flex; align-items: center; gap: 9px; padding: 8px 9px; border: 1px dashed var(--border-strong); border-radius: 7px; font-size: 0.7rem; line-height: 1.25; text-align: left; color: var(--text-muted); }
+.rk-shelf-boxes button:hover { border-style: solid; background: var(--bg-hover); }
+.rk-shelf-boxes b { display: block; font-size: 0.78rem; font-weight: 620; color: var(--text-primary); }
+.rk-shelf-boxes svg { width: 17px; height: 17px; flex: none; }
+.rk-shelf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.rk-shelf-tiles button { display: grid; justify-items: center; gap: 7px; padding: 12px 2px 9px; border-radius: 7px; font-size: 0.74rem; font-weight: 550; color: var(--text-secondary); }
+.rk-shelf-tiles button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rk-shelf-tiles svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.rk-shelf-art { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 6px; }
+.rk-shelf-art button { display: grid; gap: 5px; padding: 0 0 2px; font-size: 0.74rem; font-weight: 550; color: var(--text-secondary); }
+.rk-shelf-art svg { width: 100%; height: auto; border-radius: 6px; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.rk-shelf-art button:hover { color: var(--text-primary); }
+.rk-shelf-art button:hover svg { background: var(--bg-hover); }
+.rk-shelf-art rect { fill: var(--text-muted); opacity: 0.35; }
+.rk-shelf-art rect[data-kind="main"] { opacity: 0.9; }
+.rk-shelf-art rect[data-kind="empty"] { fill: none; stroke: var(--text-muted); stroke-dasharray: 3 2; opacity: 0.7; }
 .rk-shelf-tables, .rk-shelf-groups { display: flex; flex-wrap: wrap; gap: 5px; }
 .rk-shelf-groups { margin-bottom: 8px; }
 .rk-shelf-groups span { font-variant-numeric: tabular-nums; opacity: 0.65; }
-.rk-shelf-tables button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); font-size: 0.76rem; font-weight: 600; cursor: grab; }
+.rk-shelf-tables svg { width: 15px; height: 15px; flex: none; }
+.rk-shelf-tables button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); font-size: 0.76rem; font-weight: 600; }
 .rk-shelf-tables button:hover { background: var(--bg-hover); }
 .rk-shelf-samples { position: relative; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; background: #fff; }
 .rk-shelf-samples > iframe { display: block; border: 0; }
-.rk-shelf-samples > button { position: absolute; left: 0; width: 100%; cursor: grab; touch-action: pan-y; }
+.rk-shelf-samples > button { position: absolute; left: 0; width: 100%; cursor: grab; }
 .rk-shelf-samples > button:hover { box-shadow: inset 0 0 0 2px var(--pick); }
 .rk-fe-module .rk-shelf-samples > button:focus-visible { outline-offset: -2px; }
-.rk-drag-chip { position: fixed; z-index: 60; max-width: 260px; margin: 12px; overflow: hidden; padding: 4px 9px; border-radius: 6px; background: var(--pick); color: #fff; font-size: 0.75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.rk-drag-chip[data-off] { opacity: 0.6; }
-.rk-slot, .rk-slot-box { position: absolute; pointer-events: none; }
-.rk-slot { min-width: 3px; min-height: 3px; margin: -1.5px; border-radius: 2px; background: var(--pick); }
-.rk-slot-box { outline: 1.5px dashed var(--pick); outline-offset: -1.5px; background: color-mix(in srgb, var(--pick) 6%, transparent); }
+
+/* While dragging: the part itself at the pointer, and the place where it will land */
+.rk-ghost { position: fixed; z-index: 60; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.rk-ghost[data-on] { visibility: visible; }
+/* At the right edge of the window it hangs on the other side of the pointer. */
+.rk-ghost[data-left] { display: grid; grid-template-columns: 0; justify-items: end; }
+.rk-ghost[data-left] > div { margin: 6px 10px 0 0; }
+.rk-ghost[data-left] > p { margin: 16px 10px 0 0; }
+.rk-ghost > div { overflow: hidden; margin: 6px 0 0 14px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 32px rgb(0 0 0 / 0.35); opacity: 0.88; }
+.rk-ghost iframe { display: block; border: 0; transform-origin: 0 0; }
+.rk-ghost > p { display: flex; width: max-content; max-width: 280px; align-items: center; gap: 6px; margin: 16px 0 0 14px; padding: 4px 9px; border-radius: 6px; background: var(--pick); color: var(--on-mark); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
+.rk-ghost > p > svg { width: 14px; height: 14px; flex: none; }
+.rk-ghost[data-warn] > p { background: var(--warn-solid-bg); color: var(--warn-solid-text); }
+.rk-ghost[data-off] > p { background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-secondary); }
+.rk-ghost[data-off] > div { opacity: 0.55; }
+.rk-slot, .rk-slot-box { --tone: var(--pick); position: absolute; pointer-events: none; }
+:is(.rk-slot, .rk-slot-box)[data-warn] { --tone: var(--warn-solid-bg); }
+.rk-slot { z-index: 1; min-width: 4px; min-height: 4px; margin: -2px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7); }
+.rk-slot-box { outline: 1.5px dashed var(--tone); outline-offset: -1.5px; background: color-mix(in srgb, var(--tone) 7%, transparent); }
+
+/* On the picked part */
 .rk-grip { position: absolute; z-index: 1; width: 12px; height: 12px; margin: -6px; border: 2px solid var(--pick); border-radius: 3px; background: #fff; touch-action: none; }
 .rk-grip::after { content: ""; position: absolute; inset: -8px; }
 .rk-grip[data-side="right"] { cursor: ew-resize; }
 .rk-grip[data-side="bottom"] { cursor: ns-resize; }
 .rk-grip[data-side="corner"] { cursor: nwse-resize; }
-.rk-grip-size { position: absolute; width: max-content; padding: 2px 7px; border-radius: 4px; background: var(--pick); color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.rk-grip-size { position: absolute; z-index: 1; width: max-content; padding: 2px 7px; border-radius: 4px; background: var(--pick); color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
 .rk-grip-size[data-same] { background: var(--right); }
-.rk-build-empty { position: absolute; top: 18%; left: 50%; display: grid; width: min(320px, 90%); justify-items: center; gap: 10px; padding: 18px; border-radius: 10px; background: var(--bg-card); color: var(--text-secondary); font-size: 0.82rem; text-align: center; translate: -50% 0; box-shadow: 0 0 0 1px var(--border-strong); }
+.rk-tools { position: absolute; z-index: 3; display: flex; width: max-content; flex-direction: column; align-items: flex-start; gap: 5px; }
+.rk-tools-bar { display: flex; max-width: 100%; border-radius: 7px; background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--border-strong), 0 6px 18px rgb(0 0 0 / 0.28); color: var(--text-primary); }
+.rk-tools-bar > button { display: grid; width: 30px; height: 30px; flex: none; place-items: center; color: var(--text-secondary); }
+.rk-tools-bar > button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rk-tools-bar > button:first-child { border-radius: 7px 0 0 7px; }
+.rk-tools-bar > button:last-child { border-radius: 0 7px 7px 0; }
+.rk-tools-bar svg { width: 15px; height: 15px; }
+.rk-tools-bar > .rk-tools-grip { display: flex; width: auto; min-width: 0; flex: 0 1 auto; align-items: center; gap: 4px; padding: 0 9px 0 5px; border-right: 1px solid var(--border-subtle); font-size: 0.75rem; font-weight: 620; color: var(--text-primary); cursor: grab; touch-action: none; }
+.rk-tools-grip > svg { flex: none; color: var(--text-muted); }
+.rk-tools-grip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-tools-warn { display: grid; gap: 7px; padding: 8px 10px; border-radius: 7px; background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--warn-solid-bg), 0 6px 18px rgb(0 0 0 / 0.28); font-size: 0.76rem; line-height: 1.4; color: var(--text-primary); }
+.rk-tools-warn > p { display: flex; gap: 7px; }
+.rk-tools-warn b { font-weight: 620; }
+.rk-tools-warn svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--warn-text); }
+.rk-tools-warn > span { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-left: 21px; }
+.rk-tools-warn button { font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+.rk-tools-warn button:hover { color: var(--text-primary); }
+.rk-tools-warn .rk-tools-fix { padding: 3px 9px; border-radius: 5px; background: var(--warn-solid-bg); color: var(--warn-solid-text); text-decoration: none; }
+.rk-tools-warn .rk-tools-fix:hover { color: var(--warn-solid-text); opacity: 0.88; }
+.rk-build .rk-marks > i[data-edge]:is([data-tone="pick"], [data-tone="hover"]) { outline-offset: -2px; }
+.rk-build .rk-marks > i[data-around] > em { display: none; }
+
+/* An empty page */
+.rk-build-empty { position: absolute; top: 14%; left: 50%; display: grid; width: min(420px, calc(100% - 24px)); justify-items: center; gap: 14px; padding: 20px; border-radius: 10px; background: var(--bg-card); color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; text-align: center; translate: -50% 0; box-shadow: 0 0 0 1px var(--border-strong); }
 .rk-build-empty b { display: block; margin-bottom: 2px; font-size: 1rem; color: var(--text-primary); }
-.rk-part-tools { display: flex; gap: 5px; margin-top: -4px; }
+.rk-build-empty > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+/* The panel */
+.rk-build .rk-fe-data label > :last-child { width: 176px; }
+.rk-part-fact { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.78rem; color: var(--text-secondary); }
+.rk-part-fact .rk-ws-input { width: 160px; min-width: 0; height: 30px; padding-block: 0; }
+.rk-part-fact input[type="number"] { width: 76px; }
+.rk-part-fact input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.rk-build .rk-fe-style fieldset:not([data-pairs]) > div { flex-wrap: wrap; }
+.rk-build .rk-fe-style fieldset[data-pairs] > div { gap: 4px; }
+.rk-build .rk-fe-style fieldset[data-pairs] .rk-fe-number button { width: 22px; }
+.rk-build .rk-fe-style fieldset[data-pairs] > div:nth-of-type(3):last-child { grid-column: 1 / -1; }
+.rk-part-pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.rk-part-pictures button { overflow: hidden; aspect-ratio: 1; border-radius: 6px; background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.rk-part-pictures button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--pick); }
+.rk-part-pictures img { width: 100%; height: 100%; object-fit: contain; }
+.rk-build .rk-fe-style fieldset > .rk-part-boxes { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.rk-part-keys { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid var(--border-subtle); font-size: 0.78rem; color: var(--text-secondary); }
+.rk-part-keys > div { display: flex; justify-content: space-between; gap: 12px; }
+.rk-part-keys dt { color: var(--text-primary); }
+.rk-outline { display: grid; grid-template-columns: minmax(0, 1fr); margin: -4px -8px; }
+.rk-outline button { position: relative; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 0.8rem; text-align: left; color: var(--text-secondary); cursor: grab; touch-action: pan-y; }
+.rk-outline button[data-box] { font-weight: 620; color: var(--text-primary); }
+.rk-outline button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-outline button > svg { width: 14px; height: 14px; flex: none; color: var(--warn-text); }
+.rk-outline button:hover { background: var(--bg-hover); }
+.rk-outline button[aria-current] { background: var(--accent-soft); color: var(--accent-text); }
+.rk-outline button[data-drop="into"] { box-shadow: inset 0 0 0 2px var(--pick); }
+.rk-outline button:is([data-drop="above"], [data-drop="below"])::after { content: ""; position: absolute; right: 0; left: 8px; height: 3px; border-radius: 2px; background: var(--pick); }
+.rk-outline button[data-drop="above"]::after { top: -1.5px; }
+.rk-outline button[data-drop="below"]::after { bottom: -1.5px; }
 .rk-build-right { margin: 20px 0 4px; font-size: 0.8rem; font-weight: 650; }
 .rk-build-code { max-height: 420px; padding: 10px; white-space: pre; tab-size: 2; }
 @media (max-width: 1180px) {
@@ -47,3 +135,6 @@
   .rk-build-body { grid-template: minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1fr) / minmax(0, 1fr); }
   .rk-shelf { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--border-strong); }
 }
+.rk-build-body[data-big] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.rk-build-body[data-big] > :not(.rk-desk) { display: none; }
+.rk-build-body[data-big] > .rk-desk { padding: 0 6px 6px; }

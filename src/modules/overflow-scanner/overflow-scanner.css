@@ -1,17 +1,18 @@
 /* Overflow Scanner: one page on four screens, side by side at the same scale. */
-.rk-scan-wall { display: grid; min-width: 0; min-height: 0; align-content: safe center; justify-content: safe center; gap: 14px; overflow: auto; padding: 14px; background: var(--table); }
-.rk-scan-row { display: flex; align-items: flex-end; justify-content: center; gap: 20px; }
-.rk-screen { min-width: 0; margin: 0; }
-.rk-screen > figcaption { display: flex; overflow: hidden; align-items: center; gap: 6px; height: 26px; font-size: 0.76rem; white-space: nowrap; }
-.rk-screen > figcaption span { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.rk-screen > figcaption button { margin-left: auto; width: 24px; height: 24px; }
-.rk-screen > figcaption svg { width: 12px; height: 12px; }
-.rk-screen-glass { position: relative; overflow: hidden; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--border-strong); }
-.rk-screen-glass > iframe { display: block; border: 0; transform-origin: 0 0; }
+.rk-scan-wall { position: relative; display: flex; min-width: 0; min-height: 0; flex-wrap: wrap; align-content: safe center; align-items: flex-end; justify-content: safe center; gap: 10px 20px; overflow: auto; padding: 14px; background: var(--bg-base); user-select: none; }
+.rk-scan-break { height: 0; flex: 0 0 100%; }
+.rk-scan-screen { min-width: 0; margin: 0; }
+.rk-scan-screen[data-away] { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; }
+.rk-scan-screen > figcaption { display: flex; overflow: hidden; align-items: center; gap: 6px; height: 26px; font-size: 0.76rem; white-space: nowrap; }
+.rk-scan-screen > figcaption span { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.rk-scan-screen > figcaption button { margin-left: auto; width: 24px; height: 24px; }
+.rk-scan-screen > figcaption svg { width: 12px; height: 12px; }
+.rk-scan-glass { position: relative; overflow: hidden; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--border-strong); }
+.rk-scan-glass > iframe { display: block; border: 0; transform-origin: 0 0; }
 .rk-scan .rk-marks > i[data-tone="faint"] { outline: 1px solid var(--wrong); opacity: 0.45; }
 .rk-scan .rk-marks em { bottom: 100%; left: -1.5px; padding: 0 4px; border-radius: 2px 2px 0 0; font-size: 10px; line-height: 14px; }
 .rk-scan .rk-marks > i[data-low] em { top: 0; bottom: auto; }
-.rk-screen-glass[data-live] { background: #fff; }
+.rk-scan-glass[data-live] { background: #fff; }
 .rk-scan-number { display: inline-block; min-width: 17px; padding: 0 4px; border-radius: 3px; background: var(--wrong); color: #fff; font-size: 0.7rem; font-style: normal; font-variant-numeric: tabular-nums; line-height: 16px; text-align: center; }
 .rk-scan-screens { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .rk-scan-screens em { padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; font-size: 0.7rem; font-style: normal; }
@@ -27,8 +28,7 @@
 .rk-scan-command h3 { display: flex; align-items: center; gap: 6px; color: var(--text-primary); }
 .rk-scan-command h3 svg { width: 15px; height: 15px; }
 .rk-scan-command > code { width: 100%; overflow-wrap: anywhere; padding: 7px 9px; border-radius: 6px; background: var(--bg-panel); }
-@media (max-width: 900px) { .rk-scan-wall { align-content: start; justify-content: start; } }
+@media (max-width: 900px) { .rk-scan-wall { align-content: start; } }
 .rk-scan-silent h3 { font-size: 0.9rem; font-weight: 650; }
 .rk-scan-silent { display: grid; justify-items: start; gap: 8px; margin-bottom: 16px; font-size: 0.8rem; line-height: 1.5; }
-.rk-scan-wall > .rk-fe-hint { max-width: 44ch; justify-self: center; text-align: center; }
-:is(.rk-screen, .rk-scan-row)[hidden] { display: none; }
+.rk-scan-wall > .rk-fe-hint { max-width: 44ch; align-self: center; text-align: center; }

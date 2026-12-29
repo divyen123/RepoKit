@@ -1,11 +1,14 @@
 import { AppWindow, Camera, ClipboardList } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
 import { copyToClipboard, downloadBlob } from '../../core/download.js';
 import { joinScans, KINDS, packScreens, reportText } from '../../core/page/devices.js';
 import { DEVICES } from '../../core/page/widths.js';
-import { byId, nameOf } from '../../page/frame.js';
+import { usePreviewSize } from '../../hooks/usePreviewSize.js';
+import { asideOf } from '../../page/aside.js';
+import { byId, nameOf, reveal } from '../../page/frame.js';
 import { drawGrid } from '../../page/grid.js';
+import { placedByScripts } from '../../page/measure.js';
 import { scanPage } from '../../page/overflow.js';
 import { goToPlace, placeOf } from '../../page/sync.js';
 import { fixFit } from '../../page/why/fits.js';
@@ -38,32 +41,43 @@ export default function OverflowScannerSuite({ active }) {
 
 function CopiedScreens({ active, onLive }) {
   const { page, changes, addChange } = usePage(), room = useRef(null), docs = useRef({});
-  const [size, setSize] = useState(null), [big, setBig] = useState(null), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [tab, setTab] = useState('found'), [fixes, setFixes] = useState({}), [status, setStatus] = useState(''), [shown, setShown] = useState(page);
+  const [big, setBig] = useState(null), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [tab, setTab] = useState('found'), [fixes, setFixes] = useState({}), [status, setStatus] = useState(''), [shown, setShown] = useState(page);
   if (shown !== page) { setShown(page); setScans({}); setOpened(null); setPicked(null); setTab('found'); setFixes({}); setStatus(''); }
-  useLayoutEffect(() => { const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height })); observer.observe(room.current); return () => observer.disconnect(); }, []);
+  const size = usePreviewSize(room);
 
-  const ready = useCallback((id, doc, made) => { docs.current = { ...docs.current, [id]: doc }; setScans((old) => ({ ...old, [id]: { made, ...scanPage(doc.defaultView, { isTouch: isTouch(id) }) } })); setFixes({}); }, []);
+  const ready = useCallback((id, doc, made) => {
+    docs.current = { ...docs.current, [id]: doc };
+    const scan = scanPage(doc.defaultView, { isTouch: isTouch(id) }, asideOf(doc.defaultView)), placed = placedByScripts(doc, page.stand ? [] : page.follows);
+    setScans((old) => ({ ...old, [id]: { made, ...scan, found: scan.found.filter((item) => !placed.has(item.id)) } }));
+    setFixes({});
+  }, [page]);
   const isDone = DEVICES.every(({ id }) => scans[id]?.made === changes), items = useMemo(() => joinScans(DEVICES.filter(({ id }) => scans[id]).map((screen) => ({ ...screen, found: scans[screen.id].found }))), [scans]);
   const current = items.find(({ key }) => key === opened);
   const pack = useMemo(() => {
     if (!size) return null;
     if (!big) return packScreens(DEVICES, size);
     const main = DEVICES.find(({ id }) => id === big);
-    return { rows: [[main]], scale: Math.min(1, size.width / main.width, Math.max(0.5, (size.height - 34) / main.height)) };
+    return { rows: [DEVICES], scale: Math.min(1, size.width / main.width, Math.max(0.5, (size.height - 34) / main.height)) };
   }, [size, big]);
   const marksOn = (id) => [...items.flatMap((item, i) => (item.screens.find((screen) => screen.id === id)?.boxes || []).map(({ part }) => ({ id: part, text: String(i + 1), tone: current ? (current === item ? 'wrong' : 'faint') : 'wrong' }))), ...(picked ? [{ id: picked.id, tone: 'pick' }] : [])];
 
   // A fix is tried on all screens. That takes a moment, so only for the one that is open.
   useEffect(() => {
-    if (!current || fixes[current.key] !== undefined || !isDone) return undefined;
-    const timer = setTimeout(() => setFixes((old) => ({ ...old, [current.key]: fixFit(current, DEVICES.map(({ id }) => ({ id, doc: docs.current[id], isTouch: isTouch(id) }))) })), 30);
+    if (!active || !current || fixes[current.key] !== undefined || !isDone) return undefined;
+    const timer = setTimeout(() => {
+      const screens = DEVICES.map(({ id }) => ({ id, doc: docs.current[id], isTouch: isTouch(id) }));
+      // A screen that is still loading calls `ready` when it is done, and that brings us back here.
+      if (screens.some(({ doc }) => !doc?.defaultView)) return;
+      const fix = fixFit(current, screens);
+      setFixes((old) => ({ ...old, [current.key]: fix }));
+    }, 30);
     return () => clearTimeout(timer);
-  }, [current, fixes, isDone]);
+  }, [active, current, fixes, isDone]);
 
   function follow(id, under) { const place = placeOf(docs.current[id], under); for (const [other, doc] of Object.entries(docs.current)) if (other !== id && doc.defaultView) goToPlace(doc, place); }
   function open(item) {
     setOpened(item?.key ?? null); setPicked(null);
-    if (item) for (const doc of Object.values(docs.current)) if (doc.defaultView) byId(doc, item.part)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (item) for (const doc of Object.values(docs.current)) if (doc.defaultView) reveal(byId(doc, item.part));
   }
   async function picture() {
     setStatus('Drawing all screens…');
@@ -73,11 +87,16 @@ function CopiedScreens({ active, onLive }) {
   const tabs = [['found', 'Doesn’t fit', items.length], ['changes', 'Changes', changes.length]];
   return (
     <div className="rk-fe-module rk-scan">
-      <PageBar><button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button><button type="button" className="rk-dna-button" disabled={!isDone || big} onClick={picture}><Camera aria-hidden="true" /> Save picture</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button></PageBar>
+      <PageBar><button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={picture}><Camera aria-hidden="true" /> Save picture</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button></PageBar>
       <PageNotice />
       <div className="rk-fe-body">
         <div ref={room} className="rk-scan-wall rk-scroll" data-big={big || undefined}>
-          {active && pack && pack.rows.map((row, i) => <div key={i} className="rk-scan-row">{row.map((screen) => <DeviceFrame key={`${screen.id} ${page.key}`} screen={screen} page={page} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />)}</div>)}
+          {active && pack && DEVICES.map((screen) => (
+            <Fragment key={screen.id}>
+              {pack.rows.length > 1 && screen === pack.rows[1][0] && <i className="rk-scan-break" />}
+              <DeviceFrame key={page.key} screen={screen} page={page} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} isAway={Boolean(big) && big !== screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />
+            </Fragment>
+          ))}
         </div>
         <aside aria-label="What does not fit">
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-scan-${id}`} aria-selected={tab === id} aria-controls="rk-scan-panel" onClick={() => setTab(id)}>{label}<span data-tone={id === 'found' ? 'wrong' : id}>{count}</span></button>)}</div>

@@ -10,26 +10,29 @@ import { buildAgentsMd, buildMcpJson, buildMcpToml, buildPromptBundle } from '..
 import { detectProjectMeta } from '../core/detectProject.js';
 import { countExactTokens, isExactTokenizerLoaded, loadExactTokenizer } from '../core/exactTokenizer.js';
 import {
-  collectFromDirectoryHandle,
-  collectFromDrop,
-  collectFromFileList,
+  collectFrom,
   fileExistsInDir,
+  filesInZip,
   nothingToOpen,
+  openDisk,
   readFiles,
   supportsDirectoryPicker,
   writeCheckedFiles,
   writeTextFileToDir,
+  zipIn,
 } from '../core/fileSystem.js';
 import { buildFileTree, collectAllFolderPaths } from '../core/fileTree.js';
 import {
   DEFAULT_IGNORE_PATTERNS,
-  LATER_IGNORE_PATTERNS,
+  IGNORE_VERSION,
+  updatedPatterns,
   getExtension,
   isSensitiveFilename,
   shouldIgnorePath,
 } from '../core/ignoreRules.js';
 import { parseExistingMcpConfig } from '../core/mcpParser.js';
 import { sanitizeAgentPreset } from '../core/presetIO.js';
+import { diskOfFiles } from '../core/run/disk.js';
 import { lintMcpServers, scanTextForSecrets } from '../core/secretLinter.js';
 import { DEFAULT_HUB_TAB } from '../core/suites.js';
 import { estimateTokens } from '../core/tokenEstimator.js';
@@ -75,12 +78,11 @@ function writeStorageJson(key, value) {
   }
 }
 
-/** The saved ignore list. One saved before LATER_IGNORE_PATTERNS existed gets those names, once. */
+/** The saved ignore list. An older one gets the names that were added since, once. */
 function readIgnorePatterns() {
   const saved = readStorageJson(STORAGE_KEYS.ignorePatterns, null);
   if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_IGNORE_PATTERNS;
-  if (readStorageJson(STORAGE_KEYS.ignoreVersion, 1) >= 2) return saved;
-  return [...new Set([...saved, ...LATER_IGNORE_PATTERNS])];
+  return updatedPatterns(saved, readStorageJson(STORAGE_KEYS.ignoreVersion, 1));
 }
 
 function createInitialState() {
@@ -103,6 +105,8 @@ function createInitialState() {
     handoffSources: {},
     scope: EMPTY_SCOPE,
     loadedAt: 0,
+    // Every file of the project as it is on disk, see openDisk(). `files` has only what RepoKit reads as text.
+    disk: null,
     isLoadingRepo: false,
     loadingMode: 'workspace',
     loadingDetail: '',
@@ -242,6 +246,7 @@ function reducer(state, action) {
         // The starting point stays, because opening the project again is how changes are found.
         scope: { ...EMPTY_SCOPE, typed: repoName === state.repoName ? state.scope.typed : '', start: state.scope.start },
         loadedAt: action.payload.loadedAt ?? state.loadedAt,
+        disk: action.payload.disk ?? state.disk,
         isSampleRepo,
         isWritableFolder: Boolean(isWritableFolder),
         isLoadingRepo: false,
@@ -282,6 +287,7 @@ function reducer(state, action) {
         activeTab: DEFAULT_HUB_TAB,
         pin: null,
         repoName: null,
+        disk: null,
         dnaFocus: null,
         smartDraft: null,
         isSampleRepo: false,
@@ -469,7 +475,7 @@ export function WorkspaceProvider({ children }) {
   // Persist user preferences and sanitized rule presets only (never repo contents or MCP env values)
   useEffect(() => {
     writeStorageJson(STORAGE_KEYS.ignorePatterns, state.ignorePatterns);
-    writeStorageJson(STORAGE_KEYS.ignoreVersion, 2);
+    writeStorageJson(STORAGE_KEYS.ignoreVersion, IGNORE_VERSION);
   }, [state.ignorePatterns]);
 
   useEffect(() => {
@@ -516,10 +522,10 @@ export function WorkspaceProvider({ children }) {
   }, []);
 
   /**
-   * Opens a project from `source`, whose files `list` finds. The loading screen always ends: with the project,
+   * Opens a project from { handle }, { picked }, { drop } or a { zip } file. The loading screen always ends: with the project,
    * with the reason it did not open, or because the user cancelled or opened something else.
    */
-  const openProject = useCallback(async (source, list) => {
+  const openProject = useCallback(async (from, patterns) => {
     const token = ++loadTokenRef.current;
     const isCurrent = () => loadTokenRef.current === token;
     let shownAt = performance.now();
@@ -540,15 +546,16 @@ export function WorkspaceProvider({ children }) {
     dispatch({ type: 'SET_LOADING', loading: true, mode: 'workspace', detail: 'Finding files…' });
     try {
       await waitNextFrame();
-      const payload = await readProject(await list(onProgress), Boolean(source.handle), onProgress);
+      const source = from.zip ? { picked: await filesInZip(await from.zip) } : from;
+      const payload = await readProject(await collectFrom(source, patterns, onProgress), Boolean(source.handle), onProgress);
       if (!isCurrent()) return;
       if (Object.keys(payload.files).length === 0) {
-        throw new Error(nothingToOpen(source.drop ? source.drop.name : payload.repoName, payload.loadStats));
+        throw new Error(nothingToOpen(from.drop ? from.drop.name : payload.repoName, payload.loadStats));
       }
       pickedRef.current = source.picked || null;
       dirHandleRef.current = source.handle || null;
       dropRef.current = source.drop || null;
-      dispatch({ type: 'LOAD_REPO_SUCCESS', payload });
+      dispatch({ type: 'LOAD_REPO_SUCCESS', payload: { ...payload, disk: openDisk(source) } });
     } catch (err) {
       if (!isCurrent()) return;
       dispatch({ type: 'SET_LOADING', loading: false, error: err?.message || 'Your browser could not read this folder.' });
@@ -564,7 +571,7 @@ export function WorkspaceProvider({ children }) {
   const loadFolderFiles = useCallback(async (fileList, overridePatterns = null) => {
     const picked = Array.from(fileList || []);
     if (picked.length === 0) return;
-    await openProject({ picked }, () => collectFromFileList(picked, overridePatterns || state.ignorePatterns));
+    await openProject(picked.length === 1 && /\.zip$/i.test(picked[0].name) ? { zip: picked[0] } : { picked }, overridePatterns || state.ignorePatterns);
   }, [openProject, state.ignorePatterns]);
 
   const openWritableFolder = useCallback(async () => {
@@ -582,12 +589,12 @@ export function WorkspaceProvider({ children }) {
       return;
     }
 
-    await openProject({ handle }, (onProgress) => collectFromDirectoryHandle(handle, state.ignorePatterns, onProgress));
+    await openProject({ handle }, state.ignorePatterns);
   }, [openProject, state.ignorePatterns]);
 
   /** Opens what readDrop() took out of a drop event. */
   const loadDroppedItems = useCallback(
-    (drop) => openProject({ drop }, (onProgress) => collectFromDrop(drop, state.ignorePatterns, onProgress)),
+    (drop) => { const zip = zipIn(drop); return openProject(zip ? { zip } : { drop }, state.ignorePatterns); },
     [openProject, state.ignorePatterns],
   );
 
@@ -624,7 +631,7 @@ export function WorkspaceProvider({ children }) {
       skippedBinary: 0,
     });
     if (loadTokenRef.current !== token) return;
-    dispatch({ type: 'LOAD_REPO_SUCCESS', payload });
+    dispatch({ type: 'LOAD_REPO_SUCCESS', payload: { ...payload, disk: diskOfFiles(SAMPLE_REPO_FILES) } });
   }, []);
 
   const clearRepo = useCallback(() => {
@@ -641,16 +648,11 @@ export function WorkspaceProvider({ children }) {
       dispatch({ type: 'SET_IGNORE_PATTERNS', patterns: clean });
 
       // Read the project again where it came from, so files that are no longer ignored come back.
-      const handle = dirHandleRef.current;
-      const picked = pickedRef.current;
-      const drop = dropRef.current;
-      if (handle || picked || drop) {
+      const source = { handle: dirHandleRef.current, picked: pickedRef.current, drop: dropRef.current };
+      if (source.handle || source.picked || source.drop) {
         dispatch({ type: 'SET_LOADING', loading: true, mode: 'rescan', detail: 'Updating workspace files…' });
         try {
-          const found = handle ? await collectFromDirectoryHandle(handle, clean)
-            : picked ? collectFromFileList(picked, clean)
-            : await collectFromDrop(drop, clean);
-          dispatch({ type: 'LOAD_REPO_SUCCESS', payload: await readProject(found, Boolean(handle)) });
+          dispatch({ type: 'LOAD_REPO_SUCCESS', payload: { ...await readProject(await collectFrom(source, clean), Boolean(source.handle)), disk: openDisk(source) } });
         } catch (err) {
           dispatch({ type: 'SET_LOADING', loading: false, error: err?.message || 'Failed to rescan folder.' });
         }
@@ -719,10 +721,10 @@ export function WorkspaceProvider({ children }) {
   const saveChangedFiles = useCallback(async (files) => {
     const { handle, isNew, ...failed } = await openProjectFolder();
     if (!handle) return failed;
-    const res = await writeCheckedFiles(handle, files);
+    const res = await writeCheckedFiles(handle, files, state.ignorePatterns);
     if (res.ok && isNew) keepProjectFolder(handle); // a wrong folder is not kept
     return { ...res, folderName: handle.name };
-  }, [openProjectFolder, keepProjectFolder]);
+  }, [openProjectFolder, keepProjectFolder, state.ignorePatterns]);
 
   const saveTextToRepo = useCallback(async (filename, content, { skipConfirm = false } = {}) => {
     const { handle, isNew, ...failed } = await openProjectFolder();

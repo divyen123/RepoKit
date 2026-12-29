@@ -71,13 +71,16 @@ export const toHex = (text) => { const rgb = readColor(text); return rgb ? `#${r
 
 /** Two colours that nobody can tell apart. `uses` is [{ color, prop, ids }]. The rarer one is the odd one. */
 export function nearColors(uses) {
-  const known = uses.map((use) => ({ ...use, rgb: readColor(use.color) })).filter(({ rgb }) => rgb).map((use) => ({ ...use, lab: toOklab(use.rgb) })), found = [];
-  for (let i = 0; i < known.length; i++) for (let j = i + 1; j < known.length; j++) {
-    if (known[i].prop !== known[j].prop) continue;
-    const apart = Math.hypot(...known[i].lab.map((value, n) => value - known[j].lab[n]));
-    if (apart > 0.012 || apart === 0) continue;
-    const [usual, odd] = known[i].ids.length >= known[j].ids.length ? [known[i], known[j]] : [known[j], known[i]];
-    found.push({ kind: 'color', prop: odd.prop, ids: [odd.ids[0], usual.ids[0]], values: [toHex(odd.color), toHex(usual.color)], count: odd.ids.length, places: odd.ids.map((id) => [id]) });
+  const known = uses.map((use) => ({ ...use, rgb: readColor(use.color) })).filter(({ rgb }) => rgb).map((use) => ({ ...use, lab: toOklab(use.rgb) })), left = new Set(known), found = [];
+  const isNear = (a, b) => { const apart = Math.hypot(...a.lab.map((value, n) => value - b.lab[n])); return a.prop === b.prop && apart > 0 && apart <= 0.012; };
+  for (const first of known) {
+    if (!left.delete(first)) continue;
+    // Everything that looks like it, and what looks like that.
+    const family = [first];
+    for (const one of family) for (const other of [...left]) if (isNear(one, other)) { left.delete(other); family.push(other); }
+    if (family.length < 2) continue;
+    const usual = family.reduce((best, one) => (one.ids.length > best.ids.length ? one : best)), odd = family.filter((one) => one !== usual);
+    found.push({ kind: 'color', prop: usual.prop, ids: [...odd, usual].map(({ ids }) => ids[0]), values: [...odd, usual].map(({ color }) => toHex(color)), count: odd.reduce((sum, { ids }) => sum + ids.length, 0), places: odd.flatMap(({ ids }) => ids.map((id) => [id])), odd: odd.map(({ ids }) => ids) });
   }
   return found;
 }

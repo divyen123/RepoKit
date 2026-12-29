@@ -53,5 +53,8 @@ export function offsetAt(text, line, column) {
 
 /** Puts new text over parts of the old. `cuts` are [from, to, text] and must not overlap. */
 export function applyCuts(text, cuts) {
-  return [...cuts].sort((a, b) => b[0] - a[0] || b[1] - a[1]).reduce((done, [from, to, put]) => done.slice(0, from) + put + done.slice(to), text);
+  const parts = [];
+  let at = 0;
+  for (const [from, to, put] of [...cuts].sort((a, b) => b[0] - a[0] || b[1] - a[1]).reverse()) { parts.push(text.slice(at, from), put); at = to; }
+  return parts.join('') + text.slice(at);
 }

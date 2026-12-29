@@ -82,6 +82,7 @@ export const SUITES = [
     title: 'UI Check',
     shortLabel: 'UI Check',
     side: 'frontend',
+    showsPages: true,
     tone: 'context',
     icon: 'ruler',
     description:
@@ -92,6 +93,7 @@ export const SUITES = [
     title: 'Page Builder',
     shortLabel: 'Page Builder',
     side: 'frontend',
+    showsPages: true,
     tone: 'agents',
     icon: 'layout',
     description:
@@ -102,6 +104,7 @@ export const SUITES = [
     title: 'Layout Debugger',
     shortLabel: 'Layout Debugger',
     side: 'frontend',
+    showsPages: true,
     tone: 'prompts',
     icon: 'why',
     description:
@@ -112,6 +115,7 @@ export const SUITES = [
     title: 'Overflow Scanner',
     shortLabel: 'Overflow Scanner',
     side: 'frontend',
+    showsPages: true,
     tone: 'explore',
     icon: 'screens',
     description:

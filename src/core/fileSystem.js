@@ -7,6 +7,7 @@ import {
   normalizeRelPath,
   shouldIgnorePath,
 } from './ignoreRules.js';
+import { diskOfFiles } from './run/disk.js';
 import { scanTextForSecrets } from './secretLinter.js';
 import { estimateTokens } from './tokenEstimator.js';
 
@@ -68,7 +69,7 @@ async function listFiles({ isFolder, inside, open }, roots, ignorePatterns, onPr
         loadStats.ignoredCount++;
         return [];
       }
-      if (!isFolder(node)) return [{ relPath, open: () => open(node) }];
+      if (!isFolder(node)) return [{ relPath, ignorePatterns, open: () => open(node) }];
       let children;
       try {
         children = await inside(node);
@@ -90,6 +91,44 @@ export async function collectFromDirectoryHandle(dirHandle, ignorePatterns, onPr
   return { repoName: dirHandle.name || 'local-repo', ...found };
 }
 
+/** A file out of a .zip is unpacked only when somebody needs its contents. */
+const opened = (file) => (file?.unpack ? file.unpack() : file);
+
+function unpack(entry) {
+  if (entry._data?.uncompressedSize > MAX_FILE_BYTES) throw new RangeError(entry.name + ' exceeds the 500 KB limit.');
+  // Check the actual output too. The length advertised in a ZIP directory can be wrong.
+  return new Promise((resolve, reject) => {
+    const chunks = [], stream = entry.internalStream('uint8array');
+    let size = 0;
+    stream.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_FILE_BYTES) {
+        stream.pause();
+        reject(new RangeError(entry.name + ' exceeds the 500 KB limit.'));
+      } else chunks.push(chunk);
+    }).on('error', reject).on('end', () => resolve(new Blob(chunks))).resume();
+  });
+}
+
+/** The .zip file in a drop, or null. A project that comes as one is opened like its folder. */
+export const zipIn = ({ name, count, entries, files }) => (count === 1 && /\.zip$/i.test(name) && !entries[0]?.isDirectory ? (entries[0] ? ENTRIES.open(entries[0]) : files[0]) : null);
+
+/** Everything in a .zip file, as if it had been chosen file by file. */
+export async function filesInZip(file) {
+  const { default: JSZip } = await import('jszip');
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch { throw new Error(`“${file.name}” could not be unpacked. The file may be damaged or have a password.`); }
+  const all = Object.values(zip.files).filter(({ dir, name, unsafeOriginalName }) =>
+    !dir && !/^__MACOSX\//.test(name) && !/(?:^|\/)\.\.(?:\/|$)|^\/|[\\:\0]/.test(unsafeOriginalName || name));
+  const top = `${all[0]?.name.split('/')[0]}/`;
+  // Most archives hold one folder with everything in it. The others get one with the name of the archive.
+  const home = all.every(({ name }) => name.startsWith(top)) ? '' : `${file.name.replace(/\.zip$/i, '')}/`;
+  return all.map((entry) => ({
+    name: getBasename(entry.name), webkitRelativePath: home + entry.name, size: entry._data?.uncompressedSize,
+    unpack: () => isBinaryExtension(entry.name) ? entry.async('blob') : unpack(entry),
+  }));
+}
+
 /** Lists the files chosen with the normal folder picker. */
 export function collectFromFileList(fileList, ignorePatterns) {
   const all = Array.from(fileList || []);
@@ -102,7 +141,7 @@ export function collectFromFileList(fileList, ignorePatterns) {
     if (slash > 0) repoName ||= path.slice(0, slash);
     const relPath = path.slice(slash + 1);
     if (shouldIgnorePath(relPath, ignorePatterns)) loadStats.ignoredCount++;
-    else candidates.push({ relPath, open: () => file });
+    else candidates.push({ relPath, ignorePatterns, size: file.size, open: () => opened(file) });
   }
   return { repoName: repoName || 'local-repo', candidates, loadStats };
 }
@@ -130,10 +169,38 @@ export async function collectFromDrop({ name, isFolder, entries, files }, ignore
   return { repoName: isFolder ? name : 'dropped-files', ...(await listFiles(ENTRIES, roots, ignorePatterns, onProgress)) };
 }
 
+/** Lists the files of a project where it came from: a writable folder, chosen files, or a drop. */
+export const collectFrom = ({ handle, picked, drop }, ignorePatterns, onProgress) => (handle ? collectFromDirectoryHandle(handle, ignorePatterns, onProgress) : picked ? collectFromFileList(picked, ignorePatterns) : collectFromDrop(drop, ignorePatterns, onProgress));
+
+/**
+ * Every file of an opened project as it is on disk, also pictures, fonts and packages: { list(folder), blob(path) }, see run/disk.js.
+ * Nothing is read before somebody asks for it, and nothing is kept.
+ */
+export function openDisk({ handle, picked, drop }) {
+  const loose = picked || (drop?.files.length ? drop.files : null);
+  if (loose) {
+    let disk = null;
+    // A folder with packages has tens of thousands of files, so they are sorted only when a page is opened.
+    const sorted = () => (disk ??= diskOfFiles(Object.fromEntries(loose.map((file) => { const path = normalizeRelPath(file.webkitRelativePath || file.name); return [path.slice(path.indexOf('/') + 1), file]; }))));
+    return { list: async (folder) => sorted().list(folder), blob: async (path) => opened(await sorted().blob(path)) };
+  }
+  const kind = handle ? HANDLES : ENTRIES, folders = new Map();
+  const top = async () => (handle ? HANDLES.inside(handle) : drop.isFolder ? ENTRIES.inside(drop.entries[0]) : drop.entries.map((entry) => [entry.name, entry]));
+  const look = (folder) => {
+    if (!folders.has(folder)) folders.set(folder, (async () => { const node = folder ? await nodeAt(folder) : null; return folder && !(node && kind.isFolder(node)) ? null : new Map(folder ? await kind.inside(node) : await top()); })());
+    return folders.get(folder);
+  };
+  const nodeAt = async (path) => { const cut = path.lastIndexOf('/'); return (await look(cut < 0 ? '' : path.slice(0, cut)))?.get(path.slice(cut + 1)); };
+  return {
+    list: async (folder) => { const found = await look(folder); return found && [...found].map(([name, node]) => [name, kind.isFolder(node)]); },
+    blob: async (path) => { const node = await nodeAt(path); return node && !kind.isFolder(node) ? kind.open(node) : null; },
+  };
+}
+
 /** Says why a folder that could be read still has nothing to show. */
 export function nothingToOpen(name, { totalSeen, ignoredCount }) {
   const what = name ? `“${name}”` : 'what you dropped';
-  if (/\.(zip|rar|7z|tar|gz|tgz)$/i.test(name)) return `${what} is a compressed file. Unpack it first, then drop the folder.`;
+  if (/\.(rar|7z|tar|gz|tgz)$/i.test(name)) return `${what} is a compressed file. Unpack it first, then drop the folder.`;
   if (totalSeen + ignoredCount === 0) return `There are no files in ${what}.`;
   return `RepoKit found nothing it can read in ${what}. It skips images, files over 500 KB, and names on your ignore list.`;
 }
@@ -150,7 +217,12 @@ export async function readFiles(candidates, loadStats, onProgress) {
   let next = 0;
   let done = 0;
 
-  async function read({ relPath, open }) {
+  async function read({ relPath, ignorePatterns, open, size: listed }) {
+    if (shouldIgnorePath(relPath, ignorePatterns)) return { skipped: 'ignoredCount', size: -1 };
+    if (Number.isFinite(listed)) {
+      if (isBinaryExtension(relPath)) return { skipped: 'skippedBinary', size: listed };
+      if (listed > MAX_FILE_BYTES) return { skipped: 'skippedTooLarge', size: listed };
+    }
     let size = -1;
     try {
       const file = await open();
@@ -181,16 +253,16 @@ export async function readFiles(candidates, loadStats, onProgress) {
     }
   }));
 
-  const files = {};
+  const files = [];
   results.forEach((result, index) => {
     if (result.path) {
-      files[result.path] = result;
+      files.push([result.path, result]);
       return;
     }
     if (result.skipped) loadStats[result.skipped]++;
     loadStats.unread.push([candidates[index].relPath, result.size]);
   });
-  return files;
+  return Object.fromEntries(files);
 }
 
 export async function verifyWritePermission(dirHandle) {
@@ -211,10 +283,13 @@ async function openParent(dirHandle, path, create = false) {
 }
 
 /** The text of a file on disk right now, or null when there is no such file. */
-export async function readTextFromDir(dirHandle, path) {
+export async function readTextFromDir(dirHandle, path, ignorePatterns) {
+  if (shouldIgnorePath(path, ignorePatterns) || isBinaryExtension(path)) throw new Error(path + ' is ignored or binary.');
   try {
     const { folder, name } = await openParent(dirHandle, path);
-    return await (await (await folder.getFileHandle(name)).getFile()).text();
+    const file = await (await folder.getFileHandle(name)).getFile();
+    if (file.size > MAX_FILE_BYTES) throw new Error(path + ' exceeds the 500 KB limit.');
+    return await file.text();
   } catch (err) {
     if (err?.name === 'NotFoundError') return null;
     throw err;
@@ -225,11 +300,11 @@ export async function readTextFromDir(dirHandle, path) {
  * Writes several files, or none. Each is { path, text, expected }: `expected` is the text it must still have on disk,
  * and null means that the file must not exist yet. So nobody's newer work is written over.
  */
-export async function writeCheckedFiles(dirHandle, files) {
+export async function writeCheckedFiles(dirHandle, files, ignorePatterns) {
   try {
     if (!await verifyWritePermission(dirHandle)) return { ok: false, error: 'Write permission was denied by the browser.' };
     for (const { path, expected } of files) {
-      const now = await readTextFromDir(dirHandle, path);
+      const now = await readTextFromDir(dirHandle, path, ignorePatterns);
       if (now === expected) continue;
       if (expected === null) return { ok: false, path, error: `${path} already exists. Choose another name.` };
       return { ok: false, path, error: now === null ? `${path} is not in this folder. Choose the folder of the open project.` : `${path} has changed since you opened the project. Open the project again, so nothing gets lost.` };

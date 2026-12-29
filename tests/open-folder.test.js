@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collectFromDirectoryHandle, collectFromDrop, collectFromFileList, nothingToOpen, readDrop, readFiles } from '../src/core/fileSystem.js';
-import { DEFAULT_IGNORE_PATTERNS, shouldIgnorePath } from '../src/core/ignoreRules.js';
+import JSZip from 'jszip';
+import { collectFromDirectoryHandle, collectFromDrop, collectFromFileList, filesInZip, nothingToOpen, openDisk, readDrop, readFiles, writeCheckedFiles, zipIn } from '../src/core/fileSystem.js';
+import { DEFAULT_IGNORE_PATTERNS, IGNORE_VERSION, MAX_FILE_BYTES, shouldIgnorePath, updatedPatterns } from '../src/core/ignoreRules.js';
 
 const file = (text, { size = text.length, name = '', path = '' } = {}) => ({ name, size, webkitRelativePath: path, text: async () => text });
 const unreadable = (size) => ({ size, text: () => assert.fail('a skipped file was read') });
@@ -144,11 +145,95 @@ test('reading stops when the progress callback throws, as it does after Cancel',
 test('a project with nothing to read says why', () => {
   assert.equal(nothingToOpen('new', { totalSeen: 0, ignoredCount: 0 }), 'There are no files in “new”.');
   assert.match(nothingToOpen('photos', { totalSeen: 4, ignoredCount: 0 }), /nothing it can read in “photos”/);
-  assert.match(nothingToOpen('shop.zip', { totalSeen: 1, ignoredCount: 0 }), /“shop\.zip” is a compressed file\. Unpack it first/);
+  assert.match(nothingToOpen('shop.rar', { totalSeen: 1, ignoredCount: 0 }), /“shop\.rar” is a compressed file\. Unpack it first/);
   assert.match(nothingToOpen('', { totalSeen: 2, ignoredCount: 0 }), /nothing it can read in what you dropped/);
 });
 
 test('virtual environments are ignored by default, whatever they are called', () => {
   for (const path of ['.venv/pyvenv.cfg', 'venv/bin/activate', 'my-env/Lib/site-packages/pip/a.py', 'app/.gradle/8.0/x.bin']) assert.ok(shouldIgnorePath(path, DEFAULT_IGNORE_PATTERNS), path);
   for (const path of ['.env', '.env.example', 'env/settings.py', 'src/venv.js']) assert.ok(!shouldIgnorePath(path, DEFAULT_IGNORE_PATTERNS), path);
+});
+
+test('whole copies of a project in hidden folders are not read as well', () => {
+  assert.ok(shouldIgnorePath('.claude/worktrees/one/src/App.jsx', DEFAULT_IGNORE_PATTERNS));
+  assert.ok(!shouldIgnorePath('.claude/settings.json', DEFAULT_IGNORE_PATTERNS));
+});
+
+test('an older ignore list gets the new names once, and keeps what was taken out by hand', () => {
+  assert.ok(updatedPatterns(['dist'], 1).includes('.venv') && updatedPatterns(['dist'], 1).includes('.claude/worktrees'));
+  assert.deepEqual(updatedPatterns(['dist'], 2), ['dist', '.claude/worktrees']);
+  assert.deepEqual(updatedPatterns(['dist'], IGNORE_VERSION), ['dist']);
+});
+
+/** A .zip with these files in it, as a person would choose it. */
+async function zipped(name, files) {
+  const zip = new JSZip();
+  for (const [path, text] of Object.entries(files)) zip.file(path, text);
+  return Object.assign(await zip.generateAsync({ type: 'blob' }), { name });
+}
+
+test('a .zip opens like the folder in it', async () => {
+  const files = await filesInZip(await zipped('shop-main.zip', { 'shop-main/package.json': '{}', 'shop-main/src/cart.js': '1', '__MACOSX/shop-main/._cart.js': 'x' }));
+  const found = collectFromFileList(files, []);
+  assert.deepEqual([found.repoName, paths(found)], ['shop-main', ['package.json', 'src/cart.js']]);
+  assert.equal((await readFiles(found.candidates, found.loadStats))['src/cart.js'].content, '1');
+  const loose = collectFromFileList(await filesInZip(await zipped('site.zip', { 'index.html': '<p>', 'css/a.css': 'a{}' })), []);
+  assert.deepEqual([loose.repoName, paths(loose)], ['site', ['index.html', 'css/a.css']]);
+  await assert.rejects(filesInZip(Object.assign(new Blob(['no zip']), { name: 'broken.zip' })), /“broken\.zip” could not be unpacked/);
+});
+
+test('only readable project text is unpacked for the repository scan', async () => {
+  const large = 'a'.repeat(MAX_FILE_BYTES + 1);
+  const picked = await filesInZip(await zipped('app.zip', {
+    'app/index.html': '<h1>App</h1>', 'app/huge.html': large, 'app/logo.png': 'a', 'app/.git/index': 'b', '../outside.txt': 'no',
+  }));
+  assert.equal(picked.some((one) => one.name === 'outside.txt'), false);
+  const opened = [];
+  for (const one of picked) {
+    const original = one.unpack;
+    one.unpack = () => { opened.push(one.name); return original(); };
+  }
+  const { candidates, loadStats } = collectFromFileList(picked);
+  assert.deepEqual(Object.keys(await readFiles(candidates, loadStats)), ['index.html']);
+  assert.deepEqual(opened, ['index.html']);
+  assert.deepEqual(loadStats.unread, [['huge.html', large.length], ['logo.png', 1]]);
+  await assert.rejects(openDisk({ picked }).blob('huge.html'), /500 KB/);
+});
+
+test('saving stops before comparing or overwriting a file that is now ignored, binary or too large', async () => {
+  const read = [], written = [];
+  const root = {
+    queryPermission: async () => 'granted',
+    getFileHandle: async (name) => ({
+      getFile: async () => ({ size: name === 'large.js' ? MAX_FILE_BYTES + 1 : 1, text: () => { read.push(name); return 'a'; } }),
+      createWritable: async () => ({ write: async () => written.push(name), close: async () => {} }),
+    }),
+  };
+  const change = (path) => ({ path, expected: 'a', text: 'b' });
+  for (const path of ['private.js', 'logo.png', 'large.js']) {
+    const result = await writeCheckedFiles(root, [change('ok.js'), change(path)], ['private.js']);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /ignored|binary|500 KB/);
+  }
+  assert.deepEqual(read, ['ok.js', 'ok.js', 'ok.js']);
+  assert.deepEqual(written, []);
+});
+
+test('a single dropped .zip is noticed, a folder with that name is not', () => {
+  const file = { name: 'shop.zip' };
+  assert.equal(zipIn({ name: 'shop.zip', count: 1, entries: [], files: [file] }), file);
+  assert.equal(zipIn({ name: 'shop.zip', count: 1, entries: [{ isDirectory: true }], files: [] }), null);
+  assert.equal(zipIn({ name: '', count: 2, entries: [], files: [file, file] }), null);
+});
+
+test('a page can ask for every file of the project, wherever it was opened from', async () => {
+  const picked = Object.entries({ 'shop/index.html': 'page', 'shop/node_modules/a/i.js': 'a', 'shop/logo.svg': '<svg/>' }).map(([path, text]) => Object.assign(new Blob([text]), { name: path.split('/').pop(), webkitRelativePath: path }));
+  const tree = { 'index.html': 'page', 'logo.svg': '<svg/>', node_modules: { a: { 'i.js': 'a' } } };
+  const zip = await filesInZip(await zipped('shop.zip', { 'shop/index.html': 'page', 'shop/node_modules/a/i.js': 'a', 'shop/logo.svg': '<svg/>' }));
+  for (const disk of [openDisk({ picked }), openDisk({ picked: zip }), openDisk({ handle: handle('shop', tree) }), openDisk({ drop: drop(entry('shop', tree)) })]) {
+    assert.deepEqual((await disk.list('')).sort(), [['index.html', false], ['logo.svg', false], ['node_modules', true]]);
+    assert.deepEqual(await disk.list('node_modules/a'), [['i.js', false]]);
+    assert.equal(await (await disk.blob('node_modules/a/i.js')).text(), 'a');
+    assert.deepEqual([await disk.list('gone'), await disk.list('index.html'), (await disk.blob('gone.js')) ?? null], [null, null, null]);
+  }
 });

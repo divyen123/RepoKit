@@ -69,6 +69,14 @@ try {
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /## Checkout\s+- \[ \] \*\*server\/routes\/orders\.js:\d+\*\*/);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await page.getByRole('button', { name: 'All parts and screens' }).click();
+  const parts = page.getByRole('region', { name: 'What the app needs' });
+  const screens = page.getByRole('region', { name: 'What the user sees' });
+  const left = await parts.boundingBox(), right = await screens.boundingBox();
+  assert.ok(left.y === right.y && left.x + left.width < right.x, 'the switches and screens sit side by side');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const top = await parts.boundingBox(), bottom = await screens.boundingBox();
+  assert.ok(top.y + top.height <= bottom.y && bottom.x + bottom.width <= 390, 'the screens fit below the switches on a phone');
+  await page.setViewportSize({ width: 1520, height: 920 });
   await page.getByRole('switch', { name: 'Resend' }).click();
   await page.getByRole('status').filter({ hasText: 'Everything is on.' }).waitFor();
 

@@ -43,7 +43,7 @@ function FileDetails({ file, path, film, files, onFrame, onOpenFile }) {
   const state = file?.state;
   return (
     <>
-      <div className="rk-details-title" data-path={path}>
+      <div className="rk-film-details-title" data-path={path}>
         {(!file || file.screen) && <MiniWindow state={state || 'waiting'} />}
         <div><h2>{file && !file.screen ? path.split('/').at(-1) : screenName(path)}</h2><p data-state={state}>{state ? STATE_TITLES[state] : 'Reads none of these tables at this point'}</p></div>
       </div>
@@ -54,7 +54,7 @@ function FileDetails({ file, path, film, files, onFrame, onOpenFile }) {
           <ul className="rk-life">{file.later.map(({ label, from }) => <li key={label}><code>{label}</code> comes with <StepLink film={film} frame={from} onFrame={onFrame} /></li>)}</ul>
         </section>
       )}
-      {file?.reads.length > 0 && <p className="rk-details-text">{file.old.length ? 'Also reads ' : 'Reads '}<Words parts={file.reads.flatMap((name, i) => [...(i ? [i === file.reads.length - 1 ? ' and ' : ', '] : []), { name }])} />.</p>}
+      {file?.reads.length > 0 && <p className="rk-film-details-text">{file.old.length ? 'Also reads ' : 'Reads '}<Words parts={file.reads.flatMap((name, i) => [...(i ? [i === file.reads.length - 1 ? ' and ' : ', '] : []), { name }])} />.</p>}
       {onOpenFile && <button type="button" className="rk-dna-button" onClick={() => onOpenFile(path)}><GitBranch aria-hidden="true" /> Show in Repository DNA</button>}
     </>
   );
@@ -87,7 +87,7 @@ function TryIt({ film, uid, onTry }) {
 /** The screens that use a table or column, and after them the other files. */
 function Users({ users, onSelect, onHover }) {
   const groups = [['Screens that use it', users.filter((u) => u.screen)], ['Other code that uses it', users.filter((u) => !u.screen)]].filter(([, files]) => files.length);
-  if (!groups.length) return <section><h3>Used by</h3><p className="rk-details-text">No code in this project was found that uses it.</p></section>;
+  if (!groups.length) return <section><h3>Used by</h3><p className="rk-film-details-text">No code in this project was found that uses it.</p></section>;
   return groups.map(([title, files]) => (
     <section key={title}>
       <h3>{title} <span>{files.length}</span></h3>
@@ -101,7 +101,7 @@ function NameDetails({ uid, film, history, usage, at, hasCode, onSelect, onHover
   const facts = column && [column.primaryKey ? 'key' : column.nullable ? 'optional' : 'required', column.unique && !column.primaryKey && 'unique'].filter(Boolean).join(', ');
   return (
     <>
-      <div className="rk-details-title">
+      <div className="rk-film-details-title">
         <div>
           <h2 className="font-mono-code">{column ? <><button type="button" onClick={() => onSelect({ uid: table.uid })}>{tableLabel(table)}</button>.{column.name}</> : tableLabel(table)}</h2>
           <p>{!isHere ? 'Not in the database at this point' : column ? <><code>{column.type || 'unknown type'}</code>, {facts}</> : `Table with ${table.columns.length} ${table.columns.length === 1 ? 'column' : 'columns'}`}</p>
@@ -126,8 +126,8 @@ function NameDetails({ uid, film, history, usage, at, hasCode, onSelect, onHover
 /** What is selected: a screen or file with the way to its old names, or a table or column with the code that uses it. */
 export default function Details({ selected, judged, onSelect, ...shared }) {
   return (
-    <div className="rk-details" key={selected.path || selected.uid}>
-      <button type="button" className="rk-ws-ghost-btn rk-details-back" onClick={() => onSelect(null)}><ArrowLeft aria-hidden="true" /> {shared.hasCode ? 'All screens' : 'Back'}</button>
+    <div className="rk-film-details" key={selected.path || selected.uid}>
+      <button type="button" className="rk-ws-ghost-btn rk-film-details-back" onClick={() => onSelect(null)}><ArrowLeft aria-hidden="true" /> {shared.hasCode ? 'All screens' : 'Back'}</button>
       {selected.path ? <FileDetails path={selected.path} file={judged.find((f) => f.path === selected.path)} {...shared} /> : <NameDetails uid={selected.uid} onSelect={onSelect} {...shared} />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { asideOf } from '../aside.js';
 import { applyChange } from '../changes.js';
 import { byId } from '../frame.js';
 import { scanPage } from '../overflow.js';
@@ -15,7 +16,7 @@ const OPTIONS = {
  * `screens` are [{ id, doc, isTouch }].
  */
 export function fixFit(item, screens) {
-  const look = ({ doc, isTouch }) => scanPage(doc.defaultView, { isTouch }).found, before = screens.map(look), first = screens.find(({ id }) => id === item.screens[0].id);
+  const look = ({ doc, isTouch }) => scanPage(doc.defaultView, { isTouch }, asideOf(doc.defaultView)).found, before = screens.map(look), first = screens.find(({ id }) => id === item.screens[0].id);
   const el = first && byId(first.doc, item.part);
   if (!el) return null;
   const parts = item.places.map(({ part }) => part), options = OPTIONS[item.kind](el, el.parentElement, item, first.doc);

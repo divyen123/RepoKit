@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs"
+    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs && node browser/folders.browser.mjs"
   },
   "dependencies": {
     "@babel/parser": "^8.1.9",
@@ -33,6 +33,7 @@
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sucrase": "^3.35.1",
     "tailwindcss": "^4.3.5",
     "three": "^0.188.0"
   },

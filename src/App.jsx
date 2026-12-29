@@ -4,6 +4,7 @@ import AgentsMdTab from './components/AgentsMdTab.jsx';
 import AttentionTab from './components/AttentionTab.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import DropOverlay from './components/DropOverlay.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Header from './components/Header.jsx';
 import McpTab from './components/McpTab.jsx';
 import ModuleNavSidebar from './components/ModuleNavSidebar.jsx';
@@ -42,7 +43,7 @@ const PromptEvalSuite = lazy(() => import('./modules/prompt-eval/PromptEvalSuite
 const TeamEnvSuite = lazy(() => import('./modules/team-env/TeamEnvSuite.jsx'));
 const DbSchemaSuite = lazy(() => import('./modules/db-schema/DbSchemaSuite.jsx'));
 const FrontendSuites = lazy(() => import('./modules/frontend/FrontendSuites.jsx'));
-const FRONTEND_IDS = suitesOf('frontend').map(({ id }) => id);
+const FRONTEND_IDS = suitesOf('frontend').map(({ id }) => id), PAGE_IDS = suitesOf('frontend').filter(({ showsPages }) => showsPages).map(({ id }) => id);
 /** The modules that work in the browser alone. They all get the open project and the same links. */
 const LOCAL_SUITES = {
   outage: lazy(() => import('./modules/outage-lab/OutageLabSuite.jsx')),
@@ -60,7 +61,7 @@ function LazyPanel({ active, fallback, children }) {
 }
 
 function TabPanel({ id, activeTab, children }) {
-  const isActive = activeTab === id;
+  const isActive = activeTab === id, { label } = HUB_TABS.find((tab) => tab.id === id);
   return (
     <div
       role="tabpanel"
@@ -68,16 +69,16 @@ function TabPanel({ id, activeTab, children }) {
       hidden={!isActive}
       className="h-full min-h-0"
     >
-      <div className="flex h-full min-h-0 flex-col">{children}</div>
+      <div className="flex h-full min-h-0 flex-col"><ErrorBoundary name={label} resetKey={isActive}>{children}</ErrorBoundary></div>
     </div>
   );
 }
 
 /** A visited suite stays mounted while hidden, so following a link to the impact map loses no work. */
-function SuitePanel({ active, children }) {
+function SuitePanel({ name, active, children }) {
   return (
     <div hidden={!active} className="h-full min-h-0">
-      <LazyPanel active={active} fallback="Loading module…">{children}</LazyPanel>
+      <ErrorBoundary name={name} resetKey={active}><LazyPanel active={active} fallback="Loading module…">{children}</LazyPanel></ErrorBoundary>
     </div>
   );
 }
@@ -154,6 +155,8 @@ function WorkspaceShell() {
     state,
     dispatch,
     loadFolderFiles,
+    openWritableFolder,
+    canUseDirectoryPicker,
     loadDroppedItems,
     cancelLoading,
     loadSampleRepo,
@@ -208,6 +211,9 @@ function WorkspaceShell() {
   useEffect(() => {
     if (previousFilesRef.current !== state.files) {
       previousFilesRef.current = state.files;
+      // A folder opened in a Frontend module is wanted there: the module goes on with its pages.
+      if (state.repoName && suiteShellOpen && FRONTEND_IDS.includes(activeSuite)) return;
+      // oxlint-disable-next-line react/set-state-in-effect
       setShowHome(false);
       setHandoffOnly(false);
       setActiveSuite('hub');
@@ -215,7 +221,6 @@ function WorkspaceShell() {
       setWelcomeStep('home');
       if (!state.repoName) {
         // Clearing the project also clears what was imported from it into the suites.
-        // oxlint-disable-next-line react/set-state-in-effect
         setSuiteSession((n) => n + 1);
         setDbSchema(null);
         setHasEdits(false);
@@ -223,7 +228,7 @@ function WorkspaceShell() {
         setPromptCheck(null);
       }
     }
-  }, [state.files, state.repoName]);
+  }, [state.files, state.repoName, suiteShellOpen, activeSuite]);
 
   const forgetImpactTarget = useCallback(() => dispatch({ type: 'CLEAR_IMPACT_TARGET' }), [dispatch]);
 
@@ -271,7 +276,7 @@ function WorkspaceShell() {
   const [sentPage, setSentPage] = useState(null);
   const relay = usePageRelay({
     canTake: Boolean(state.repoName) && !state.isSampleRepo,
-    onSent: (page) => { setSentPage({ page }); if (!suiteShellOpen || !FRONTEND_IDS.includes(activeSuite)) openSuite('ui-check'); },
+    onSent: (page) => { setSentPage({ page }); if (!suiteShellOpen || !PAGE_IDS.includes(activeSuite)) openSuite('ui-check'); },
   });
 
   const showImpact = useCallback((target) => {
@@ -419,7 +424,10 @@ function WorkspaceShell() {
   const inHubWorkspace = Boolean(state.repoName) && !showHome && !inSuiteShell;
 
   const page = inSuiteShell ? activeSuite : inHubWorkspace ? 'hub' : handoffOnly && !state.repoName ? 'handoff' : welcomeStep;
-  const takesDrops = page === 'hub' || page === 'upload';
+  const opensPages = inSuiteShell && PAGE_IDS.includes(activeSuite);
+  const takesDrops = page === 'hub' || page === 'upload' || opensPages;
+  // These modules show in their own window how far a folder is.
+  const showsLoading = inSuiteShell && FRONTEND_IDS.includes(activeSuite);
 
   function handleDragEnter(event) {
     if (!hasDraggedFiles(event)) { if (dragDepthRef.current > 0) resetDrag(); return; }
@@ -529,7 +537,7 @@ function WorkspaceShell() {
           aria-label="Select local repository folder"
         />
 
-        <DropOverlay active={isDragging && inHubWorkspace} />
+        <DropOverlay active={isDragging && (inHubWorkspace || opensPages)} forPages={opensPages} />
         <OpenFolderDialog
           drop={drop}
           openName={state.repoName}
@@ -548,7 +556,7 @@ function WorkspaceShell() {
           />
         )}
         <ProjectLoadingStatus
-          active={state.isLoadingRepo}
+          active={state.isLoadingRepo && !(showsLoading && state.loadingMode === 'workspace')}
           mode={state.loadingMode}
           detail={state.loadingDetail}
           progress={state.loadingProgress}
@@ -663,7 +671,7 @@ function WorkspaceShell() {
             </div>
           )}
           <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-            <SuitePanel active={inSuiteShell && activeSuite === 'prompts'}>
+            <SuitePanel name="LLM Prompt Manager" active={inSuiteShell && activeSuite === 'prompts'}>
               <PromptEvalSuite
                 subView={promptSubView}
                 onChangeSubView={setPromptSubView}
@@ -675,7 +683,7 @@ function WorkspaceShell() {
                 repoName={state.repoName || ''}
               />
             </SuitePanel>
-            <SuitePanel active={inSuiteShell && activeSuite === 'env'}>
+            <SuitePanel name="Team .env" active={inSuiteShell && activeSuite === 'env'}>
               <TeamEnvSuite
                 active={inSuiteShell && activeSuite === 'env'}
                 repoFiles={state.repoName ? state.files : null}
@@ -685,7 +693,7 @@ function WorkspaceShell() {
                 onShowImpact={showImpact}
               />
             </SuitePanel>
-            <SuitePanel active={inSuiteShell && activeSuite === 'schema'}>
+            <SuitePanel name="Visual Database Schema" active={inSuiteShell && activeSuite === 'schema'}>
               <DbSchemaSuite
                 active={inSuiteShell && activeSuite === 'schema'}
                 focus={activeSuite === 'schema' ? suiteFocus : null}
@@ -695,19 +703,25 @@ function WorkspaceShell() {
                 onShowImpact={showImpact}
               />
             </SuitePanel>
-            <SuitePanel active={inSuiteShell && FRONTEND_IDS.includes(activeSuite)}>
+            <SuitePanel name="This module" active={inSuiteShell && FRONTEND_IDS.includes(activeSuite)}>
               <FrontendSuites
                 activeSuite={activeSuite}
                 isShown={inSuiteShell}
                 repoFiles={state.repoName ? state.files : null}
                 repoName={state.repoName || ''}
+                ignorePatterns={state.ignorePatterns}
+                disk={state.disk}
                 sent={sentPage}
                 onOpenProject={openProjectPage}
+                onOpenFolder={canUseDirectoryPicker ? openWritableFolder : openFolderPicker}
+                loading={state.isLoadingRepo && state.loadingMode === 'workspace' ? { detail: state.loadingDetail, progress: state.loadingProgress } : null}
+                onOpenFiles={loadFolderFiles}
+                onCancelLoading={cancelLoading}
                 onOpenFile={openFile}
               />
             </SuitePanel>
             {Object.entries(LOCAL_SUITES).map(([id, Suite]) => (
-              <SuitePanel key={id} active={inSuiteShell && activeSuite === id}>
+              <SuitePanel key={id} name={getSuiteById(id).title} active={inSuiteShell && activeSuite === id}>
                 <Suite
                   active={inSuiteShell && activeSuite === id}
                   repoFiles={state.repoName ? state.files : null}

@@ -1,6 +1,7 @@
 import { FolderInput } from 'lucide-react';
 
-export default function DropOverlay({ active }) {
+/** `forPages`: a module of the Frontend side is open, which shows a page of the folder. */
+export default function DropOverlay({ active, forPages }) {
   if (!active) return null;
 
   return (
@@ -13,13 +14,17 @@ export default function DropOverlay({ active }) {
           <FolderInput className="h-6 w-6" aria-hidden="true" />
         </span>
         <p className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-          Drop your project folder to inspect locally
+          {forPages ? 'Drop a folder, a .zip or a page to open it' : 'Drop your project folder to inspect locally'}
         </p>
         <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-          Ignored directories like{' '}
-          <code className="font-mono-code text-[var(--text-primary)]">node_modules</code> and{' '}
-          <code className="font-mono-code text-[var(--text-primary)]">.git</code> are skipped before
-          reading. Everything stays in memory.
+          {forPages ? 'Files stay in your browser. You choose whether to run the app.' : (
+            <>
+              Ignored directories like{' '}
+              <code className="font-mono-code text-[var(--text-primary)]">node_modules</code> and{' '}
+              <code className="font-mono-code text-[var(--text-primary)]">.git</code> are skipped before
+              reading. Everything stays in memory.
+            </>
+          )}
         </p>
       </div>
     </div>

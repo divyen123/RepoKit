@@ -4,17 +4,18 @@ import { usePage } from '../../context/PageContext.js';
 import { useWorkspace } from '../../context/useWorkspace.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
 import { matchFile, readPlace } from '../../core/page/files.js';
-import { countParts } from '../../core/page/tree.js';
+import { isBlank } from '../../core/page/tree.js';
 import { placeFor, writePage } from '../../core/page/writePage.js';
+import { overruled } from '../../page/strong.js';
 
-/** The name of the new page, its code, and the button that writes the file. */
-export default function SavePanel({ tree, isTailwind }) {
+/** The name of the new page, its code, and the button that writes the file. `doc` is the new page as it is drawn. */
+export default function SavePanel({ tree, doc, tailwind }) {
   const { page, files, projectFiles, isExample, onOpenProject } = usePage(), { canUseDirectoryPicker, saveChangedFiles } = useWorkspace();
   const [title, setTitle] = useState('New page'), [ownPath, setOwnPath] = useState(null), [status, setStatus] = useState({ text: '' }), [isCopied, setIsCopied] = useState(false);
   const sources = useMemo(() => { const paths = Object.keys(files || {}); return [...new Set([...page.html.matchAll(/ data-rk-src="([^"]*)"/g)].map((found) => found[1]))].slice(0, 200).map((src) => matchFile(paths, readPlace(src)?.file)).filter(Boolean); }, [page, files]);
   const place = placeFor(files, page, title, sources), path = ownPath ?? place.path, isTaken = files && path in files && status.path !== path;
-  const code = useMemo(() => writePage({ tree, title, path, format: place.format, isTailwind, files, page }), [tree, title, path, place.format, isTailwind, files, page]);
-  if (!countParts(tree)) return <p className="rk-fe-hint">The new page is still empty. Drag a part onto it first.</p>;
+  const code = useMemo(() => writePage({ tree, title, path, format: place.format, tailwind, loudIn: (node) => (doc ? overruled(doc, node) : []), files, page }), [tree, doc, title, path, place.format, tailwind, files, page]);
+  if (isBlank(tree)) return <p className="rk-fe-hint">The new page is still empty. Drag a part onto it first.</p>;
   async function save() {
     setStatus({ text: 'Saving…' });
     const done = await saveChangedFiles([{ path, text: code, expected: status.path === path ? status.saved : null }]);

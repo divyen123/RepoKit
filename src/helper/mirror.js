@@ -1,3 +1,5 @@
+import { BARS_CSS } from '../core/page/widths.js';
+import { reveal } from '../page/frame.js';
 import { goToPlace, placeOf } from '../page/sync.js';
 
 // Does on this screen what somebody does on another one. Parts are found by their way through the page: "0/2/1".
@@ -32,4 +34,13 @@ export function watchHand(send) {
     },
   };
 }
-export const scrollToPart = (path) => byPath(document, path)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+export const scrollToPart = (path) => reveal(byPath(document, path));
+
+/** On the phone and the tablet of the scanner, the app is as wide as the screen. */
+export function hideBars() {
+  if (document.querySelector('style[data-rk-own="bars"]')) return;
+  const style = document.createElement('style');
+  style.setAttribute('data-rk-own', 'bars');
+  style.textContent = BARS_CSS;
+  document.head.append(style);
+}

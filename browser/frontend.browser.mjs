@@ -12,6 +12,17 @@ page.on('pageerror', (error) => { if (!/about:srcdoc/.test(error.stack)) errors.
 page.on('request', (request) => { if (!/^(?:data|blob|about):/.test(request.url()) && new URL(request.url()).origin !== new URL(url).origin) outside.push(request.url()); });
 const panel = (name) => page.getByRole('complementary', { name }), shown = (selector) => page.locator(`${selector}:visible`);
 const go = async (id) => { await page.evaluate((next) => { location.hash = `#/${next}`; }, id); };
+/** Where a part of the shown page lies in the window. RepoKit draws the page smaller than it is. */
+const spotOn = (selector, down = 0.5) => page.evaluate(([name, share]) => { const frame = [...document.querySelectorAll('.rk-desk-sheet > iframe')].find((one) => one.offsetParent), outer = frame.getBoundingClientRect(), scale = outer.width / frame.contentWindow.innerWidth, box = frame.contentDocument.querySelector(name).getBoundingClientRect(); return { x: outer.left + (box.left + box.width / 2) * scale, y: outer.top + (box.top + box.height * share) * scale }; }, [selector, down]);
+/** Drags a part of the shelf to a place and gives what RepoKit says there, before the part is let go. */
+async function drag(name, to) {
+  const from = await page.locator('.rk-shelf').getByRole('button', { name, exact: true }).boundingBox();
+  await page.mouse.move(from.x + 20, from.y + 14); await page.mouse.down(); await page.mouse.move(from.x + 32, from.y + 24, { steps: 3 }); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.waitForTimeout(150);
+  const said = await page.locator('.rk-ghost').innerText(), isWarning = await page.locator('.rk-ghost[data-warn]').count();
+  await page.mouse.up(); await page.waitForTimeout(150);
+  return { said: said.trim(), isWarning: isWarning > 0 };
+}
+const partsOf = () => page.evaluate(() => [...[...document.querySelectorAll('.rk-desk-sheet > iframe')].find((one) => one.offsetParent).contentDocument.querySelectorAll('main > *')].map((part) => [...part.children].map(({ localName }) => localName).join(' ')));
 const saved = async (button) => { const [file] = await Promise.all([page.waitForEvent('download'), button.click()]); return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'latin1') }; };
 
 try {
@@ -21,25 +32,54 @@ try {
   await found.getByRole('button', { name: 'Both 38px' }).click();
   await found.getByRole('tab', { name: /Changes/ }).click();
   await found.getByText('38px').first().waitFor();
+  // The whole page can be seen, down to its end, and with nothing beside it when somebody wants that.
+  const seen = () => page.evaluate(() => { const frame = [...document.querySelectorAll('.rk-desk-sheet > iframe')].find((one) => one.offsetParent), box = frame.getBoundingClientRect(), desk = frame.closest('.rk-desk').getBoundingClientRect(), { scrollingElement: root } = frame.contentDocument; root.scrollTo({ top: root.scrollHeight, behavior: 'instant' }); const end = frame.contentDocument.querySelector('footer').getBoundingClientRect(); return { fits: box.bottom <= desk.bottom + 1 && box.right <= desk.right + 1 && box.bottom <= innerHeight, end: end.bottom <= frame.contentWindow.innerHeight + 1, width: Math.round(box.width) }; });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  const small = await seen();
+  await page.getByRole('button', { name: 'Only the page' }).click();
+  await page.waitForTimeout(300);
+  const big = await seen();
+  assert.deepEqual([small.fits, small.end, big.fits, big.end, big.width > small.width * 1.2], [true, true, true, true, true], JSON.stringify([small, big]));
+  await page.getByRole('button', { name: 'Only the page' }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await go('page-builder');
-  const shelf = page.getByRole('region', { name: 'Parts' });
-  await page.getByRole('button', { name: 'Start with your header and footer' }).click();
+  const shelf = page.getByRole('region', { name: 'Parts' }), newPage = panel('The new page'), tab = (name) => shelf.getByRole('tab', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Start page', exact: true }).click();
+  await tab('Basic');
+  const title = await drag('Title', await spotOn('main h2', 0.9));
+  assert.deepEqual([title.isWarning, title.said.startsWith('The page has two main titles')], [true, true], title.said);
+  const strip = page.locator('.rk-tools-warn');
+  await strip.getByRole('button', { name: 'Make it a smaller heading' }).click();
+  await strip.waitFor({ state: 'hidden' });
+  assert.ok(!(await drag('Button', await spotOn('main h1', 0.95))).isWarning);
+  assert.match((await partsOf())[0], /^h1 button/);
+  // One of the page's own sections, and a new part after it, which gets a section of its own.
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await tab('Your parts');
+  await shelf.getByRole('button', { name: /^Sections/ }).click();
+  await shelf.getByRole('button', { name: /^Add Section/ }).first().click();
+  await tab('Basic');
+  await shelf.getByRole('button', { name: 'Text', exact: true }).click();
+  await page.waitForTimeout(200);
+  assert.deepEqual([(await partsOf()).length, (await partsOf())[1]], [2, 'p']);
+  await tab('Your parts');
   await shelf.getByRole('button', { name: 'bookings' }).click();
-  const newPage = panel('The new page');
   await newPage.getByRole('tab', { name: /Code/ }).click();
   await newPage.getByRole('textbox', { name: 'Name of the page' }).fill('Gift cards');
   await newPage.getByText(/maxlength/i).first().waitFor();
 
   await go('layout-debugger');
-  const reasons = panel('Reasons').locator('.rk-why-cause');
+  const reasons = panel('Reasons').locator('.rk-why-cause'), count = await reasons.first().waitFor().then(() => reasons.count());
+  for (let i = 0; i < count; i++) { await reasons.nth(i).locator('button').first().click(); await page.waitForTimeout(80); assert.ok(await shown('.rk-desk-sheet > iframe').count(), `the page stays when reason ${i + 1} is opened`); }
   await reasons.first().locator('button').first().click();
   await panel('Reasons').getByRole('button', { name: 'Use this fix' }).first().click();
 
   await go('overflow-scanner');
   const misfits = panel('What does not fit');
   await misfits.locator('.rk-check-group li').first().waitFor();
-  assert.equal(await shown('.rk-screen').count(), 4);
+  assert.equal(await shown('.rk-scan-screen').count(), 4);
   assert.match((await saved(page.getByRole('button', { name: 'Save picture' }))).name, /\.png$/);
 
   // The app in the frame comes late, as on slow internet. A lever that was pulled before that must still count.
@@ -74,6 +114,15 @@ try {
   await page.getByRole('button', { name: 'Tuner' }).click();
   await page.getByRole('tab', { name: 'Shader' }).click();
   await page.getByText(/^Drawn with/).last().waitFor();
+
+  // Every module once more in the same visit, with everything still open in it. Leaving one and coming back once made the window blank.
+  for (const id of ['ui-check', 'layout-debugger', 'page-builder', 'overflow-scanner', 'bug-reporter', 'network-chaos', 'schema', 'asset-workbench', 'layout-debugger', 'ui-check']) {
+    await go(id);
+    if (id === 'schema') await page.getByRole('button', { name: 'More schema options' }).waitFor();
+    else await page.waitForTimeout(350);
+    assert.equal(await page.locator('.rk-crash').count(), 0, id);
+    assert.ok((await page.locator('main:not(.rk-welcome)').innerText()).trim().length > 60, `${id} is not blank`);
+  }
 
   for (const width of [390, 1440]) { await page.setViewportSize({ width, height: 850 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scrolling at ${width}`); }
   assert.deepEqual(outside, [], 'nothing leaves the browser');

@@ -1,8 +1,9 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
+import { shortSelector } from '../../core/page/names.js';
 import { planFix } from './marks.js';
 
-const GROUPS = [['room', 'Room for your data and words'], ['fit', 'On this screen'], ['screens', 'On other screens'], ['lineup', 'Almost the same']];
+const GROUPS = [['place', 'In the wrong place'], ['room', 'Room for your data and words'], ['fit', 'On this screen'], ['screens', 'On other screens'], ['lineup', 'Almost the same']];
 
 function Fixes({ doc, item, onChange, onFix }) {
   const [asked, setAsked] = useState(null);
@@ -17,8 +18,8 @@ function Fixes({ doc, item, onChange, onFix }) {
     return (
       <div className="rk-fe-ask" role="group" aria-label="What should change?">
         <p>Other parts use this style too.</p>
-        <button type="button" className="rk-dna-button" onClick={() => make(plan.all)}>All {plan.reached} with <code>{first.selector.length > 26 ? `${first.selector.slice(0, 25)}…` : first.selector}</code></button>
-        <button type="button" className="rk-dna-button" onClick={() => make(plan.ones)}>{plan.covered > 1 ? `Only these ${plan.covered}` : 'Only this one'}</button>
+        <button type="button" className="rk-dna-button" onClick={() => make(plan.all)}>All {plan.reached} with <code>{shortSelector(first.selector)}</code></button>
+        {plan.ones.length > 0 && <button type="button" className="rk-dna-button" onClick={() => make(plan.ones)}>{plan.covered > 1 ? `Only these ${plan.covered}` : 'Only this one'}</button>}
         <button type="button" className="rk-ws-ghost-btn" onClick={() => setAsked(null)}>Cancel</button>
       </div>
     );

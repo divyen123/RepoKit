@@ -1,4 +1,4 @@
-import { classFor, usesTailwind } from '../core/page/classes.js';
+import { classFor, loudClass, tailwindOf } from '../core/page/classes.js';
 import { byId, nameOf, styleOf } from './frame.js';
 import { activeRules, classOfRule, matches, reach, whoSets } from './rules.js';
 
@@ -10,7 +10,8 @@ const ONE_SIDE = /^(?:padding|margin)-|^(?:row|column)-gap$|^overflow-[xy]$/; //
 
 /** Everything the same line of code draws. Changing that line changes all of them. */
 export const drawnTogether = (doc, el) => (el.dataset.rkSrc ? [...doc.querySelectorAll(`[data-rk-src="${CSS.escape(el.dataset.rkSrc)}"]`)].filter((other) => other.localName === el.localName) : [el]);
-export const isTailwind = (doc) => usesTailwind([...doc.querySelectorAll('style[data-rk-sheet]')].map((style) => style.textContent).join('\n'));
+/** The version of Tailwind that a page uses, or 0. */
+export const tailwindIn = (doc) => tailwindOf([...doc.querySelectorAll('style[data-rk-sheet]')].map((style) => style.textContent).join('\n'));
 
 /** The order of the page's layers, so that a class added later lands in the right one. */
 export function layerOrder(doc) {
@@ -24,7 +25,7 @@ export function layerOrder(doc) {
 function classSheet(doc, name, prop, value) {
   const style = doc.createElement('style');
   style.setAttribute('data-rk-own', '');
-  style.textContent = `@layer ${[...new Set([...layerOrder(doc), 'utilities'])].join(', ')};@layer utilities{.${CSS.escape(name)}{${prop}:${value}${name.endsWith('!') ? '!important' : ''}}}`;
+  style.textContent = `@layer ${[...new Set([...layerOrder(doc), 'utilities'])].join(', ')};@layer utilities{.${CSS.escape(name)}{${prop}:${value}${/^!|!$/.test(name) ? '!important' : ''}}}`;
   // As the first of its layer it wins only if the class also wins in the real page, wherever Tailwind puts it.
   if (ONE_SIDE.test(prop)) doc.head.append(style); else doc.head.prepend(style);
   return style;
@@ -53,7 +54,7 @@ export function applyChange(doc, change) {
       steps.push(() => { if (before === null) twin.removeAttribute('class'); else twin.setAttribute('class', before); });
     } else if (change.kind === 'inline') {
       const before = twin.getAttribute('style');
-      twin.style.setProperty(change.prop, change.value);
+      twin.style.setProperty(change.prop, change.value, change.important ? 'important' : '');
       steps.push(() => { if (before === null) twin.removeAttribute('style'); else twin.setAttribute('style', before); });
     } else if (change.kind === 'text' && !twin.children.length) {
       const before = twin.textContent;
@@ -91,11 +92,16 @@ export function waysToChange(doc, id, prop, value) {
   const works = (change) => { const undo = applyChange(doc, change), after = styleOf(el).getPropertyValue(prop); undo(); return { after, ok: after !== base.was || winner?.value === value }; };
   const ways = {};
 
-  if (isTailwind(doc)) {
+  const version = tailwindIn(doc);
+  if (version) {
     const drop = rules.filter((item) => matches(el, item.selector) && classOfRule(el, item.own) && [...item.rule.style].every((name) => name.startsWith('--tw-') || covers(prop, name))).map((item) => classOfRule(el, item.own));
     const plain = { ...base, kind: 'class', drop: [...new Set(drop)], add: [classFor(prop, value)], count: twins };
-    ways.one = works(plain).ok ? plain : { ...plain, add: [`${plain.add[0]}!`] };
-  } else ways.one = { ...base, kind: 'inline', count: twins };
+    ways.one = works(plain).ok ? plain : { ...plain, add: [loudClass(plain.add[0], version)] };
+  } else {
+    // Against !important the tag has to say it too, and React has no way to write that there.
+    const isLoud = winner?.type === 'rule' && winner.important;
+    if (!isLoud || !/\.[cm]?[jt]sx?:/.test(src)) ways.one = { ...base, kind: 'inline', count: twins, ...(isLoud ? { important: true } : {}) };
+  }
   if (winner?.type === 'inline') { ways.one = { ...base, kind: 'inline', count: twins }; return ways; }
 
   // A shared rule: the one that decides now, or else the element's own class rule, which can take one more value.
@@ -105,7 +111,7 @@ export function waysToChange(doc, id, prop, value) {
     const all = { ...base, kind: 'rule', selector: shared.own, sheet: shared.sheet, at: shared.at || '', important: Boolean(winner?.important), count: reach(doc, shared.selector) };
     if (works(all).ok) {
       // A rule that reaches nothing else is the element's own style, so that is the place to change it.
-      if (ways.one.kind === 'inline' && all.count <= twins) ways.one = all; else ways.all = all;
+      if ((!ways.one || ways.one.kind === 'inline') && all.count <= twins) ways.one = all; else ways.all = all;
     }
   }
   return ways;

@@ -18,6 +18,8 @@
   display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
   padding: 7px 18px; border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); font-size: 0.78rem;
 }
+.rk-fe-notice > p { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.rk-fe-notice > span { display: flex; align-items: center; gap: 6px; }
 .rk-fe-bar { padding-block: 8px; }
 .rk-fe-page { min-width: 0; max-width: min(340px, 100%); }
 .rk-fe-page > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -38,8 +40,14 @@
 .rk-fe-hint { font-size: 0.8rem; line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
 .rk-fe-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 
-/* The table */
-.rk-table { display: flex; min-width: 0; min-height: 0; flex-direction: column; padding: 0 22px 16px; overflow: hidden; background: var(--bg-base); }
+/* Only the page */
+.rk-fe-body[data-big] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.rk-fe-body[data-big] > :not(.rk-desk) { display: none; }
+.rk-fe-body[data-big] > .rk-desk { padding: 0 6px 6px; }
+
+/* The table. Pressing beside something and moving must not colour the page blue, as if it were a text. */
+.rk-desk, .rk-fe-bar, .rk-fe-tabs { user-select: none; }
+.rk-desk { display: flex; min-width: 0; min-height: 0; flex-direction: column; padding: 0 22px 16px; overflow: hidden; background: var(--bg-base); }
 .rk-ruler { position: relative; height: 34px; flex: none; margin: 0 auto; }
 .rk-ruler > svg { position: absolute; bottom: 4px; left: 0; overflow: visible; }
 .rk-ruler line { stroke: var(--text-muted); opacity: 0.6; }
@@ -49,13 +57,15 @@
 .rk-ruler-break:hover::before { inset-block: 4px 1px; }
 .rk-ruler-end { position: absolute; z-index: 2; bottom: 2px; left: 100%; display: flex; height: 24px; align-items: center; translate: -50% 0; cursor: ew-resize; touch-action: none; user-select: none; }
 .rk-ruler-end > b { padding: 2px 8px; border-radius: 5px; background: var(--cta-bg); color: var(--cta-text); font-size: 0.72rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.rk-table-room { position: relative; min-height: 0; flex: 1; }
-.rk-sheet { position: relative; height: 100%; margin: 0 auto; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--border-strong); }
-.rk-sheet > iframe { display: block; border: 0; background: #fff; transform-origin: 0 0; }
+.rk-desk-room { position: relative; min-height: 0; flex: 1; }
+.rk-desk-sheet { position: relative; height: 100%; margin: 0 auto; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--border-strong); }
+.rk-desk-note { position: absolute; z-index: 6; bottom: 14px; left: 50%; margin: 0; transform: translateX(-50%); padding: 7px 13px; border-radius: 999px; background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--border-strong), 0 8px 24px rgb(0 0 0 / 0.3); color: var(--text-primary); font-size: 12px; white-space: nowrap; }
+.rk-desk-sheet > iframe { display: block; border: 0; background: #fff; transform-origin: 0 0; }
 .rk-glass-sheet { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
 .rk-fe-module .rk-glass-sheet:focus-visible { outline-offset: -2px; }
 
 /* Marks and dimension lines */
+.rk-thumb { position: absolute; right: 2px; width: 4px; min-height: 24px; border-radius: 2px; background: rgb(128 128 128 / 0.75); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.5); pointer-events: none; }
 .rk-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .rk-marks > i { --tone: var(--wrong); position: absolute; font-style: normal; }
 .rk-marks > i[data-tone="quiet"] { border-bottom: 2px solid var(--tone); }
@@ -63,6 +73,7 @@
 .rk-marks > i[data-tone="pick"] { --tone: var(--pick); outline: 2px solid var(--tone); }
 .rk-marks > i[data-tone="hover"] { --tone: var(--pick); outline: 1px dashed var(--tone); }
 .rk-marks > i[data-tone="right"] { --tone: var(--right); outline: 1.5px solid var(--tone); }
+.rk-marks > i[data-tone="warn"] { --tone: var(--warn-solid-bg); --on-mark: var(--warn-solid-text); outline: 1.5px solid var(--tone); outline-offset: -1.5px; }
 .rk-marks em, .rk-dim > b { position: absolute; width: max-content; padding: 1px 5px; border-radius: 3px; background: var(--tone); color: var(--on-mark); font-size: 11px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 15px; white-space: nowrap; }
 .rk-marks em { bottom: calc(100% + 3px); left: -1px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .rk-marks > i[data-low] em { bottom: auto; top: calc(100% + 3px); }
@@ -133,6 +144,29 @@
 .rk-fe-byhand h3 { margin-bottom: 4px; font-weight: 650; }
 .rk-fe-byhand li { padding: 5px 0; overflow-wrap: anywhere; }
 
+/* How far a page is */
+.rk-fe-dialog section.rk-fe-work { display: grid; gap: 10px; }
+.rk-fe-work h3 { margin: 0; overflow-wrap: anywhere; }
+.rk-fe-work p { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rk-fe-going { height: 3px; overflow: hidden; border-radius: 2px; background: var(--bg-hover); }
+.rk-fe-going > i { display: block; width: 34%; height: 100%; border-radius: inherit; background: var(--accent); animation: rk-fe-going 1.3s ease-in-out infinite alternate; }
+.rk-fe-going[data-known] > i { animation: none; transition: width 200ms; }
+@keyframes rk-fe-going { from { translate: 0; } to { translate: 194%; } }
+@media (prefers-reduced-motion: reduce) { .rk-fe-going > i { width: 100%; opacity: 0.5; animation: none; } }
+.rk-fe-packages { display: flex; max-height: 116px; flex-wrap: wrap; gap: 5px; overflow: auto; }
+.rk-fe-packages > li { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 0.76rem; color: var(--text-primary); }
+
+/* The running page, for people to use */
+.rk-fe-dialog.rk-live-page { width: calc(100vw - 32px); height: calc(100dvh - 32px); max-width: none; max-height: none; }
+.rk-live-page[open] { display: flex; flex-direction: column; }
+.rk-fe-dialog.rk-live-page > header { flex: none; flex-wrap: wrap; gap: 8px 16px; padding: 12px 18px 8px; }
+.rk-live-page h2 { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-live-page > .rk-fe-hint { flex: none; padding: 0 18px 10px; }
+.rk-live-actions { display: flex; align-items: center; gap: 8px; }
+.rk-fe-dialog > .rk-live-room { min-height: 0; max-height: none; flex: 1; padding: 0; overflow: hidden; border-top: 1px solid var(--border-subtle); background: var(--bg-base); }
+.rk-live-room > div { height: 100%; margin: 0 auto; overflow: hidden; background: #fff; }
+.rk-live-room iframe { display: block; border: 0; transform-origin: 0 0; }
+
 /* Opening a page */
 .rk-fe-dialog { width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); margin: auto; padding: 0; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-card); color: var(--text-primary); }
 .rk-fe-dialog::backdrop { background: var(--scrim); }
@@ -144,7 +178,8 @@
 .rk-fe-dialog h3 { margin-bottom: 3px; font-size: 0.9rem; font-weight: 650; color: var(--text-primary); }
 .rk-fe-dialog ol { display: grid; gap: 7px; margin: 10px 0; padding-left: 20px; list-style: decimal; }
 .rk-fe-bookmark { margin-left: 4px; cursor: grab; }
-.rk-fe-files { display: grid; max-height: 220px; margin-top: 6px; overflow: auto; }
+.rk-fe-files { display: grid; max-height: 220px; margin: 6px 0 10px; overflow: auto; }
+.rk-fe-dialog section > p + .rk-ws-btn { margin-top: 10px; }
 .rk-fe-files button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; text-align: left; overflow-wrap: anywhere; color: var(--text-primary); }
 .rk-fe-files button:hover:not(:disabled) { background: var(--bg-hover); }
 .rk-fe-files button[aria-current] { background: var(--accent-soft); }
@@ -156,7 +191,7 @@
 @media (max-width: 860px) {
   .rk-fe-body { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
   .rk-fe-body > aside { border-top: 1px solid var(--border-strong); border-left: 0; }
-  .rk-table { padding: 0 14px 10px; }
+  .rk-desk { padding: 0 14px 10px; }
   .rk-ruler-end { translate: -90% 0; }
   .rk-fe-bar { padding: 6px 12px; }
 }

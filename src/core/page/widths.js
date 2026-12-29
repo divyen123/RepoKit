@@ -37,4 +37,6 @@ export function scanWidths(low = 320, high = 1600) {
 }
 
 export const DEVICES = [{ id: 'phone', label: 'Phone', width: 390, height: 844 }, { id: 'foldable', label: 'Foldable', width: 673, height: 841 }, { id: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { id: 'desktop', label: 'Desktop', width: 1440, height: 900 }];
+/** Phones and tablets lay their scrollbars over the page, so there it is as wide as the screen. On a computer they take some room. */
+export const BARS_CSS = '@media (max-width:1023px){*{scrollbar-width:none!important}}';
 export const deviceName = (width) => (width < 600 ? 'phones' : width < 1024 ? 'tablets' : 'computers');

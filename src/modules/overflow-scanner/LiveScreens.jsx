@@ -1,8 +1,9 @@
 import { ClipboardList, FileText, Maximize2, Minimize2, ScanSearch } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { copyToClipboard } from '../../core/download.js';
 import { joinScans, KINDS, packScreens, reportText } from '../../core/page/devices.js';
 import { DEVICES } from '../../core/page/widths.js';
+import { usePreviewSize } from '../../hooks/usePreviewSize.js';
 import { useLiveApp } from '../../hooks/useLiveApp.js';
 import AppBar from '../frontend/AppBar.jsx';
 import AppSilent from '../frontend/AppSilent.jsx';
@@ -11,7 +12,7 @@ import CommandLine from './CommandLine.jsx';
 
 /** A running app on four screens. What you scroll, click or type on one happens on all of them. */
 export default function LiveScreens({ active, onClose }) {
-  const [address, setAddress] = useState(null), [isAsking, setIsAsking] = useState(false), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [big, setBig] = useState(null), [size, setSize] = useState(null), [isCopied, setIsCopied] = useState(false), room = useRef(null), relay = useRef(() => {}), timer = useRef(0);
+  const [address, setAddress] = useState(null), [isAsking, setIsAsking] = useState(false), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [big, setBig] = useState(null), [isCopied, setIsCopied] = useState(false), room = useRef(null), relay = useRef(() => {}), timer = useRef(0);
   const onMessage = useCallback((message, index) => relay.current(message, index), []), { frameRef, greet, post, step } = useLiveApp({ address, onMessage });
   const scan = useCallback((after = 0) => { clearTimeout(timer.current); timer.current = setTimeout(() => DEVICES.forEach(({ id }, index) => post({ type: 'scan', options: { isTouch: id !== 'desktop' } }, index)), after); }, [post]);
   useEffect(() => {
@@ -23,7 +24,7 @@ export default function LiveScreens({ active, onClose }) {
       if (message.type === 'hand') { others({ type: 'hand', what: message.what, path: message.path, value: message.value, isChecked: message.isChecked }); scan(900); }
     };
   }, [post, scan]);
-  useLayoutEffect(() => { const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height })); observer.observe(room.current); return () => observer.disconnect(); }, []);
+  const size = usePreviewSize(room);
 
   const items = useMemo(() => joinScans(DEVICES.filter(({ id }) => scans[id]).map((screen) => ({ ...screen, found: scans[screen.id].found }))), [scans]);
   useEffect(() => { DEVICES.forEach(({ id }, index) => post({ type: 'marks', marks: items.flatMap((item, i) => (item.screens.find((screen) => screen.id === id)?.boxes || []).map(({ box }) => ({ box, text: String(i + 1), tone: opened && opened !== item.key ? 'faint' : 'wrong' }))) }, index)); }, [items, opened, post]);
@@ -40,16 +41,19 @@ export default function LiveScreens({ active, onClose }) {
       <div className="rk-fe-body">
         <div ref={room} className="rk-scan-wall rk-scroll" data-big={big || undefined}>
           {!address && <p className="rk-fe-hint">Open the address of your app. Then scroll, click or type on one screen, and the others do the same.</p>}
-          {/* All frames stay in place, so an app keeps its state when one screen gets bigger. */}
-          {address && active !== null && pack && pack.rows.map((row, i) => <div key={i} className="rk-scan-row" hidden={big && !row.some(({ id }) => id === big)}>{row.map((screen) => {
-            const index = DEVICES.indexOf(screen), scale = scaleOf(screen);
+          {/* All frames stay in place, so an app keeps its state when one screen gets bigger or the window changes its size. */}
+          {address && active !== null && pack && DEVICES.map((screen, index) => {
+            const scale = scaleOf(screen), isAway = Boolean(big) && big !== screen.id;
             return (
-              <figure key={screen.id} className="rk-screen" hidden={Boolean(big) && big !== screen.id} style={{ width: screen.width * scale }}>
-                <figcaption><b>{screen.label}</b> <span>{screen.width}</span><button type="button" className="rk-ws-icon-btn" aria-label={big ? 'Show all screens' : `Make ${screen.label} bigger`} title={big ? 'Show all screens' : 'Make bigger'} onClick={() => setBig(big ? null : screen.id)}>{big ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}</button></figcaption>
-                <div className="rk-screen-glass" data-live style={{ height: screen.height * scale }}><iframe key={address} ref={frameRef(index)} title={`${address} on ${screen.label}`} src={address} onLoad={() => greet(index)} style={{ width: screen.width, height: screen.height, transform: `scale(${scale})` }} /></div>
-              </figure>
+              <Fragment key={screen.id}>
+                {!big && pack.rows.length > 1 && screen === pack.rows[1][0] && <i className="rk-scan-break" />}
+                <figure className="rk-scan-screen" data-away={isAway || undefined} inert={isAway} style={{ width: isAway ? 0 : screen.width * scale }}>
+                  <figcaption><b>{screen.label}</b> <span>{screen.width}</span><button type="button" className="rk-ws-icon-btn" aria-label={big ? 'Show all screens' : `Make ${screen.label} bigger`} title={big ? 'Show all screens' : 'Make bigger'} onClick={() => setBig(big ? null : screen.id)}>{big ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}</button></figcaption>
+                  <div className="rk-scan-glass" data-live style={{ height: screen.height * scale }}><iframe key={address} ref={frameRef(index)} title={`${address} on ${screen.label}`} src={address} onLoad={() => greet(index)} style={{ width: screen.width, height: screen.height, transform: `scale(${scale})` }} /></div>
+                </figure>
+              </Fragment>
             );
-          })}</div>)}
+          })}
         </div>
         <aside aria-label="What does not fit">
           <div className="rk-scroll">

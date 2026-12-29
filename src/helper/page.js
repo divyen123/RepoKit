@@ -1,9 +1,10 @@
 import { CALM, createChaos, LEVERS } from '../core/helper/chaos.js';
+import { asideOf } from '../page/aside.js';
 import { scanPage } from '../page/overflow.js';
 import { openDock } from './dock.js';
 import { watchErrors } from './errors.js';
 import { showMarks } from './marks.js';
-import { pathOf, scrollToPart, watchHand } from './mirror.js';
+import { hideBars, pathOf, scrollToPart, watchHand } from './mirror.js';
 import { pickPart, showReport } from './pick.js';
 import { reportOn } from './report.js';
 import { watchScreen } from './screen.js';
@@ -69,7 +70,7 @@ function start() {
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
     clear: session.clear,
-    scan: ({ options, id }) => { const scan = scanPage(window, options); for (const item of scan.found) try { item.id = pathOf(document.querySelector(item.selector)); } catch { /* it is gone */ } tell({ type: 'scan', id, scan }); },
+    scan: ({ options, id }) => { if (options?.isTouch) hideBars(); const scan = scanPage(window, options, asideOf(window)); for (const item of scan.found) try { item.id = pathOf(document.querySelector(item.selector)); } catch { /* it is gone */ } tell({ type: 'scan', id, scan }); },
     scroll: ({ place }) => hand.scroll(place),
     hand: (message) => hand.hand(message),
     show: ({ path }) => scrollToPart(path),

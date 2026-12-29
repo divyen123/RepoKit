@@ -8,7 +8,7 @@ export function marksFor(item) {
   if (item.kind === 'height' || item.kind === 'corner') return all.flatMap((ids) => ids.map((id, i) => ({ id, tone: 'wrong', kind: item.kind, value: item.values[i], size: item.values[i] })));
   if (item.kind === 'edge') return all.flatMap((ids) => ids.map((id) => ({ id, tone: 'wrong', kind: item.side })));
   if (item.kind === 'gap') return all.map((ids) => ({ id: ids[1], tone: 'wrong', kind: item.way === 'row' ? 'gap-x' : 'gap-y', value: item.values[0], size: item.values[0] }));
-  return item.ids.map((id) => ({ id, tone: 'wrong' })).concat(all.slice(1).map(([id]) => ({ id, tone: 'wrong' })));
+  return [...new Set([...item.ids, ...all.map(([id]) => id)])].map((id) => ({ id, tone: 'wrong' }));
 }
 
 /**
@@ -18,8 +18,8 @@ export function marksFor(item) {
 export function planFix(doc, item, fix) {
   const ones = [], all = [];
   let reached = 0;
-  for (const { target, prop, value } of fix.edits) {
-    const at = item.ids.indexOf(target), targets = [...new Set((item.places || [item.ids]).map((ids) => ids[at] ?? target))], lines = new Set();
+  for (const { target, targets: own, prop, value } of fix.edits) {
+    const at = item.ids.indexOf(target), targets = own || [...new Set((item.places || [item.ids]).map((ids) => ids[at] ?? target))], lines = new Set();
     for (const id of targets) {
       const { one } = waysToChange(doc, id, prop, value), line = one?.kind === 'rule' ? `${one.sheet} ${one.selector}` : one?.src || id;
       if (one && !lines.has(line)) { lines.add(line); ones.push(one); }

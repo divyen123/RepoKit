@@ -31,6 +31,10 @@ describe('things that are almost the same', () => {
     assert.deepEqual(nearColors(uses).map(({ ids, values }) => [ids, values]), [[['3', '1'], ['#1f708b', '#1f6f8b']]]);
     assert.equal(toHex('rgba(0, 0, 0, 0.5)'), 'rgba(0, 0, 0, 0.5)');
   });
+  it('tells about a whole family of such colours once, and names the usual one last', () => {
+    const uses = ['rgb(20, 40, 60)', 'rgb(20, 40, 61)', 'rgb(20, 41, 62)'].map((color, i) => ({ prop: 'color', color, ids: i ? [`o${i}`] : ['a', 'b', 'c'] }));
+    assert.deepEqual(nearColors(uses).map(({ values, count, places }) => [values, count, places]), [[['#14283d', '#14293e', '#14283c'], 2, [['o1'], ['o2']]]]);
+  });
 });
 
 describe('the lists of wrong and right', () => {
@@ -91,6 +95,11 @@ describe('the data behind a text', () => {
   const limits = (texts, chosen) => Object.entries(limitsFor({ files, fields, texts, chosen })).map(([id, { max, field }]) => [id, max, field?.id]);
   it('is found in the code when the name and its owner fit a column', () => {
     assert.deepEqual(limits([at('a', 3), at('b', 4), at('c', 5), at('d', 6), at('e', 7)]), [['a', 80, 'rooms.name'], ['b', Infinity, 'rooms.about'], ['c', 120, 'prompt_versions.label'], ['d', 9, 'prompt_versions.state']]);
+  });
+  it('is found quickly in files with very long words', () => {
+    const start = performance.now(), fields = findFields({ 'server/art.js': { content: `const art = "${'a'.repeat(400_000)}";\nconst body = { nick: { type: 'string', maxLength: 30 } };` } });
+    assert.deepEqual(fields.map(({ name, max }) => [name, max]), [['nick', 30]]);
+    assert.ok(performance.now() - start < 1500);
   });
   it('is what a person says, when they say it', () => {
     const texts = [at('a', 3), { id: 'x', src: 'index.html:4:2', link: 'h3.name' }, { id: 'y', src: '', link: 'p.note' }];

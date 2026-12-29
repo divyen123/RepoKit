@@ -1,4 +1,5 @@
 import { parseSource, walk } from '../repository/sourceAnalysis.js';
+import { isPlainColor } from './cssSource.js';
 import { applyCuts, offsetAt } from './files.js';
 import { startTags } from './html.js';
 
@@ -73,20 +74,27 @@ export function editClasses(tag, { drop = [], add = [] }) {
   return tag.classes ? [[tag.classes.from, tag.classes.to, JSON.stringify(next)]] : [[tag.at, tag.at, ` ${tag.className}="${next}"`]];
 }
 
+/** The styles in a style="…". The `;` in a picture's address and in `&quot;` does not end one. */
+const stylesIn = (text) => (text.match(/(?:&#?\w+;|"[^"]*"|'[^']*'|\([^()]*\)|[^;])+/g) || []).map((item) => item.trim()).filter(Boolean).map((item) => ({ item, prop: item.split(':')[0].trim().toLowerCase(), value: item.slice(item.indexOf(':') + 1).trim() }));
+/** The name a new value goes under: a new colour takes the place of `background: #eee`. */
+const nameFor = (prop, valueOf) => (prop === 'background-color' && valueOf(prop) === undefined && isPlainColor(valueOf('background') ?? '') ? 'background' : prop);
+
 /** Sets styles on the tag itself. Returns cuts, or null when its style is made by code. */
 export function editStyle(tag, styles) {
   if (tag.isStyleFixed) return null;
-  const entries = Object.entries(styles);
+  let entries = Object.entries(styles);
   if (tag.type === 'html') {
-    const kept = (tag.style?.value || '').split(';').map((item) => item.trim()).filter((item) => item && !entries.some(([prop]) => item.split(':')[0].trim().toLowerCase() === prop));
+    const old = stylesIn(tag.style?.value || '');
+    entries = entries.map(([prop, value]) => [nameFor(prop, (name) => old.findLast((item) => item.prop === name)?.value), value]);
+    const kept = old.filter(({ prop }) => !entries.some(([name]) => name === prop)).map(({ item }) => item);
     const next = [...kept, ...entries.map(([prop, value]) => `${prop}: ${value}`)].join('; ').replace(/"/g, "'");
     return tag.style ? [[tag.style.from, tag.style.to, `style="${next}"`]] : [[tag.at, tag.at, ` style="${next}"`]];
   }
   const quoted = (value) => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`, key = (prop) => (prop.startsWith('--') ? `'${prop}'` : camel(prop));
   if (!tag.style) return [[tag.at, tag.at, ` style={{ ${entries.map(([prop, value]) => `${key(prop)}: ${quoted(value)}`).join(', ')} }}`]];
-  const cuts = [], fresh = [];
+  const cuts = [], fresh = [], oldOf = (prop) => tag.style.properties.find((item) => (item.key?.name ?? item.key?.value) === camel(prop));
   for (const [prop, value] of entries) {
-    const old = tag.style.properties.find((item) => (item.key?.name ?? item.key?.value) === camel(prop));
+    const old = oldOf(nameFor(prop, (name) => { const found = oldOf(name)?.value; return found && (found.type === 'StringLiteral' ? found.value : ''); }));
     if (old) cuts.push([old.value.start, old.value.end, quoted(value)]);
     else fresh.push(`${key(prop)}: ${quoted(value)}`);
   }

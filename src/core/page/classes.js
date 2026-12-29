@@ -21,7 +21,7 @@ export function classFor(prop, value) {
   return PREFIX[prop] ? `${PREFIX[prop]}-[${inside}]` : `[${prop}:${inside}]`;
 }
 
-/** True when a project's own classes are written with Tailwind, judged by its stylesheets or its settings. */
-export function usesTailwind(css) {
-  return /@layer\s+[^{;]*\butilities\b|--tw-/.test(css);
-}
+/** The version of Tailwind that finished stylesheets come from, or 0. Only version 4 keeps its layers in them. */
+export const tailwindOf = (css) => (/@layer\s+[^{;]*\butilities\b/.test(css) ? 4 : /--tw-/.test(css) ? 3 : 0);
+/** A class that wins against styles marked !important. */
+export const loudClass = (name, version) => (version === 3 ? `!${name}` : `${name}!`);

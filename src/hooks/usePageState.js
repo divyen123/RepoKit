@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { findFields } from '../core/page/fields.js';
 import { textOf } from '../core/page/files.js';
 import { readHtmlPage } from '../core/page/html.js';
@@ -7,13 +7,10 @@ import { PAGE_EXAMPLE } from '../data/pageExample.js';
 
 let nextId = 1;
 
-/** A page from an HTML file of a project. */
-export function pageFromFile(files, path, more = {}) {
-  const { html, missing, isScripted, title } = readHtmlPage(files, path);
-  return { source: 'folder', title, url: path, html, missing, isScripted, width: 1280, height: 860, failed: [], shadow: 0, ...more };
+function openExample() {
+  const { html, missing, title } = readHtmlPage(PAGE_EXAMPLE.files, PAGE_EXAMPLE.page);
+  return { source: 'example', title, url: PAGE_EXAMPLE.page, html, missing, width: PAGE_EXAMPLE.width, height: PAGE_EXAMPLE.height, failed: [], shadow: 0, key: 0 };
 }
-
-const openExample = () => ({ ...pageFromFile(PAGE_EXAMPLE.files, PAGE_EXAMPLE.page, { source: 'example', width: PAGE_EXAMPLE.width, height: PAGE_EXAMPLE.height }), key: 0 });
 
 /** Changes of the same value on the same part replace each other, so dragging a slider is one step. */
 const isSameEdit = (a, b) => a && a.target === b.target && a.kind === b.kind && a.prop === b.prop && a.selector === b.selector && a.gesture && a.gesture === b.gesture;
@@ -23,18 +20,28 @@ const NOTHING_SAVED = { files: {}, count: 0 };
 
 /**
  * Holds one page in memory for all Frontend modules. Files are kept as they were when the page was opened: the lines
- * that the page points to are lines of those files, also after saving. `written` is what the disk has by now.
+ * that the page points to are lines of those files, also after saving. `written` is what RepoKit has saved since.
+ * `hasDesign` says that Page Builder holds a new page made of this one's parts.
  */
 export function usePageState({ projectFiles, projectName, onSave }) {
-  const [page, setPage] = useState(openExample), [changes, setChanges] = useState([]), [undone, setUndone] = useState([]), [saved, setSaved] = useState(NOTHING_SAVED), [links, setLinks] = useState(PAGE_EXAMPLE.links);
+  const [page, setPage] = useState(openExample), [changes, setChanges] = useState([]), [undone, setUndone] = useState([]), [saved, setSaved] = useState(NOTHING_SAVED), [links, setLinks] = useState(PAGE_EXAMPLE.links), [hasDesign, setHasDesign] = useState(false);
   const [project, setProject] = useState({ files: projectFiles, written: {} }), [opened, setOpened] = useState(projectFiles), isExample = page.source === 'example';
   if (project.files !== projectFiles) {
     setProject({ files: projectFiles, written: {} });
+    if (page.ranApp) setPage({ ...page, ranApp: false, stand: null });
     if (!changes.length && !undone.length) setOpened(projectFiles);
   }
-  const files = isExample ? PAGE_EXAMPLE.files : opened, current = useMemo(() => withWritten(project.files, project.written), [project]);
+  const files = isExample ? PAGE_EXAMPLE.files : opened, { files: read, written } = project;
+  const current = useMemo(() => withWritten(read, written), [read, written]);
 
-  const openPage = useCallback((next) => { setPage({ ...next, key: nextId++ }); setOpened(current); setChanges([]); setUndone([]); setSaved(NOTHING_SAVED); setLinks(next.source === 'example' ? PAGE_EXAMPLE.links : {}); }, [current]);
+  const openPage = useCallback((next) => {
+    setPage({ ...next, key: nextId++ });
+    setOpened(current);
+    setChanges([]); setUndone([]); setSaved(NOTHING_SAVED); setLinks(next.source === 'example' ? PAGE_EXAMPLE.links : {});
+  }, [current]);
+  // Some pages stay open out of sight, to show how they look on other screens.
+  useEffect(() => () => page.stand?.close(), [page.stand]);
+  useEffect(() => page.release, [page.release]);
   const addChange = useCallback((change) => {
     setUndone([]);
     setChanges((old) => (isSameEdit(old.at(-1), change) ? [...old.slice(0, -1), { ...change, id: old.at(-1).id, was: old.at(-1).was }] : [...old, { ...change, id: nextId++ }]));
@@ -68,7 +75,7 @@ export function usePageState({ projectFiles, projectName, onSave }) {
 
   return useMemo(() => ({
     page, isExample, files, projectFiles: current, name: isExample ? PAGE_EXAMPLE.name : projectName,
-    fields, links, linkData, changes, canRedo: undone.length > 0, patch, unsaved, isSaved: saved.count > 0 && !unsaved.length,
+    fields, links, linkData, changes, canRedo: undone.length > 0, patch, unsaved, isSaved: saved.count > 0 && !unsaved.length, hasDesign, setHasDesign,
     openPage, openExample: () => openPage(openExample()), addChange, undo, redo, removeChange, clearChanges, save,
-  }), [page, isExample, files, current, projectName, fields, links, linkData, changes, undone, patch, unsaved, saved, openPage, addChange, undo, redo, removeChange, clearChanges, save]);
+  }), [page, isExample, files, current, projectName, fields, links, linkData, changes, undone, patch, unsaved, saved, hasDesign, openPage, addChange, undo, redo, removeChange, clearChanges, save]);
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { joinScans, packScreens, reportText } from '../src/core/page/devices.js';
+import { scanPage } from '../src/page/overflow.js';
 
 const item = (kind, selector, more = {}) => ({ kind, selector, id: '7', name: 'Prices', by: 30, box: { x: 10, y: 20, width: 400, height: 50 }, ...more });
 
@@ -20,6 +21,9 @@ describe('what does not fit on several screens', () => {
     assert.equal(packScreens(screens, { width: 900, height: 900 }).rows.length, 2);
   });
   it('keeps the code that runs in other pages free of imports', () => {
-    for (const path of ['../src/page/overflow.js', '../src/core/page/devices.js']) assert.doesNotMatch(readFileSync(new URL(path, import.meta.url), 'utf8'), /^import /m);
+    const textOf = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    for (const path of ['../src/page/aside.js', '../src/page/overflow.js', '../src/core/page/devices.js']) assert.doesNotMatch(textOf(path), /^import /m);
+    assert.doesNotMatch(scanPage.toString(), /\basideOf\b/);
+    for (const path of ['../apps/cli/repokit-scan.mjs', '../src/modules/overflow-scanner/scannerFile.js']) assert.match(textOf(path), /page\/aside\.js/, path);
   });
 });

@@ -26,7 +26,7 @@ const PROMPT_NAME = /prompt(?:_?(?:text|template|message|body))?(?:_?v?\d+)?$/i;
 const PROMPT_FIELD = /^(?:system|instructions?|systemInstructions?|(?:system|user)(?:Message|Template))$/;
 const PROMPT_BUILDER = /^(?!(?:enhance|save|load|parse|validate|handle|send|run|use|open|close|show|set|delete|update|fetch|extract|normalize|clean|select|copy|store|log|score|is|has)(?:[A-Z_]|$))/;
 const PROMPT_FILE = /(?:^|\/)prompts?\/.+\.(?:md|mdx|txt|hbs|j2|jinja)$|\.prompt(?:\.(?:md|txt))?$|\.prompty$/i;
-const PROMPT_REFERENCE = /[\w.-]+\.(?:md|mdx|txt|hbs|j2|jinja|prompt|prompty)$/i;
+const PROMPT_REFERENCE = /[\w.-]\.(?:md|mdx|txt|hbs|j2|jinja|prompt|prompty)$/i;
 const ENV_FILE = /(?:^|\/)\.env(?:\.[^/]+)?$/i;
 const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=/;
 const VITE_BUILTINS = new Set(['MODE', 'DEV', 'PROD', 'SSR', 'BASE_URL']);

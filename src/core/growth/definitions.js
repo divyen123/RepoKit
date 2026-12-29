@@ -7,7 +7,7 @@ import { columnOf, createTables, plural } from './tables.js';
 
 // Finds every table a project describes, in SQL files, Drizzle, Prisma, Mongoose, Sequelize or TypeORM.
 
-const DEFINES = /\w*[tT]able(?:Creator)?\s*\(|\bSchema\s*(?:<[^>]*>)?\s*\(|\.define\s*\(|\.init\s*\(|@Entity\b|create\s+(?:table|unique|index|type)\b|\.collection\s*\(/;
+const DEFINES = /[tT]able(?:Creator)?\s*\(|\bSchema\s*(?:<[^>]*>)?\s*\(|\.define\s*\(|\.init\s*\(|@Entity\b|create\s+(?:table|unique|index|type)\b|\.collection\s*\(/;
 const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 const lineAt = (text, at) => text.slice(0, at).split('\n').length;
 const isTrue = (node) => node?.type === 'BooleanLiteral' && node.value;

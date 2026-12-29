@@ -48,7 +48,7 @@ function tagCuts(tag, changes) {
     for (const change of classes) { drop = [...drop, ...change.drop.filter((name) => !add.includes(name))]; add = [...add.filter((name) => !change.drop.includes(name)), ...change.add]; }
     take(editClasses(tag, { drop, add }), classes, REASONS.byCode);
   }
-  if (inline.length) take(editStyle(tag, Object.fromEntries(inline.map(({ prop, value }) => [prop, value]))), inline, REASONS.byCode);
+  if (inline.length) take(editStyle(tag, Object.fromEntries(inline.map(({ prop, value, important }) => [prop, important ? `${value} !important` : value]))), inline, REASONS.byCode);
   if (text) take(editText(tag, text.value), [text], REASONS.fromData);
   return { cuts, failed };
 }

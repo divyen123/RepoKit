@@ -2,9 +2,11 @@ import { useCallback, useMemo, useReducer, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
 import { judge } from '../../core/page/findings.js';
 import { limitsFor } from '../../core/page/links.js';
-import { brokenStretches, clampWidth } from '../../core/page/widths.js';
+import { brokenStretches, clampWidth, deviceName } from '../../core/page/widths.js';
+import { useLiveDoc } from '../../hooks/useLiveDoc.js';
 import { usePageCheck } from '../../hooks/usePageCheck.js';
-import { byId } from '../../page/frame.js';
+import { useScreenCopy } from '../../hooks/useScreenCopy.js';
+import { byId, reveal } from '../../page/frame.js';
 import { stretchTexts } from '../../page/measure.js';
 import ChangeList from '../frontend/ChangeList.jsx';
 import DataLink from '../frontend/DataLink.jsx';
@@ -19,12 +21,12 @@ import './ui-check.css';
 /** Measures a page and lists what is wrong and what is right. */
 export default function UiCheckSuite({ active }) {
   const { page, files, fields, links, changes, addChange } = usePage();
-  const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [longer, setLonger] = useState(1), [doc, setDoc] = useState(null), [, redraw] = useReducer((n) => n + 1, 0); // the panel shows values of the page, so it is drawn again after each change
-  const [tab, setTab] = useState('wrong'), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [ignored, setIgnored] = useState([]);
+  const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [longer, setLonger] = useState(1), [doc, setDoc] = useLiveDoc(active), [, redraw] = useReducer((n) => n + 1, 0); // the panel shows values of the page, so it is drawn again after each change
+  const [tab, setTab] = useState('wrong'), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [ignored, setIgnored] = useState([]), [isBig, setIsBig] = useState(false);
   if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('wrong'); setOpened(null); setPicked(null); setIgnored([]); setLonger(1); }
   const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []);
 
-  const { now, scan, isBusy } = usePageCheck({ page, changes, width, isOn: active });
+  const { view, isTurning } = useScreenCopy(page, width, active), { now, scan, isBusy } = usePageCheck({ page: view, opened: page, changes, width, isOn: active });
   const limits = useMemo(() => (now ? limitsFor({ files, fields, texts: now.measured.texts, chosen: links }) : {}), [now, files, fields, links]);
   const { wrong, right } = useMemo(() => (now ? judge(now.measured, limits) : { wrong: [], right: [] }), [now, limits]);
   const others = useMemo(() => onOtherScreens(scan, doc, width, wrong), [scan, doc, width, wrong]);
@@ -36,28 +38,28 @@ export default function UiCheckSuite({ active }) {
     const current = items.find(({ id }) => id === opened);
     return current ? marksFor(current) : items.filter(({ group }) => group !== 'screens').flatMap((item) => (item.places || [item.ids]).flat().map((id) => ({ id, tone: 'quiet' })));
   }, [tab, picked, opened, items]);
-  const after = useCallback((frame) => stretchTexts(frame, longer), [longer]), ready = useCallback((frame) => { setDoc(frame); redraw(); }, []);
+  const after = useCallback((frame) => stretchTexts(frame, longer), [longer]), ready = useCallback((frame) => { setDoc(frame); redraw(); }, [setDoc]);
 
   function pick(id) { setPicked(id); setTab(id ? 'style' : 'wrong'); setOpened(null); }
   function open(item) {
     setOpened(item?.id ?? null);
     if (item?.width) setWidth(item.width);
-    if (item && doc) requestAnimationFrame(() => byId(doc, item.ids[0])?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    if (item && doc) requestAnimationFrame(() => reveal(byId(doc, item.ids[0])));
   }
   const tabs = [['wrong', 'Wrong', items.length], ['right', 'Right', right.length], ...(picked ? [['style', 'Style']] : []), ['changes', 'Changes', changes.length]];
   const text = now?.measured.texts.find(({ id }) => id === picked);
 
   return (
     <div className="rk-fe-module rk-check">
-      <PageBar width={width} onWidth={setWidth}>
+      <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig}>
         <label className="rk-check-longer"><span>Longer words</span><input type="range" min="1" max="3" step="0.1" value={longer} aria-valuetext={longer === 1 ? 'as they are' : `${longer} times as long`} onChange={(event) => setLonger(Number(event.target.value))} /><output>{longer === 1 ? 'off' : `×${longer.toFixed(1)}`}</output></label>
       </PageBar>
       <PageNotice />
-      <div className="rk-fe-body">
-        {active && <PageFrame page={page} changes={changes} width={width} onWidth={setWidth} marks={marks} stretches={stretches} after={after} onReady={ready} onPick={pick} />}
+      <div className="rk-fe-body" data-big={isBig || undefined}>
+        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} stretches={stretches} after={after} onReady={ready} onPick={pick} />}
         <aside aria-label="What was found">
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-check-${id}`} aria-selected={tab === id} aria-controls="rk-check-panel" onClick={() => setTab(id)}>{label}{count !== undefined && <span data-tone={id}>{count}</span>}</button>)}</div>
-          <div id="rk-check-panel" role="tabpanel" aria-labelledby={`rk-check-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>
+          <div id="rk-check-panel" role="tabpanel" aria-labelledby={`rk-check-${tab}`} className="rk-scroll" aria-busy={isBusy || isTurning || undefined}>
             {tab === 'wrong' && <Wrong items={items} openId={opened} doc={doc} isBusy={isBusy} onOpen={open} onEdit={pick} onChange={(list) => { list.forEach(addChange); setOpened(null); }} onIgnore={(item) => { setIgnored([...ignored, item]); setOpened(null); }} />}
             {tab === 'right' && <Right items={right} ignored={ignored} onRestore={(item) => setIgnored(ignored.filter(({ id }) => id !== item.id))} />}
             {tab === 'style' && picked && doc && <StylePanel key={picked} doc={doc} id={picked} onPick={pick} limit={text?.limit ? `${text.limit} letters fit` : ''} extra={text && <DataLink text={text} limit={limits[picked]} />} />}

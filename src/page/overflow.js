@@ -3,9 +3,9 @@
  * on each other, and buttons too small for a finger. Returns { width, height, pageWidth, pageHeight, found }, where found is
  * [{ kind, selector, id, name, by, box, other, otherName, hiddenBy, side }] and boxes are measured from the top of the page.
  *
- * The command-line scanner and the helper run this function inside of other pages, so it uses nothing from outside of itself.
+ * The command-line scanner runs this function inside of other pages, so it uses nothing from outside of itself, and gets `isAside` as well.
  */
-export function scanPage(win, { isTouch = true, smallest = 24 } = {}) {
+export function scanPage(win, { isTouch = true, smallest = 24 } = {}, isAside = () => false) {
   const doc = win.document, root = doc.documentElement, wide = root.clientWidth, tall = win.innerHeight, found = [];
   const css = (el) => win.getComputedStyle(el), boxOf = (el) => el.getBoundingClientRect(), round = (value) => Math.round(value * 10) / 10;
   const isShown = (el) => { const box = boxOf(el); return el.namespaceURI === 'http://www.w3.org/1999/xhtml' && box.width > 1 && box.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
@@ -34,13 +34,17 @@ export function scanPage(win, { isTouch = true, smallest = 24 } = {}) {
     }
     return null;
   };
+  const isAway = (box) => box.left >= wide - 1 || box.right <= 1;
+  /** True inside of something fixed that is beside the window, such as a menu that nobody has opened. */
+  const isWaiting = (el) => { for (let node = el; node && node !== root; node = node.parentElement) if (css(node).position === 'fixed') return isAway(boxOf(node)); return false; };
   const past = new Set();
   for (const el of all) {
     const box = boxOf(el), by = Math.max(box.right - wide, -box.left);
     if (by <= 1 || past.has(el.parentElement)) { if (by > 1) past.add(el); continue; }
-    const keeper = keeperOf(el), isAway = box.left >= wide - 1 || box.right <= 1;
+    const keeper = keeperOf(el);
     if (keeper?.scrolls && keeper.node.scrollWidth > keeper.node.clientWidth + 1) continue;
-    if (isAway && (keeper || box.right <= 1 || css(el).position === 'fixed')) continue; // waits outside until it is opened
+    if (isAway(box) && (keeper || box.right <= 1 || isWaiting(el))) continue; // waits outside until it is opened
+    if (keeper && isAside(el)) continue;
     if (keeper && !(el.innerText || '').trim() && !el.querySelector('img, input, button')) continue; // decoration
     if (box.left < 0 && box.right <= wide + 1 && !keeper) continue; // to the left nobody can scroll, and it is mostly decoration
     past.add(el);
@@ -72,7 +76,9 @@ export function scanPage(win, { isTouch = true, smallest = 24 } = {}) {
     for (const el of all) {
       if (!el.matches(TAPS) || el.disabled || el.parentElement.closest(TAPS)) continue;
       if (css(el).display === 'inline' && texts(el.parentElement).length) continue; // a link in the middle of a sentence
-      const box = boxOf(el), label = el.closest('label') || (el.id && doc.querySelector(`label[for="${win.CSS.escape(el.id)}"]`)), around = label && isShown(label) ? boxOf(label) : box;
+      const box = boxOf(el);
+      if (isAway(box) && isWaiting(el)) continue;
+      const label = el.closest('label') || (el.id && doc.querySelector(`label[for="${win.CSS.escape(el.id)}"]`)), around = label && isShown(label) ? boxOf(label) : box;
       const width = Math.max(box.width, around.width), height = Math.max(box.height, around.height);
       if (width < smallest - 0.5 || height < smallest - 0.5) add('tap', el, smallest - Math.min(width, height));
     }

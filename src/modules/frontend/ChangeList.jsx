@@ -4,6 +4,7 @@ import { usePage } from '../../context/PageContext.js';
 import { useWorkspace } from '../../context/useWorkspace.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
 import { patchText } from '../../core/page/hunks.js';
+import { shortSelector } from '../../core/page/names.js';
 import Diff from './Diff.jsx';
 
 const short = (value) => (value.length > 34 ? `${value.slice(0, 33)}…` : value);
@@ -27,7 +28,7 @@ export default function ChangeList() {
       <ul>
         {changes.map((change) => (
           <li key={change.id}>
-            <span><b>{change.kind === 'text' ? 'Words' : change.prop}</b> {short(change.was)} to {short(change.value)}<small>{change.kind === 'rule' ? `${change.selector}, ${change.count} part${change.count === 1 ? '' : 's'}` : `${change.label}${change.count > 1 ? `, ${change.count} parts` : ''}`}</small></span>
+            <span><b>{change.kind === 'text' ? 'Words' : change.prop}</b> {short(change.was)} to {short(change.value)}<small>{change.kind === 'rule' ? `${shortSelector(change.selector, 40)}, ${change.count} part${change.count === 1 ? '' : 's'}` : `${change.label}${change.count > 1 ? `, ${change.count} parts` : ''}`}</small></span>
             <button type="button" className="rk-ws-icon-btn" aria-label={`Take back: ${change.prop || 'words'} of ${change.label}`} title="Take back" onClick={() => removeChange(change.id)}><X aria-hidden="true" /></button>
           </li>
         ))}

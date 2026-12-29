@@ -94,3 +94,9 @@ test('leaves out rollbacks, tests and tables that were dropped', () => {
   assert.deepEqual(names({ 'migrations/1.up.sql': 'CREATE TABLE a (id int); CREATE TABLE b (id int);', 'migrations/1.down.sql': 'DROP TABLE a; DROP TABLE b;', 'migrations/2.up.sql': 'DROP TABLE b;' }), ['a']);
   assert.deepEqual(names({ 'schema.sql': 'CREATE TABLE a (id int);', 'tests/fixtures/other.test.sql': 'CREATE TABLE z (id int);' }).includes('a'), true);
 });
+
+test('files with very long words are read quickly', () => {
+  const art = `export const art = "${'a'.repeat(400_000)}";`, start = performance.now();
+  assert.deepEqual(describe(read({ 'art.js': art, 'schema.js': `import { pgTable, serial } from 'drizzle-orm/pg-core';\nexport const users = pgTable('users', { id: serial('id').primaryKey() });\n${art}` })), ['users(id) key(id)']);
+  assert.ok(performance.now() - start < 3000, 'a search that starts again at every letter would take minutes');
+});

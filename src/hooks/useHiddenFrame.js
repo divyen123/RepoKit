@@ -18,7 +18,7 @@ export function useHiddenFrame(page, isOn) {
       await Promise.race([doc.fonts.ready, new Promise((resolve) => { setTimeout(resolve, 3000); })]);
       if (frame.isConnected) setReady({ page, frame, doc });
     };
-    frame.srcdoc = frameHtml(page.html);
+    frame.srcdoc = frameHtml(page.html, page.source === 'folder');
     document.body.append(frame);
     return () => { frame.remove(); setReady(null); };
   }, [page, isOn]);

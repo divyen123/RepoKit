@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { classFor } from '../src/core/page/classes.js';
+import { classFor, loudClass, tailwindOf } from '../src/core/page/classes.js';
 import { cssRules, editRule, plainSelector } from '../src/core/page/cssSource.js';
 import { readDelivery } from '../src/core/page/delivery.js';
 import { applyCuts, linkedFile, matchFile, readPlace } from '../src/core/page/files.js';
@@ -30,12 +30,20 @@ describe('reading a plain HTML page', () => {
     assert.deepEqual([page.title, page.missing, page.isScripted], ['Shop', ['https://fonts.example/x.css', 'photo.png'], false]);
   });
   it('lists the pages, and says when a script draws one', () => {
-    assert.deepEqual(htmlPages(files), ['index.html', 'pages/deep/index.html']);
+    assert.deepEqual(htmlPages(Object.keys(files)), ['index.html', 'pages/deep/index.html']);
     assert.equal(readHtmlPage(files, 'pages/deep/index.html').isScripted, true);
   });
   it('finds linked files', () => {
     assert.equal(linkedFile({ 'public/a.css': 'x' }, 'index.html', '/a.css?v=1'), 'public/a.css');
     assert.equal(linkedFile({ 'a.css': 'x' }, 'index.html', 'https://x.test/a.css'), null);
+  });
+});
+
+describe('putting new text over old', () => {
+  it('takes changes in any order, also two at the same place', () => {
+    assert.equal(applyCuts('abcdef', [[4, 5, 'E'], [0, 1, 'A'], [2, 2, '-']]), 'Ab-cdEf');
+    assert.equal(applyCuts('ab', [[1, 1, 'x'], [1, 2, 'B']]), 'axB');
+    assert.equal(applyCuts('ab', []), 'ab');
   });
 });
 
@@ -102,6 +110,17 @@ describe('writing changes into the code', () => {
     assert.match(patched(files, { kind: 'inline', src: at('<a '), prop: 'height', value: '30px' }, { kind: 'inline', src: at('<a '), prop: 'margin-top', value: '2px' })['src/App.jsx'], /style=\{\{ height: '30px', marginTop: '2px' \}\}/);
     assert.match(patched(files, { kind: 'inline', src: 'index.html:2:1', prop: 'height', value: '30px' })['index.html'], /<p style="height: 30px" class="lead">/);
   });
+  it('puts a new colour where the old one stands', () => {
+    const color = { prop: 'background-color', value: '#a30' }, rule = (css) => patched({ 'a.css': css }, { kind: 'rule', sheet: 'a.css', selector: '.k', ...color })['a.css'];
+    assert.equal(rule('.k { background: #0a5; top: 0 }'), '.k { background: #a30; top: 0 }');
+    assert.equal(rule('.k { background: rgb(1 2 3 / 40%) !important }'), '.k { background: #a30 !important }');
+    assert.equal(rule('.k { background: url(a.png) #0a5; }'), '.k { background: url(a.png) #0a5; background-color: #a30; }');
+    const onTag = (tag) => patched({ 'index.html': tag }, { kind: 'inline', src: 'index.html:1:1', ...color })['index.html'];
+    assert.equal(onTag('<p style="background: red; top: 0">'), '<p style="top: 0; background: #a30">');
+    assert.equal(onTag('<p style="background: url(data:image/png;base64,AA==); font-family: &quot;Inter&quot;, serif">'), '<p style="background: url(data:image/png;base64,AA==); font-family: &quot;Inter&quot;, serif; background-color: #a30">');
+    const inJsx = (style) => patched({ 'a.jsx': `const a = <p style={{ ${style} }} />;` }, { kind: 'inline', src: 'a.jsx:1:11', ...color })['a.jsx'];
+    assert.deepEqual([inJsx("background: 'red'"), inJsx('background: tint')], ["const a = <p style={{ background: '#a30' }} />;", "const a = <p style={{ background: tint, backgroundColor: '#a30' }} />;"]);
+  });
   it('changes HTML text, and a rule in the same file', () => {
     assert.equal(patched(files, { kind: 'text', src: 'index.html:3:1', value: 'A < B' }, { kind: 'rule', sheet: 'index.html', selector: '.k', prop: 'top', value: '4px' })['index.html'], '<style>.k { top: 4px }</style>\n<p class="lead">One</p>\n<b>A &lt; B</b>');
   });
@@ -112,6 +131,13 @@ describe('writing changes into the code', () => {
     assert.deepEqual(patched(files, { kind: 'text', src: at('<h1'), value: 'x' }, { kind: 'class', src: at('<p '), drop: [], add: ['a'] }, { kind: 'class', src: '', drop: [], add: [] }, { kind: 'rule', selector: '.zzz', prop: 'top', value: '1px' }, { kind: 'class', src: 'src/App.jsx:99:1', drop: [], add: ['a'] }).left,
       ['This part’s line in the code is not known.', 'The style rule was not found in the project.', 'This text comes from data, not from the code.', 'This class or style is made by code.', 'The code has changed since the page was copied.']);
     assert.deepEqual(patched({}, { kind: 'text', src: 'a:1:1', value: 'x' }).left, ['Open the project to save this change.']);
+  });
+  it('says !important again where the project does', () => {
+    assert.match(patched(files, { kind: 'inline', src: 'index.html:2:1', prop: 'height', value: '30px', important: true })['index.html'], /<p style="height: 30px !important" class="lead">/);
+    assert.equal(patched({ 'a.css': '.k { top: 1px !important }' }, { kind: 'rule', sheet: 'a.css', selector: '.k', prop: 'top', value: '4px' })['a.css'], '.k { top: 4px !important }');
+    assert.match(patched({ 'a.css': '.k { left: 1px }' }, { kind: 'rule', sheet: 'a.css', selector: '.k', prop: 'top', value: '4px', important: true })['a.css'], /top: 4px !important/);
+    assert.deepEqual(['@layer theme, utilities;', '.a { --tw-shadow: 0 }', '.a { color: red }'].map(tailwindOf), [4, 3, 0]);
+    assert.deepEqual([loudClass('mt-4', 4), loudClass('mt-4', 3)], ['mt-4!', '!mt-4']);
   });
   it('names Tailwind classes', () => {
     assert.deepEqual([['height', '37px'], ['color', 'rgb(1, 2, 3)'], ['overflow', 'clip'], ['align-items', 'center'], ['flex-shrink', '0']].map(([prop, value]) => classFor(prop, value)), ['h-[37px]', 'text-[rgb(1,2,3)]', 'overflow-clip', '[align-items:center]', 'shrink-0']);

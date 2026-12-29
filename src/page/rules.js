@@ -3,13 +3,13 @@ import { styleOf } from './frame.js';
 
 // Which style rule decides how something looks. The browser does not tell, so each candidate is tried out.
 
-/** Every style rule that applies at this size, in order: { rule, selector, own, layer, sheet, at }. */
-export function activeRules(doc) {
-  const view = doc.defaultView, flat = [];
+/** Every style rule that applies at this size, in order: { rule, selector, own, layer, sheet, at }. `anySize` adds those of other screens. */
+export function activeRules(doc, anySize = false) {
+  const view = doc.defaultView, flat = [], applies = (query) => (anySize ? !/\bprint\b/.test(query) : view.matchMedia(query).matches);
   const walk = (rules, context) => {
     for (const rule of rules) {
       if (rule instanceof view.CSSLayerBlockRule) walk(rule.cssRules, { ...context, layer: context.layer ? `${context.layer}.${rule.name}` : rule.name || '(no name)' });
-      else if (rule instanceof view.CSSMediaRule) { if (view.matchMedia(rule.conditionText).matches) walk(rule.cssRules, { ...context, at: `@media ${rule.conditionText}` }); }
+      else if (rule instanceof view.CSSMediaRule) { if (applies(rule.conditionText)) walk(rule.cssRules, { ...context, at: `@media ${rule.conditionText}` }); }
       else if (rule instanceof view.CSSSupportsRule) { if (view.CSS.supports(rule.conditionText)) walk(rule.cssRules, context); }
       else if (rule instanceof view.CSSStyleRule) {
         const selector = !context.parent ? rule.selectorText : rule.selectorText.includes('&') ? rule.selectorText.replaceAll('&', `:is(${context.parent})`) : `:is(${context.parent}) ${rule.selectorText}`;
@@ -20,7 +20,7 @@ export function activeRules(doc) {
   };
   for (const sheet of [...doc.styleSheets]) {
     const owner = sheet.ownerNode;
-    if (owner?.hasAttribute('data-rk-own') || (sheet.media.mediaText && !view.matchMedia(sheet.media.mediaText).matches)) continue;
+    if (owner?.hasAttribute('data-rk-own') || (sheet.media.mediaText && !applies(sheet.media.mediaText))) continue;
     walk(sheet.cssRules, { layer: '', parent: '', at: '', sheet: owner?.dataset.rkSheet || '' });
   }
   return flat;

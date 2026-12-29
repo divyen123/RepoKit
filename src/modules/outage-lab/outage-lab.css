@@ -115,6 +115,12 @@
 
 /* The panel beside the map, which is also the list view */
 .rk-outage-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 16px 18px 28px; }
+@media (min-width: 768px) {
+  .rk-outage-panel:has(#rk-outage-screens) {
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: clamp(32px, 5vw, 64px);
+    max-width: 1080px; margin-inline: auto;
+  }
+}
 .rk-outage-panel > * { width: 100%; }
 .rk-outage-panel > :is(.rk-dna-button, .rk-outage-back) { width: auto; }
 .rk-outage-panel h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.015em; }

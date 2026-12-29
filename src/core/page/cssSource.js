@@ -55,6 +55,9 @@ export function shorthands(prop) {
   return [];
 }
 
+/** True for `#eee`, `red` or `rgb(…)`. A `background` that says only this can simply get the new colour. */
+export const isPlainColor = (value) => /^(?!(?:inherit|initial|unset|revert)$)(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\([^()]*\))$/i.test(value);
+
 /** The change that gives `selector` a new value, or with `isRename` a new name: [from, to, text], or null when the file has no such rule. */
 export function editRule(text, { selector, prop, value, important = false, at = '', isRename = false }) {
   const wanted = plainSelector(selector), rules = cssRules(text);
@@ -67,6 +70,7 @@ export function editRule(text, { selector, prop, value, important = false, at = 
   const rule = sets.at(-1) || same.at(-1), put = `${prop}: ${value}${important ? ' !important' : ''}`;
   const exact = rule.declarations.findLast((item) => item.prop === prop), short = rule.declarations.findLast((item) => shorthands(prop).includes(item.prop));
   if (exact && (!short || short.from < exact.from)) return [exact.from, exact.to, exact.important ? `${prop}: ${value} !important` : put];
+  if (short && prop === 'background-color' && isPlainColor(short.value)) return [short.from, short.to, `background: ${value}${short.important || important ? ' !important' : ''}`];
   const last = rule.declarations.at(-1);
   if (!last) return [rule.from, rule.from, ` ${put};`];
   // On a line of its own when the rule is written that way.

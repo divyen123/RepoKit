@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { joinScans, KINDS, reportText } from '../../src/core/page/devices.js';
+import { asideOf } from '../../src/page/aside.js';
 import { scanPage } from '../../src/page/overflow.js';
 // The checks are the same as in the web app.
 
@@ -113,7 +114,7 @@ async function main() {
     const pages = await Promise.all(args.screens.map(async (screen) => {
       const page = await openPage(browser, screen);
       await visit(browser, page, args.address, args.wait);
-      return { screen, page, scan: await page.run(`(${scanPage})(window, ${JSON.stringify({ isTouch: screen.width < 1000 })})`) };
+      return { screen, page, scan: await page.run(`(${scanPage})(window, ${JSON.stringify({ isTouch: screen.width < 1000 })}, (${asideOf})(window))`) };
     }));
     const items = joinScans(pages.map(({ screen, scan }) => ({ ...screen, found: scan.found })));
     const shots = [];

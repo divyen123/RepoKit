@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
-import { clampWidth } from '../../core/page/widths.js';
+import { clampWidth, deviceName } from '../../core/page/widths.js';
 import { useCauses } from '../../hooks/useCauses.js';
-import { byId, nameOf } from '../../page/frame.js';
+import { useLiveDoc } from '../../hooks/useLiveDoc.js';
+import { useScreenCopy } from '../../hooks/useScreenCopy.js';
+import { byId, nameOf, reveal } from '../../page/frame.js';
 import ChangeList from '../frontend/ChangeList.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
@@ -25,10 +27,10 @@ function Wires({ boxes, cause }) {
 /** Finds layout rules that fail without a word, and shows which part around them is the reason. */
 export default function LayoutDebuggerSuite({ active }) {
   const { page, changes, addChange } = usePage();
-  const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [doc, setDoc] = useState(null), [tab, setTab] = useState('found'), [picked, setPicked] = useState(null), [opened, setOpened] = useState(null);
+  const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [doc, setDoc] = useLiveDoc(active), [tab, setTab] = useState('found'), [picked, setPicked] = useState(null), [opened, setOpened] = useState(null), [isBig, setIsBig] = useState(false);
   if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('found'); setPicked(null); setOpened(null); }
-  const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []), ready = useCallback((frame) => setDoc(frame), []);
-  const { causes, part, isBusy, fightFor } = useCauses({ page, changes, width, picked, isOn: active });
+  const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []);
+  const { view, isTurning } = useScreenCopy(page, width, active), { causes, part, isBusy, fightFor } = useCauses({ page: view, changes, width, picked, isOn: active });
   const list = tab === 'part' ? part?.causes : tab === 'found' ? causes : null, cause = list?.find(({ id }) => id === opened);
   const marks = useMemo(() => {
     if (cause) return [...cause.chain.filter(({ id, role }) => role || id !== cause.target).map(({ id, role, call, note }) => ({ id, tone: TONES[role] || 'around', note: role === 'culprit' || role === 'rival' ? `${call} ${note}` : '' })), ...(cause.places || []).filter((id) => id !== cause.target).map((id) => ({ id, tone: 'pick' }))];
@@ -39,16 +41,16 @@ export default function LayoutDebuggerSuite({ active }) {
   function open(next) {
     setOpened(next?.id ?? null);
     if (next?.width) setWidth(next.width);
-    if (next && doc) requestAnimationFrame(() => byId(doc, next.target)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    if (next && doc) requestAnimationFrame(() => reveal(byId(doc, next.target)));
   }
   const use = (fix) => { fix.forEach(addChange); setOpened(null); }, tabs = [['found', 'Doesn’t work', causes?.length], ...(picked ? [['part', 'This part']] : []), ['changes', 'Changes', changes.length]];
   const el = picked && byId(doc, picked), rows = (items) => <ul className="rk-why-list">{items.map((item) => <Cause key={item.id} cause={item} isOpen={item.id === opened} onOpen={open} onPick={pick} onUse={use} />)}</ul>;
   return (
     <div className="rk-fe-module rk-why">
-      <PageBar width={width} onWidth={setWidth} />
+      <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig} />
       <PageNotice />
-      <div className="rk-fe-body">
-        {active && <PageFrame page={page} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={ready} onPick={pick}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
+      <div className="rk-fe-body" data-big={isBig || undefined}>
+        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
         <aside aria-label="Reasons">
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>
           <div id="rk-why-panel" role="tabpanel" aria-labelledby={`rk-why-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>

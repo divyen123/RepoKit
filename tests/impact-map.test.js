@@ -272,6 +272,12 @@ describe('impact map: result', () => {
     assert.match(impactReport(result, app.checklist(result)), /## Screens\n- web\/Vault\.jsx: Line 1/);
   });
 
+  it('reads files with very long words quickly', () => {
+    const start = performance.now(), app = project({ ...DRIZZLE_APP, 'web/art.js': `export const art = "${'a'.repeat(400_000)}";\n` });
+    assert.deepEqual(app.screens(column('secrets', 'masked_preview')), ['web/App.jsx', 'web/Vault.jsx']);
+    assert.ok(performance.now() - start < 4000, 'a search that starts again at every letter would take minutes');
+  });
+
   it('keeps going past a file that cannot be parsed', () => {
     const app = project({ ...DRIZZLE_APP, 'web/Broken.jsx': 'export default function ( { <<<<' });
     assert.deepEqual(app.screens(column('secrets', 'masked_preview')), ['web/App.jsx', 'web/Vault.jsx']);

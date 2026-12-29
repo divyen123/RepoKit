@@ -1,6 +1,6 @@
 import { box, element } from './tree.js';
 
-// A form for a table: one field per column, with the right kind of input and the limits of the database.
+// Forms: a field for every column of a table, with the right kind of input and the limits of the database.
 
 export const readable = (name) => { const words = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/_+/g, ' ').trim().toLowerCase().replace(/\bid$/, '').trim() || name; return words[0].toUpperCase() + words.slice(1); };
 const EMAIL = /e-?mail/i, PHONE = /phone|mobile|tel$/i, LINK = /url|website|link/i, SECRET = /password/i;
@@ -17,16 +17,19 @@ function input(field, look) {
   return element('input', { type, ...styled('input'), ...attrs, ...(field.max && /text|long/.test(field.kind) ? { maxlength: String(field.max) } : {}), ...(field.min !== null ? { min: String(field.min) } : {}), ...(field.most !== null ? { max: String(field.most) } : {}) }, [], own);
 }
 
-/** `look` has the class names of the project's own field, label, inputs and button. Columns the database fills by itself are left out. */
-export function formFor(table, look = {}) {
-  const fields = table.fields.filter((field) => !field.isAuto).map((field) => {
-    const control = input(field, look), label = readable(field.name);
-    if (field.kind === 'yesno') return element('label', {}, [control, ` ${label}`], { style: { display: 'flex', 'align-items': 'center', gap: '8px' } });
-    if (look.isInside !== false) return element('label', look.label ? { class: look.label } : {}, [label, control], look.label ? {} : { style: { display: 'grid', gap: '4px' } });
-    const id = `${table.name}-${field.name}`.replace(/_/g, '-');
-    control.attrs = { id, ...control.attrs };
-    return { ...box('column', [element('label', { for: id, ...(look.label ? { class: look.label } : {}) }, [label]), control]), style: { display: 'flex', 'flex-direction': 'column', gap: '4px' } };
-  });
-  const form = element('form', {}, [...fields, element('button', { type: 'submit', ...(look.button ? { class: look.button } : {}) }, ['Save'], { style: { 'justify-self': 'start' } })], { box: 'column', style: { display: 'grid', gap: '16px', 'max-width': '480px' } });
-  return form;
+/** A field with its label. `look` has the class names of the project's own field, label, inputs and button, `owner` keeps its id apart from others. */
+export function labelled(field, look = {}, owner = 'new') {
+  const control = input(field, look), label = field.label || readable(field.name);
+  if (field.kind === 'yesno') return element('label', {}, [control, ` ${label}`], { style: { display: 'flex', 'align-items': 'center', gap: '8px' } });
+  if (look.isInside !== false) return element('label', look.label ? { class: look.label } : {}, [label, control], { style: look.label ? { ...look.labelStyle } : { display: 'grid', gap: '4px' } });
+  const id = `${owner}-${field.name}`.replace(/_/g, '-');
+  control.attrs = { id, ...control.attrs };
+  return box('column', [element('label', { for: id, ...(look.label ? { class: look.label } : {}) }, [label]), control], { name: 'Field', style: { gap: '4px' } });
+}
+export const form = (children, { style, ...more } = {}) => box('column', children, { tag: 'form', name: 'Form', style: { 'max-width': '480px', ...style }, ...more });
+
+/** Columns the database fills by itself are left out. `button` makes the one that sends the form. */
+export function formFor(table, look = {}, button = (words, type) => element('button', { type, ...(look.button ? { class: look.button } : {}) }, [words])) {
+  const fields = table.fields.filter((field) => !field.isAuto).map((field) => labelled(field, look, table.name));
+  return form([...fields, button('Save', 'submit')]);
 }

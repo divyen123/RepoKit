@@ -39,10 +39,12 @@ export function reportText(items, address = '') {
   return `${address ? `${address}\n` : ''}${lines.length ? lines.join('\n').trimStart() : 'Everything fits on these screens.'}\n`;
 }
 
-/** The biggest scale at which all screens fit into a room, in one row or in two: { scale, rows }. */
-export function packScreens(screens, room, gap = 20, title = 30, smallest = 0.28) {
+/** The biggest scale at which all screens fit into a room, in one row or in two: { scale, rows }. Rounded down, so a row never breaks because of a hair. */
+export function packScreens(screens, room, gap = 20, title = 30, smallest = 0.22) {
   const ways = [[screens], [screens.slice(0, -1), screens.slice(-1)]].filter((rows) => rows.every((row) => row.length));
-  return ways.map((rows) => ({
-    rows, scale: Math.max(smallest, Math.min(1, ...rows.map((row) => (room.width - gap * (row.length - 1)) / row.reduce((sum, { width }) => sum + width, 0)), (room.height - rows.length * title - gap * (rows.length - 1)) / rows.reduce((sum, row) => sum + Math.max(...row.map(({ height }) => height)), 0))),
-  })).sort((a, b) => b.scale - a.scale)[0];
+  return ways.map((rows) => {
+    const across = rows.map((row) => (room.width - gap * (row.length - 1)) / row.reduce((sum, { width }) => sum + width, 0));
+    const down = (room.height - rows.length * title - gap * (rows.length - 1)) / rows.reduce((sum, row) => sum + Math.max(...row.map(({ height }) => height)), 0);
+    return { rows, scale: Math.floor(Math.max(smallest, Math.min(1, down, ...across)) * 10000) / 10000 };
+  }).sort((a, b) => b.scale - a.scale)[0];
 }

@@ -55,9 +55,9 @@ function inlineCss(files, path, seen = new Set()) {
 }
 
 /** The pages that a project has as plain HTML files, the likely start page first. */
-export function htmlPages(files) {
+export function htmlPages(paths) {
   const depth = (path) => path.split('/').length;
-  return Object.keys(files || {}).filter((path) => /\.html?$/i.test(path)).sort((a, b) => depth(a) - depth(b) || Number(/index\.html?$/i.test(b)) - Number(/index\.html?$/i.test(a)) || a.localeCompare(b));
+  return paths.filter((path) => /\.html?$/i.test(path)).sort((a, b) => depth(a) - depth(b) || Number(/index\.html?$/i.test(b)) - Number(/index\.html?$/i.test(a)) || a.localeCompare(b));
 }
 
 /**

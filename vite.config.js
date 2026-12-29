@@ -29,31 +29,42 @@ function listFilesForOffline() {
   };
 }
 
-/** Makes `import { page, worker } from 'virtual:repokit-helper'` give the helper that runs inside of other apps, as text. */
-function bundleHelper() {
-  const NAME = 'virtual:repokit-helper', folder = join(import.meta.dirname, 'src/helper');
+// Code that runs in other pages, not in RepoKit itself. It is built on its own and comes along as text.
+const FRAME_CODE = {
+  // The helper inside of people's running apps.
+  'virtual:repokit-helper': { folder: 'src/helper', page: 'page.js', worker: 'worker.js' },
+  // What runs a page of a project in a closed frame.
+  'virtual:repokit-runner': { folder: 'src/runner', page: 'page.js' },
+  'virtual:repokit-react': { folder: 'src/runner', react: 'react.js' },
+  'virtual:repokit-tailwind': { folder: 'src/runner', tailwind: 'tailwind.js' },
+};
+
+/** Makes `import { page, worker } from 'virtual:repokit-helper'` give code as text. */
+export function bundleFrameCode() {
   const bundle = async (entry) => {
     const [{ output }] = await build({
       configFile: false, logLevel: 'error', publicDir: false,
       define: { 'process.env.NODE_ENV': '"production"' },
-      build: { write: false, target: 'es2022', lib: { entry: join(folder, entry), formats: ['iife'], name: 'RepoKitHelper' } },
+      build: { write: false, target: 'es2022', lib: { entry, formats: ['iife'], name: 'RepoKitFrame' } },
     });
     return output[0].code;
   };
   return {
-    name: 'bundle-helper',
-    resolveId: (id) => (id === NAME ? `\0${NAME}` : null),
+    name: 'bundle-frame-code',
+    resolveId: (id) => (id in FRAME_CODE ? `\0${id}` : null),
     async load(id) {
-      if (id !== `\0${NAME}`) return null;
-      for (const name of readdirSync(folder)) this.addWatchFile(join(folder, name));
-      const [page, worker] = await Promise.all(['page.js', 'worker.js'].map(bundle));
-      return `export const page = ${JSON.stringify(page)};\nexport const worker = ${JSON.stringify(worker)};`;
+      const { folder, ...entries } = FRAME_CODE[id.slice(1)] || {};
+      if (!folder) return null;
+      const from = join(import.meta.dirname, folder);
+      for (const name of readdirSync(from)) this.addWatchFile(join(from, name));
+      const parts = await Promise.all(Object.entries(entries).map(async ([name, entry]) => `export const ${name} = ${JSON.stringify(await bundle(join(from, entry)))};`));
+      return parts.join('\n');
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), bundleHelper(), listFilesForOffline()],
+  plugins: [react(), tailwindcss(), bundleFrameCode(), listFilesForOffline()],
   worker: { format: 'es' },
   server: {
     proxy: {
