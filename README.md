@@ -322,6 +322,8 @@ Network Chaos, Bug Reporter, and the live view of Overflow Scanner show your run
 
 ### Layout Debugger
 
+Layout Debugger tests horizontal overflow in Flexbox and Grid containers at the selected width. It checks whether changing a minimum width, shrink factor, text wrapping, row wrapping or fixed columns actually makes the content fit. Select an item to inspect its sizing and see whether it stretches to fill a row or grid cell. The preview shows the measurements before and after the change on a copy of the page.
+
 Click a part that misbehaves. RepoKit draws the chain of boxes around it and marks the one that causes the problem: the box that stops `sticky`, the layer that traps a `z-index`, the rule, `@layer`, or Tailwind class that wins, or the edge an anchored box runs into. Each fix is tried on a copy first and shown as a before and after change.
 
 ### Overflow Scanner

@@ -1,5 +1,6 @@
 import { byId, idOf, nameOf } from '../frame.js';
 import { explainAnchor, findAnchored } from './anchor.js';
+import { closestLayout, explainLayoutItem, explainOverflow, isLayout, overflowingLayouts } from './layout.js';
 import { contested, findLosers, readRules } from './rules.js';
 import { explainLayer, findLayered } from './stacking.js';
 import { explainSticky, findSticky } from './sticky.js';
@@ -11,6 +12,11 @@ export async function findCauses(doc, place) {
   for (const el of findLayered(doc)) { await place.pace(); const cause = await explainLayer(el); if (cause) found.push(cause); }
   await place.pace();
   found.push(...findLosers(doc, readRules(doc)));
+  for (const parent of overflowingLayouts(doc)) {
+    await place.pace();
+    const cause = await explainOverflow(parent, place.pace);
+    if (cause) found.push(cause);
+  }
   for (const el of findAnchored(doc)) { await place.pace(); found.push(await explainAnchor(el, place)); }
   return found.filter(({ isFine }) => !isFine);
 }
@@ -24,6 +30,10 @@ export async function explainPart(doc, id, place) {
   if (sticky) add(sticky, await explainSticky(sticky));
   if (layered) add(layered, await explainLayer(layered, true)); else add(el, await explainLayer(el, false));
   if (anchored) add(anchored, await explainAnchor(anchored, place));
+  await place.pace();
+  const item = closestLayout(el);
+  if (item) add(item, await explainLayoutItem(item, place.pace));
+  if (isLayout(el)) add(el, await explainOverflow(el, place.pace));
   const known = readRules(doc);
   causes.push(...findLosers(doc, known, Infinity).filter((cause) => cause.places.includes(idOf(el))).map((cause) => ({ ...cause, target: idOf(el) })));
   return { causes, properties: contested(el, known) };

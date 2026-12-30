@@ -23,7 +23,14 @@ export default function Cause({ cause, isOpen, onOpen, onPick, onUse }) {
   return (
     <li className="rk-why-cause" data-open={isOpen || undefined} data-fine={cause.isFine || undefined}>
       <button type="button" aria-expanded={isOpen} onClick={() => onOpen(isOpen ? null : cause)}><Icon aria-hidden="true" /><span><b>{cause.title}{count > 1 && ` in ${count} places`}</b><span>{cause.around ? `${cause.around}, which is around it` : cause.chain.find(({ id }) => id === cause.target)?.name}</span></span></button>
-      {isOpen && <div className="rk-why-more"><p>{cause.story}</p><Chain chain={cause.chain} onPick={onPick} />{!cause.isFine && <Fix fix={cause.fix} result={RESULT[cause.kind]} onUse={onUse} />}</div>}
+      {isOpen && (
+        <div className="rk-why-more">
+          <p>{cause.story}</p>
+          <Chain chain={cause.chain} onPick={onPick} />
+          {cause.preview && <strong className="rk-why-preview">{cause.preview}</strong>}
+          {!cause.isFine && <Fix fix={cause.fix} result={cause.result || RESULT[cause.kind]} onUse={onUse} />}
+        </div>
+      )}
     </li>
   );
 }

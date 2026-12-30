@@ -54,7 +54,10 @@ export default function LayoutDebuggerSuite({ active }) {
         <aside aria-label="Reasons">
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>
           <div id="rk-why-panel" role="tabpanel" aria-labelledby={`rk-why-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>
-            {tab === 'found' && (!causes ? <p className="rk-fe-hint" role="status">Trying out the page…</p> : <>{causes.length ? rows(causes) : <p className="rk-fe-hint">Everything that is written in the code happens at this size.</p>}<p className="rk-fe-hint rk-why-ask">Click any part of the page to ask why it looks or behaves as it does.</p></>)}
+            {tab === 'found' && (!causes ? <p className="rk-fe-hint" role="status">Trying out the page…</p> : <>
+              {causes.length ? rows(causes) : <p className="rk-fe-hint">No layout problems found at this size.</p>}
+              <p className="rk-fe-hint rk-why-ask">Select a part to inspect its CSS, including why a flex or grid item stretches.</p>
+            </>)}
             {tab === 'part' && (el && part ? <><h3 className="rk-why-name">{nameOf(el)}</h3>{part.causes.length ? rows(part.causes) : <p className="rk-fe-hint">It has no sticky position, no z-index and no anchor, and nothing covers it.</p>}<RuleFight key={`${picked} ${changes.length}`} properties={part.properties} fightFor={fightFor} onUse={use} /></> : <p className="rk-fe-hint" role="status">Looking…</p>)}
             {tab === 'changes' && <ChangeList />}
           </div>

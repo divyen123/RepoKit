@@ -20,10 +20,15 @@ export const changeOf = (doc, el, prop, value, isShared = false) => { const ways
  */
 export async function firstThatWorks(doc, el, options, works) {
   for (const option of options) {
-    const changes = option.map(([target, prop, value]) => changeOf(doc, target, prop, value)).filter(Boolean), before = placesOf(doc), undo = changes.map((change) => applyChange(doc, change));
-    const isFixed = changes.length === option.length && await works(), moved = isFixed ? movedSince(before, el) : 0;
-    undo.reverse().forEach((step) => step());
-    if (isFixed) return { changes, moved };
+    const changes = option.map(([target, prop, value]) => changeOf(doc, target, prop, value)).filter(Boolean);
+    if (changes.length !== option.length) continue;
+    const before = placesOf(doc), undo = [];
+    try {
+      for (const change of changes) undo.push(applyChange(doc, change));
+      if (await works()) return { changes, moved: movedSince(before, el) };
+    } finally {
+      undo.reverse().forEach((step) => step());
+    }
   }
   return null;
 }

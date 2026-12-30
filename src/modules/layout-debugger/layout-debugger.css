@@ -11,6 +11,7 @@
 .rk-why-cause > button span span { font-size: 0.76rem; color: var(--text-muted); }
 .rk-why-more { display: grid; gap: 12px; min-width: 0; padding: 0 0 16px 23px; font-size: 0.8rem; line-height: 1.5; }
 .rk-why-more > * { min-width: 0; }
+.rk-why-preview { color: var(--ok-text); font-variant-numeric: tabular-nums; }
 .rk-why-chain { display: grid; gap: 4px; }
 .rk-why-chain > li { position: relative; margin-left: calc(var(--deep) * 14px); }
 .rk-why-chain > li + li::before { content: ""; position: absolute; top: -9px; left: -8px; width: 6px; height: 22px; border: solid var(--border-strong); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 4px; }

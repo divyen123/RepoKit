@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import JSZip from 'jszip';
 import { chromium } from 'playwright-core';
+import { checkLayout } from './layoutChecks.mjs';
 
 // Opens a small React project from a folder, from a .zip and by dropping it, and saves a change into it. The folder is a real one in the
 // browser's own file system, and its React is a tiny one of our own, so nothing has to be downloaded.
@@ -196,10 +197,14 @@ createRoot(document.getElementById('root')).render(<App />);`);
   await live.frameLocator('iframe').getByText('Loaves 2').waitFor();
   await live.getByRole('button', { name: 'Check what it shows' }).click();
   await until(({ title }) => title === 'Loaves 2', 'React state is captured after a click');
+  // Start from the example so the previous React capture is no longer open.
+  await page.goto(url + '/#/layout-debugger');
+  await page.reload();
+  await checkLayout(page);
   assert.equal(await page.locator('.rk-crash').count(), 0);
   assert.deepEqual(outside, [], 'nothing leaves the browser');
   assert.deepEqual(errors, []);
-  console.log('Folders passed: folder, ZIP, drop, script-free previews, interactive React, local assets and saving to disk.');
+  console.log('Folders passed: folder, ZIP, drop, script-free previews, interactive React, local assets, saving to disk and Flexbox/Grid fixes.');
 } finally {
   await browser.close();
 }
