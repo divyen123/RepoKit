@@ -1,5 +1,5 @@
 import { getElementAtPoint, isElementGrabbable } from 'react-grab/primitives';
-import { promptOf } from '../core/helper/report.js';
+import { promptOf, REPORT_FIELDS, REPORT_HINT } from '../core/helper/report.js';
 import { nameOf } from '../page/frame.js';
 import { copyText, make, makeBox } from './dock.js';
 import css from './pick.css?inline';
@@ -73,8 +73,17 @@ export function pickPart() {
 
 /** Shows a finished report in the app itself, for when RepoKit is not around. */
 export function showReport(report) {
-  const { host, root } = makeBox(css), note = make('textarea', { placeholder: 'What is wrong with it?', 'aria-label': 'What is wrong with it?', oninput: () => { text.textContent = promptOf(report, note.value); } }), text = make('pre', { tabindex: '0' }, promptOf(report));
+  const { host, root } = makeBox(css), details = {}, text = make('pre', { tabindex: '0', 'aria-label': 'The prompt' }, promptOf(report, details));
+  const fields = REPORT_FIELDS.map(({ id, label, rows, placeholder }) => make('label', {}, label, make('textarea', {
+    rows, placeholder, autocomplete: 'off',
+    oninput: (event) => { details[id] = event.target.value; text.textContent = promptOf(report, details); },
+  })));
   const picture = report.picture && make('button', { type: 'button', onclick: () => { const link = make('a', { href: report.picture, download: 'bug.png' }); link.click(); } }, 'Save picture');
-  root.append(make('section', { class: 'card', 'aria-label': 'Bug report' }, make('strong', {}, report.name), make('code', {}, report.file ? `${report.file}${report.line ? `:${report.line}` : ''}` : report.selector), note, text, make('div', {}, make('button', { type: 'button', onclick: () => host.remove() }, 'Close'), picture, make('button', { type: 'button', class: 'main', onclick: (event) => copyText(promptOf(report, note.value), event.target) }, 'Copy prompt'))));
-  note.focus();
+  const close = make('button', { type: 'button', onclick: () => host.remove() }, 'Close');
+  const copy = make('button', { type: 'button', class: 'main', onclick: () => copyText(text.textContent, copy) }, 'Copy prompt');
+  root.append(make('section', { class: 'card', 'aria-label': 'Bug report' },
+    make('strong', {}, report.name), make('code', {}, report.file ? `${report.file}${report.line ? `:${report.line}` : ''}` : report.selector),
+    make('p', {}, REPORT_HINT), fields, text, make('div', {}, close, picture, copy)));
+  root.addEventListener('keydown', (event) => event.stopPropagation());
+  fields[0].querySelector('textarea').focus();
 }

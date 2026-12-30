@@ -5,6 +5,12 @@ import { hideSecrets, shortAddress } from './requests.js';
 //   classes, isTailwind, errors: [{ kind, text, times, lines }], requests: [sent], picture }
 
 export const PARTS = [['box', 'Sizes'], ['classes', 'Classes'], ['errors', 'Console'], ['requests', 'Requests'], ['html', 'HTML']];
+export const REPORT_FIELDS = [
+  { id: 'steps', label: 'Steps to reproduce', rows: 3, placeholder: 'Open the booking page\nClick Pay now' },
+  { id: 'expected', label: 'Expected behavior', rows: 2, placeholder: 'I see a booking confirmation.' },
+  { id: 'actual', label: 'Actual behavior', rows: 2, placeholder: 'The page stays on the payment screen.' },
+];
+export const REPORT_HINT = 'All fields are optional. Write one step per line and leave out sensitive details.';
 const cut = (text, most) => (text.length > most ? `${text.slice(0, most)}… (${text.length - most} more characters)` : text), place = ({ file, line }) => (file ? `${file}${line ? `:${line}` : ''}` : ''), oneLine = (text) => text.replace(/\s+/g, ' ').trim();
 
 /** The four sides, as short as CSS would write them. */
@@ -21,11 +27,38 @@ function requestLines(sent) {
   return [`- ${sent.method} ${hideSecrets(shortAddress(sent.url))}${sent.operation ? ` (${sent.operation})` : ''}: ${result}${sent.by ? `, sent in ${place(sent.by)}` : ''}`, sent.body ? `  sent: ${cut(oneLine(hideSecrets(sent.body)), 300)}` : '', sent.answer ? `  got: ${cut(oneLine(hideSecrets(sent.answer)), 300)}` : ''];
 }
 
-/** `without` are ids of PARTS to leave out. */
-export function promptOf(report, note = '', without = []) {
+// Notes can also contain pasted credentials in the middle of a sentence.
+function cleanNote(value) {
+  const masked = value.trim().replace(/\r\n?/g, '\n')
+    .replace(/(\bAuthorization:[ \t]*(?:Bearer[ \t]+|Basic[ \t]+)?)\S+/gi, '$1[hidden]')
+    .replace(/(\b(?:password|passwd|secret|token|access_token|api[_-]?key)[ \t]*=[ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s&#]+)/gi, '$1[hidden]');
+  return hideSecrets(masked);
+}
+
+function introduction(details) {
+  const title = 'Fix this bug in the user interface';
+  const fallback = `${title}: see the marked part.`;
+  if (typeof details === 'string') {
+    const note = cleanNote(details);
+    return note ? `${title}: ${note}` : fallback;
+  }
+  const sections = [];
+  for (const { id, label } of REPORT_FIELDS) {
+    let value = cleanNote(details[id] || '');
+    if (id === 'steps') {
+      value = value.split('\n').map((line) => line.trim().replace(/^(?:[-*•]|\d+[.)])(?:\s+|$)/, ''))
+        .filter(Boolean).map((step, i) => `${i + 1}. ${step}`).join('\n');
+    }
+    if (value) sections.push(`${label}\n${value}`);
+  }
+  return sections.length ? [`${title}.`, ...sections].join('\n\n') : fallback;
+}
+
+/** Accepts the original short note or a set of optional report fields. `without` lists evidence to omit. */
+export function promptOf(report, details = '', without = []) {
   const { page, area, errors = [], requests = [], parents = [] } = report, has = (part) => !without.includes(part), where = place(report);
   const lines = [
-    `Fix this bug in the user interface: ${note.trim() || 'see the marked part.'}`, '',
+    introduction(details), '',
     where ? `Code: ${where}${report.component ? `, component ${report.component}` : ''}` : `Code: the file is not known${report.component ? `, component ${report.component}` : ''}. Find it by the selector and the HTML.`,
     `Part: ${report.name}`,
     parents.length ? `Used in: ${parents.map((parent) => `${parent.name || 'a component'}${place(parent) ? ` (${place(parent)})` : ''}`).join(', ')}` : '',

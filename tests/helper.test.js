@@ -138,6 +138,32 @@ describe('the prompt of a bug report', () => {
     for (const part of ['Fix this bug in the user interface: It fails without a word\n\nCode: src/parts/PayButton.jsx:8, component PayButton\n', 'Used in: Stay (src/pages/Stay.jsx:14)', 'Padding 11 18, border 0, margin 0 0 0 4.', 'Tailwind classes: px-4 py-2', '\n\nConsole:\n- TypeError: paid.booking is undefined (2 times)\n  at pay src/parts/PayButton.jsx:5\n', '\n\nFailed requests:\n- POST localhost/api/pay: 500, sent in src/parts/PayButton.jsx:3\n  sent: {"room":7,"password":"[hidden]"}', '/stay?token=[hidden] at 390 × 844px', 'Marked area: 120 × 60px at x 10, y 290. It also covers Text “€ 1,398”']) assert.ok(text.includes(part), `${part}\n---\n${text}`);
     assert.ok(text.length < 1100);
   });
+  it('renumbers pasted steps and puts the two outcomes before the selected evidence', () => {
+    const text = promptOf(report, {
+      steps: '  3. Open the room\r\n\r\n• Select 2.5 nights\n- Pay\n7) Check the page  ',
+      expected: ' A booking number appears. ', actual: 'No number.\r\nThe price overflows.',
+    }, ['html', 'requests']);
+    assert.ok(text.startsWith('Fix this bug in the user interface.\n\nSteps to reproduce\n1. Open the room\n2. Select 2.5 nights\n3. Pay\n4. Check the page\n\nExpected behavior\nA booking number appears.\n\nActual behavior\nNo number.\nThe price overflows.\n\nCode: src/parts/PayButton.jsx:8'));
+    assert.match(text, /Console:\n- TypeError/);
+    assert.doesNotMatch(text, /HTML:|Failed requests:/);
+  });
+  it('leaves blank fields out and still supports a report without notes', () => {
+    assert.equal(promptOf(report, { steps: ' \n- \n', expected: '\t' }), promptOf(report));
+    const text = promptOf(report, { actual: 'The button disappears.' });
+    assert.match(text, /Actual behavior\nThe button disappears\.\n\nCode:/);
+    assert.doesNotMatch(text, /Expected behavior|Steps to reproduce/);
+  });
+  it('masks credentials in all the report fields as well as short notes', () => {
+    const text = promptOf(report, {
+      steps: 'Open /pay?token=private-url&room=7\nEnter password="private pass phrase"',
+      expected: 'Authorization: Bearer private-header', actual: 'It shows {"apiKey":"private-key"}',
+    });
+    assert.ok(text.includes('1. Open /pay?token=[hidden]&room=7\n2. Enter password=[hidden]'));
+    assert.ok(text.includes('Authorization: Bearer [hidden]'));
+    assert.ok(text.includes('{"apiKey":"[hidden]"}'));
+    assert.doesNotMatch(text, /private|pass phrase/);
+    assert.doesNotMatch(promptOf(report, 'Go to /stay?session=private-link'), /private-link/);
+  });
   it('leaves parts out, and says so when the file is not known', () => {
     const text = promptOf({ ...report, file: '', component: '' }, '', ['errors', 'requests', 'html', 'classes', 'box']);
     assert.match(text, /^Fix this bug in the user interface: see the marked part\.\n\nCode: the file is not known\. Find it by the selector and the HTML\.\nPart: /);

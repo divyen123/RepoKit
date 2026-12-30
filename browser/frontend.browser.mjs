@@ -113,11 +113,39 @@ try {
   await go('bug-reporter');
   await app.locator('#pay').click();
   await page.waitForTimeout(400); // the answer and the error it causes
-  await page.getByRole('button', { name: 'Point at a bug' }).click();
-  const price = await app.locator('.price').boundingBox();
-  await page.mouse.move(price.x - 12, price.y - 12); await page.mouse.down(); await page.mouse.move(price.x + price.width + 14, price.y + price.height + 12, { steps: 4 }); await page.mouse.up();
-  const prompt = await panel('Bug reports').locator('pre').innerText();
+  async function markBug(selector) {
+    await page.getByRole('button', { name: 'Point at a bug' }).click();
+    await page.getByRole('button', { name: 'Click it in the app' }).waitFor();
+    const box = await app.locator(selector).boundingBox();
+    await page.mouse.move(box.x - 12, box.y - 12); await page.mouse.down(); await page.mouse.move(box.x + box.width + 14, box.y + box.height + 12, { steps: 4 }); await page.mouse.up();
+  }
+  await markBug('.price');
+  const reports = panel('Bug reports'), preview = reports.locator('pre'), prompt = await preview.innerText();
   assert.match(prompt, /Code: src\/parts\/PriceSum\.vue:4/); assert.match(prompt, /reading 'number'/); assert.match(prompt, /Failed requests:[\s\S]*\[hidden\]/);
+  assert.doesNotMatch(prompt, /Steps to reproduce|Expected behavior|Actual behavior/);
+  const steps = reports.getByLabel('Steps to reproduce'), actual = reports.getByLabel('Actual behavior');
+  await steps.fill('Open /stay?token=private-test\nCheck the total');
+  await reports.getByLabel('Expected behavior').fill('The price fits.');
+  await actual.fill('The last digits overflow.');
+  await reports.getByRole('checkbox', { name: /Requests/ }).uncheck();
+  const edited = await preview.innerText();
+  assert.match(edited, /Steps to reproduce\n1\. Open \/stay\?token=\[hidden\]\n2\. Check the total\n\nExpected behavior\nThe price fits\.\n\nActual behavior\nThe last digits overflow\./);
+  assert.match(edited, /reading 'number'/);
+  assert.doesNotMatch(edited, /private-test|Failed requests:/);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+  await reports.getByRole('button', { name: 'Copy prompt' }).click();
+  await reports.getByRole('button', { name: 'Copied' }).waitFor();
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', '').trim(), edited.trim());
+  await markBug('#pay');
+  const tabs = reports.getByRole('group', { name: 'Reports' });
+  await tabs.getByRole('button', { name: '2' }).waitFor();
+  assert.equal(await steps.inputValue(), '');
+  assert.equal(await actual.inputValue(), '');
+  await actual.fill('No booking number.');
+  await tabs.getByRole('button', { name: '1' }).click();
+  assert.equal(await preview.innerText(), edited);
+  await reports.getByRole('button', { name: 'Delete this report' }).click();
+  assert.equal(await actual.inputValue(), 'No booking number.');
 
   await go('asset-workbench');
   const files = page.getByRole('navigation', { name: 'Files' });

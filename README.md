@@ -333,7 +333,11 @@ node apps/cli/repokit-scan.mjs http://localhost:5173 --out screens.png --json re
 
 ### Bug Reporter
 
-The prompt holds the file and line, sizes, styles, Tailwind classes, the latest console errors, and failed requests with what was sent. Passwords, tokens, and card numbers are taken out. The file and line come from [React Grab](https://github.com/aidenybai/react-grab)'s open-source engine for React, and from source attributes elsewhere.
+In RepoKit or the standalone helper, add **Steps to reproduce**, **Expected behavior** and **Actual behavior** to a marked bug. Write one step per line. The prompt numbers the steps and skips empty fields. In RepoKit you can switch between reports without losing your notes.
+
+The prompt includes the file and line, sizes, styles, Tailwind classes, the latest console errors and failed requests. Choose which details to include in RepoKit. The file and line come from [React Grab](https://github.com/aidenybai/react-grab)'s open-source engine for React, and from source attributes elsewhere.
+
+RepoKit masks recognized secrets in the prompt. Keep sensitive details out of your notes and review the prompt and screenshot before sharing either.
 
 ### Asset Workbench
 
