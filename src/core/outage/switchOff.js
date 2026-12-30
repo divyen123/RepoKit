@@ -78,3 +78,18 @@ export function switchOff(map, off) {
   return { routes, screens, counts: { routes: [...routes.values()].filter((state) => state && state.how !== 'works').length,
     hides: count('hides'), unsure: count('unsure'), shows: count('shows'), fine: count('fine') } };
 }
+
+/** Try one switch at a time. Restoring the server can uncover a second failure on the same route. */
+export function recoveryOptions(map, off, current = switchOff(map, off)) {
+  const parts = map.parts.filter(({ id }) => off.includes(id));
+  if (parts.length < 2 || current.counts.fine === map.screens.length) return [];
+  return parts.map((part) => {
+    const next = switchOff(map, off.filter((id) => id !== part.id));
+    const restored = [], affected = [];
+    for (const screen of map.screens) {
+      if (next.screens.get(screen.id).state !== 'fine') affected.push(screen);
+      else if (current.screens.get(screen.id).state !== 'fine') restored.push(screen);
+    }
+    return { part, restored, affected };
+  }).sort((a, b) => b.restored.length - a.restored.length || a.affected.length - b.affected.length);
+}

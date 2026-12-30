@@ -10,6 +10,7 @@ import { useMedia } from '../../hooks/useMedia.js';
 import { useTraceAnalysis } from '../../hooks/useTraceAnalysis.js';
 import OutageMap from './OutageMap.jsx';
 import OutagePanel from './OutagePanel.jsx';
+import Recovery from './Recovery.jsx';
 import './outage-lab.css';
 
 const STEP = 420; // milliseconds that a failure takes along one line, as in outage-lab.css
@@ -80,6 +81,7 @@ function Lab({ map, files, name, firstOff = [], notice, onOpenFile }) {
         </div>
       </header>
       {notice}
+      {off.length > 1 && <Recovery map={map} off={off} state={state} onRestore={toggle} />}
       <div className="rk-outage-body" data-view={view}>
         {view === 'map' && <OutageMap map={map} groups={groups} isNarrow={isNarrow} state={state} off={off} travel={isStill ? null : travel} open={open} onlyBroken={onlyBroken} selected={selected} previews={previews}
           onToggle={toggle} onSelect={select} onOpen={(id) => setOpen((old) => (old.includes(id) ? old.filter((other) => other !== id) : [...old, id]))} />}

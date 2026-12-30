@@ -243,6 +243,7 @@ Open a project, then choose **Outage Lab** to see what the app depends on: its d
 - **Details:** select a screen to see the line of code that decides it, a suggested fix, and every step from the part to the screen.
 - **Copy fix list** copies all hidden failures as a Markdown checklist with files and line numbers.
 - **List** shows the same switches and results without the map. Small windows start with it.
+- **Recovery priority** appears when several parts are off and screens are affected. Expand it to see which screens each switch would fully restore and which would still be affected. Try **Turn on** to update the simulation. For example, switch off Resend alongside PostgreSQL in the example shop. Checkout still needs Resend even after the database comes back.
 
 Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, Hono, Koa, Next.js, and SvelteKit. It recognizes databases and services by their npm packages and by the addresses that requests go to.
 

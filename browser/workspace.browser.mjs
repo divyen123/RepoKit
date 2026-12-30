@@ -60,7 +60,14 @@ try {
   await outage.filter({ hasText: 'With PostgreSQL off, 3 screens hide it and 2 tell the user.' }).waitFor();
   await page.getByRole('switch', { name: 'Resend' }).click();
   await outage.filter({ hasText: 'With PostgreSQL and Resend off, 3 screens hide it and 2 tell the user.' }).waitFor();
-  await page.getByRole('switch', { name: 'PostgreSQL' }).click();
+  const priority = page.locator('summary').filter({ hasText: 'Recovery priority' });
+  assert.match(await priority.innerText(), /Turn on PostgreSQL first to restore 4 screens/);
+  await priority.click();
+  const options = page.getByRole('list', { name: 'Recovery options' }).getByRole('listitem');
+  assert.equal(await options.count(), 2);
+  assert.match(await options.first().innerText(), /Still affected · Checkout/);
+  await page.getByRole('button', { name: 'Turn on PostgreSQL' }).click();
+  await priority.waitFor({ state: 'detached' });
   await outage.filter({ hasText: 'With Resend off, 1 screen hides it.' }).waitFor();
   await page.getByRole('button', { name: /^Checkout Hides the failure/ }).click();
   await page.getByRole('heading', { name: 'The server hides the failure' }).waitFor();
@@ -76,6 +83,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const top = await parts.boundingBox(), bottom = await screens.boundingBox();
   assert.ok(top.y + top.height <= bottom.y && bottom.x + bottom.width <= 390, 'the screens fit below the switches on a phone');
+  await page.getByRole('switch', { name: 'PostgreSQL' }).click();
+  await priority.click();
+  assert.ok(await priority.evaluate((el) => el.parentElement.scrollWidth <= el.parentElement.clientWidth));
+  await page.getByRole('button', { name: 'Turn on PostgreSQL' }).click();
   await page.setViewportSize({ width: 1520, height: 920 });
   await page.getByRole('switch', { name: 'Resend' }).click();
   await page.getByRole('status').filter({ hasText: 'Everything is on.' }).waitFor();

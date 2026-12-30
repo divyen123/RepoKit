@@ -6,6 +6,18 @@
 .rk-outage :is(.rk-dna-button, .rk-cta) > svg { width: 14px; height: 14px; }
 .rk-outage .rk-dna-button[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); }
 
+.rk-recovery { flex: none; max-height: 34%; overflow: auto; background: var(--bg-card); border-bottom: 1px solid var(--border-subtle); font-size: .8rem; overflow-wrap: anywhere; }
+.rk-recovery summary, .rk-recovery li { display: flex; align-items: center; gap: 10px; padding: 10px 18px; }
+.rk-recovery summary { cursor: pointer; color: var(--text-secondary); }
+.rk-recovery summary::-webkit-details-marker { display: none; }
+.rk-recovery summary svg { flex: none; color: var(--accent-text); }
+.rk-recovery summary span:first-of-type, .rk-recovery li div { flex: 1; min-width: 0; }
+.rk-recovery[open] summary svg:last-child { transform: rotate(180deg); }
+.rk-recovery strong { color: var(--text-primary); font-weight: 600; }
+.rk-recovery li { border-top: 1px solid var(--border-subtle); }
+.rk-recovery li p { margin-top: 3px; color: var(--text-secondary); }
+.rk-recovery li button { flex: none; }
+
 .rk-outage-notice {
   display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
   padding: 7px 18px; border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); font-size: 0.78rem;
