@@ -8,20 +8,21 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FollowNotice from '../../components/FollowNotice.jsx';
 import ImpactLink from '../../components/ImpactLink.jsx';
 import PinButton, { RelatedMark } from '../../components/PinButton.jsx';
 import { useFollow } from '../../context/FollowContext.js';
 import { envTarget } from '../../core/pin.js';
 import { downloadTextFile } from '../../core/download.js';
+import { isBinaryExtension, shouldIgnorePath } from '../../core/ignoreRules.js';
 import {
   buildEnvExample,
   buildEnvMatrix,
   DEMO_ENV_FILES,
   envFilesFromRepo,
   findEnvPaths,
-  inferEnvName,
+  groupEnvFiles,
 } from '../../core/envMatrix.js';
 import VaultPanel from './VaultPanel.jsx';
 
@@ -29,8 +30,30 @@ const FILTERS = [
   { id: 'all', label: 'All keys' },
   { id: 'missing', label: 'Missing' },
   { id: 'diff', label: 'Different' },
+  { id: 'duplicates', label: 'Duplicates' },
   { id: 'risk', label: 'Flagged' },
 ];
+
+function Definitions({ cell, name }) {
+  const { definitions, duplicateInFile } = cell;
+  if (!definitions.length) return null;
+  const label = duplicateInFile ? 'Duplicate' : 'Override';
+  return (
+    <details className="mt-1 max-w-56 text-[11px] text-[var(--text-secondary)]">
+      <summary className="cursor-pointer whitespace-nowrap font-medium text-[var(--warn-text)]" aria-label={`${label} definitions for ${name}`}>
+        {label} · {definitions.length}
+      </summary>
+      <ol className="mt-1 max-h-36 min-w-36 space-y-1 overflow-y-auto [overflow-wrap:anywhere]">
+        {definitions.map(({ path, line }, index) => (
+          <li key={index}>
+            <code>{path}:{line}</code>
+            {index === definitions.length - 1 && <strong className="block text-[var(--text-primary)]">Used in preview</strong>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
 
 export default function TeamEnvSuite({ active = true, repoFiles = null, focus = null, onKeysChange, onRegisterActions = null, onShowImpact }) {
   const { pin, relation } = useFollow();
@@ -41,6 +64,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
   const [revealed, setRevealed] = useState({});
   const [newKey, setNewKey] = useState('');
   const [newEnv, setNewEnv] = useState('');
+  const [notice, setNotice] = useState('');
   const fileRef = useRef(null);
 
   // This page stays open behind other suites, so shown values are hidden again on leaving.
@@ -51,10 +75,16 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
 
   const repoEnvPaths = useMemo(() => findEnvPaths(repoFiles), [repoFiles]);
 
-  function handleImportFromRepo() {
-    if (repoEnvPaths.length === 0) return;
-    setEnvFiles(envFilesFromRepo(repoFiles));
+  const replaceFiles = useCallback((next) => {
+    setEnvFiles(next);
     setRevealed({});
+    setNotice('');
+    setFilter('all');
+    setSearch('');
+  }, []);
+
+  function handleImportFromRepo() {
+    if (repoEnvPaths.length) replaceFiles(envFilesFromRepo(repoFiles));
   }
 
   // Opened for one key: show the project's own files if only the demo is loaded.
@@ -80,6 +110,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
       if (query && !row.key.toLowerCase().includes(query)) return false;
       if (filter === 'missing') return row.hasMissing;
       if (filter === 'diff') return row.hasDifferentValues;
+      if (filter === 'duplicates') return row.hasDuplicates;
       if (filter === 'risk') return row.riskCount > 0;
       return true;
     }),
@@ -89,17 +120,20 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
   async function handleUploadFiles(event) {
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
-    const next = {};
-    for (const file of files) {
-      if (file.size > 250 * 1024) continue;
-      const envName = inferEnvName(file.name);
-      next[envName] = await file.text();
-    }
-    if (Object.keys(next).length > 0) {
-      setEnvFiles(next);
-      setRevealed({});
-    }
     event.target.value = '';
+    const next = [];
+    for (const file of files) {
+      const path = file.webkitRelativePath || file.name;
+      if (file.size > 250 * 1024 || shouldIgnorePath(path) || isBinaryExtension(path)) continue;
+      try {
+        next.push({ path, content: await file.text() });
+      } catch {
+        // Keep the readable files and report the skipped count below.
+      }
+    }
+    const skipped = files.length - next.length;
+    if (next.length) replaceFiles(groupEnvFiles(next));
+    if (skipped) setNotice(`Skipped ${skipped} ${skipped === 1 ? 'file' : 'files'}. Use readable text files of up to 250 KB outside ignored folders.`);
   }
 
   function handleAddEnv(event) {
@@ -114,12 +148,22 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
     event.preventDefault();
     const cleaned = newKey.trim().toUpperCase().replace(/[^A-Z0-9_.-]/g, '');
     if (!cleaned) return;
+    if (matrix.rows.some((row) => row.key === cleaned)) {
+      setNotice(`${cleaned} already exists. Its current definition was kept.`);
+      setSearch(cleaned);
+      setFilter('all');
+      return;
+    }
+    setNotice('');
     setEnvFiles((prev) => {
       const firstEnv = Object.keys(prev)[0];
       if (!firstEnv) return prev;
-      const current = prev[firstEnv] ? `${prev[firstEnv]}\n` : '';
-      return { ...prev, [firstEnv]: `${current}${cleaned}=` };
+      const current = prev[firstEnv];
+      const next = Array.isArray(current) ? [...current, { path: 'Added key', content: cleaned + '=' }] : `${current}\n${cleaned}=`;
+      return { ...prev, [firstEnv]: next };
     });
+    setSearch('');
+    setFilter('all');
     setNewKey('');
   }
 
@@ -131,10 +175,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
     if (!onRegisterActions) return undefined;
     onRegisterActions({
       openUpload: () => fileRef.current?.click(),
-      loadDemo: () => {
-        setEnvFiles(DEMO_ENV_FILES);
-        setRevealed({});
-      },
+      loadDemo: () => replaceFiles(DEMO_ENV_FILES),
       exportExample: () => {
         downloadTextFile('.env.example', `${buildEnvExample(matrix.rows)}\n`, 'text/plain;charset=utf-8');
       },
@@ -142,11 +183,11 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
     return () => {
       onRegisterActions(null);
     };
-  }, [onRegisterActions, matrix.rows]);
+  }, [onRegisterActions, matrix.rows, replaceFiles]);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--bg-base)]">
-      <input ref={fileRef} type="file" multiple accept=".env,.env.*,text/plain" className="hidden" onChange={handleUploadFiles} />
+      <input ref={fileRef} type="file" aria-label="Environment files" multiple accept=".env,.env.*,text/plain" className="hidden" onChange={handleUploadFiles} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-5 lg:overflow-hidden">
         <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
@@ -182,7 +223,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
                     : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                {item.label}
+                {item.label}{item.id === 'duplicates' && ` (${matrix.summary.duplicateRows})`}
               </button>
             ))}
           </div>
@@ -233,6 +274,10 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
           </div>
         </div>
 
+        {notice && <p role="status" className="text-xs text-[var(--warn-text)]">{notice}</p>}
+        {filter === 'duplicates' && matrix.summary.duplicateRows > 0 && (
+          <p className="text-xs text-[var(--text-secondary)]">Duplicates repeat a key in one file. Overrides span files in the same environment. Expand a label to see file names and line numbers. The last definition wins in this preview.</p>
+        )}
         {pin?.kind === 'env' && !matrix.rows.some((row) => row.key === pin.key) && (
           <FollowNotice name={pin.key} where="these .env files" onImport={repoEnvPaths.length && isDemo ? handleImportFromRepo : undefined} />
         )}
@@ -290,6 +335,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
                               )}
                             </div>
                           )}
+                          <Definitions cell={cell} name={`${row.key} in ${env}`} />
                         </td>
                       );
                     })}
@@ -297,8 +343,10 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
                       {row.riskCount > 0 ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--err-text)]">
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.riskCount} finding(s)
+                          {row.riskCount} {row.riskCount === 1 ? 'finding' : 'findings'}
                         </span>
+                      ) : row.hasDuplicates ? (
+                        <span className="text-[11px] font-medium text-[var(--warn-text)]">Repeated key</span>
                       ) : row.hasMissing ? (
                         <span className="text-[11px] font-medium text-[var(--warn-text)]">Incomplete</span>
                       ) : (

@@ -15,11 +15,12 @@ export const DEMO_ENV_FILES = {
   ].join('\n'),
   staging: [
     'NODE_ENV=staging',
-    'PORT=8080',
+    'PORT=3000',
     'DATABASE_URL=postgresql://stg_user:stg_pass@db.staging.internal:5432/repokit_stg',
     'SESSION_SECRET=stg-session-placeholder-not-prod',
     'OPENAI_API_KEY=sk-stg-placeholder-0000000000000002',
     'ALLOWED_ORIGIN=https://staging.repokit.example',
+    'PORT=8080', // Intentional duplicate to demonstrate which line the preview uses.
   ].join('\n'),
   production: [
     'NODE_ENV=production',
@@ -46,23 +47,27 @@ export function findEnvPaths(files) {
   return Object.keys(files || {}).filter((path) => ENV_PATH_RE.test(path)).sort();
 }
 
-/** Raw .env text per environment, taken from a loaded repository's file records. */
-export function envFilesFromRepo(files) {
-  const rawByEnv = {};
-  for (const path of findEnvPaths(files)) {
-    const env = inferEnvName(path);
-    // .env and .env.local share an environment: keep both, the later file wins on repeated keys.
-    rawByEnv[env] = [rawByEnv[env], files[path]?.content].filter(Boolean).join('\n');
+/** Keep file boundaries so every line number refers to the original file. Last definition wins in the preview. */
+export function groupEnvFiles(sources) {
+  const groups = new Map();
+  for (const source of sources) {
+    const env = inferEnvName(source.path);
+    if (!groups.has(env)) groups.set(env, []);
+    groups.get(env).push(source);
   }
-  return rawByEnv;
+  return Object.fromEntries(groups);
+}
+
+export function envFilesFromRepo(files) {
+  return groupEnvFiles(findEnvPaths(files).map((path) => ({ path, content: files[path]?.content || '' })));
 }
 
 export function isSensitiveKey(key = '') {
   return SENSITIVE_KEY_RE.test(String(key));
 }
 
-export function parseEnvFile(rawText = '') {
-  const entries = {};
+export function parseEnvFile(rawText = '', onDefinition) {
+  const entries = new Map();
   const duplicates = [];
   const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
 
@@ -84,30 +89,47 @@ export function parseEnvFile(rawText = '') {
       if (hashIdx !== -1) value = value.slice(0, hashIdx).trim();
     }
 
-    if (Object.hasOwn(entries, key)) {
+    if (entries.has(key)) {
       duplicates.push({ key, line: index + 1 });
     }
-    entries[key] = value;
+    entries.set(key, value);
+    onDefinition?.(key, index + 1);
   });
 
-  return { entries, duplicates };
+  return { entries: Object.fromEntries(entries), duplicates };
+}
+
+function parseEnvironment(raw, env) {
+  const locations = new Map(), duplicates = new Set();
+  const files = typeof raw === 'string' ? [{ path: '.env.' + env, content: raw }] : raw;
+  if (!Array.isArray(files)) return { entries: files, locations, duplicates };
+  const entries = Object.create(null);
+  for (const { path, content } of files) {
+    const parsed = parseEnvFile(content, (key, line) => {
+      if (!locations.has(key)) locations.set(key, []);
+      locations.get(key).push({ path, line });
+    });
+    for (const { key } of parsed.duplicates) duplicates.add(key);
+    Object.assign(entries, parsed.entries);
+  }
+  return { entries, locations, duplicates };
 }
 
 export function buildEnvMatrix(envRawMap = {}) {
   const environments = Object.keys(envRawMap);
-  const parsedByEnv = {};
+  const parsedByEnv = Object.create(null);
   const allKeys = new Set();
 
   for (const env of environments) {
     const raw = envRawMap[env] || '';
-    const parsed = typeof raw === 'string' ? parseEnvFile(raw) : { entries: { ...raw }, duplicates: [] };
+    const parsed = parseEnvironment(raw, env);
     parsedByEnv[env] = parsed;
     for (const key of Object.keys(parsed.entries)) allKeys.add(key);
   }
 
   const rows = Array.from(allKeys).sort((a, b) => a.localeCompare(b)).map((key) => {
     const sensitive = isSensitiveKey(key);
-    const cells = {};
+    const cells = Object.create(null);
     const nonEmptyValues = new Set();
     let missingCount = 0;
     let riskCount = 0;
@@ -124,12 +146,14 @@ export function buildEnvMatrix(envRawMap = {}) {
         : [];
       if (findings.length > 0) riskCount += findings.length;
 
+      const locations = parsedByEnv[env].locations.get(key) || [];
       cells[env] = {
         present,
         value,
         masked: !present ? '' : sensitive ? maskSecretPreview(value) : value,
         findings,
-        duplicateInFile: parsedByEnv[env].duplicates.some((d) => d.key === key),
+        duplicateInFile: parsedByEnv[env].duplicates.has(key),
+        definitions: locations.length > 1 ? locations : [],
       };
     }
 
@@ -140,6 +164,7 @@ export function buildEnvMatrix(envRawMap = {}) {
       cells,
       missingCount,
       hasMissing: missingCount > 0,
+      hasDuplicates: environments.some((env) => cells[env].definitions.length > 0),
       hasDifferentValues,
       riskCount,
     };
@@ -148,6 +173,7 @@ export function buildEnvMatrix(envRawMap = {}) {
   const summary = {
     totalKeys: rows.length,
     missingRows: rows.filter((r) => r.hasMissing).length,
+    duplicateRows: rows.filter((r) => r.hasDuplicates).length,
     differentRows: rows.filter((r) => r.hasDifferentValues).length,
     riskRows: rows.filter((r) => r.riskCount > 0).length,
   };

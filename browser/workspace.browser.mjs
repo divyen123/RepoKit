@@ -31,6 +31,34 @@ try {
   }
   await page.getByRole('button', { name: 'Team .env', exact: true }).click();
 
+  // Repeated lines and layered files are distinguishable without revealing old values.
+  const envFile = (name, content) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(content) });
+  await page.getByLabel('Environment files').setInputFiles([
+    envFile('.env', 'PORT=3000\nAPI_TOKEN=old-private-value\nexport API_TOKEN=next-private-value\nHOST=localhost'),
+    envFile('.env.local', '# local\nPORT=8080'),
+    envFile('.env.production', 'PORT=3000\nHOST=prod'),
+  ]);
+  await page.getByRole('button', { name: 'Duplicates (2)' }).click();
+  await page.getByLabel('Duplicate definitions for API_TOKEN in development').click();
+  await page.getByLabel('Override definitions for PORT in development').click();
+  const portRow = page.getByRole('row').filter({ hasText: 'PORT' });
+  assert.match(await portRow.innerText(), /8080/);
+  assert.match(await portRow.innerText(), /\.env\.local:2\s*Used in preview/);
+  assert.equal(await page.getByRole('row').filter({ hasText: 'HOST' }).count(), 0);
+  const tokenRow = page.getByRole('row').filter({ hasText: 'API_TOKEN' });
+  assert.match(await tokenRow.innerText(), /\.env:2\s*\.env:3\s*Used in preview/);
+  assert.doesNotMatch(await tokenRow.innerText(), /private-value/);
+  const [envExport] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export .env.example' }).click()]);
+  const sanitized = await readFile(await envExport.path(), 'utf8');
+  assert.doesNotMatch(sanitized, /private-value|8080/);
+  assert.equal(sanitized.match(/^PORT=$/gm)?.length, 1);
+  await page.getByLabel('Add environment key').fill('PORT');
+  await page.getByLabel('Add environment key').press('Enter');
+  await page.getByText(/PORT already exists/).waitFor();
+  assert.match(await portRow.innerText(), /8080/);
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])), /private-value/);
+  await page.getByRole('button', { name: 'Demo Envs' }).click();
+
   // Dropdowns open with an animation, and the three-dot menu on the database page is one of them
   await page.evaluate(() => {
     window.popIns = 0;

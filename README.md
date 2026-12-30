@@ -210,6 +210,12 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 - Import an existing `mcp.json` for review. The linter checks missing or duplicate names, missing commands, hard-coded secrets, and broad filesystem paths.
 - Preview, copy, or download `mcp.json`, or save it into a connected folder in Chrome or Edge.
 
+## Team .env
+
+Choose **Duplicates** to review keys defined more than once in the same environment. A **Duplicate** repeats a key in a single file. An **Override** comes from separate files, such as `.env` and `.env.local`. Expand a label to see the original file names, line numbers and the definition used in the preview. Keys shared between different environments are expected.
+
+RepoKit processes uploaded files in selection order and Hub files in sorted path order. The preview uses the last definition, even if it is empty. Your framework may load files in a different order. The details show locations only, and **Export .env.example** still exports just the keys.
+
 ## DB Schema
 
 **PostgreSQL** opens by default. The ER diagram applies `ALTER` statements in order. The SQL editor, inline notes, Markdown summary, live introspection and read-only queries stay available when you switch back from MongoDB.
