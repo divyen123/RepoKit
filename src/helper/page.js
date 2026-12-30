@@ -1,4 +1,4 @@
-import { CALM, createChaos, LEVERS } from '../core/helper/chaos.js';
+import { CALM, changeLevers, createChaos, LEVERS } from '../core/helper/chaos.js';
 import { asideOf } from '../page/aside.js';
 import { scanPage } from '../page/overflow.js';
 import { openDock } from './dock.js';
@@ -21,28 +21,44 @@ function start() {
   let home = null, dock = null, isKnown = false;
   const tell = (message) => { if (home) window.parent.postMessage({ repokit: 'helper', ...message }, home === 'null' ? '*' : home); };
   const plain = ({ question, ...sent }) => sent; // eslint-disable-line no-unused-vars
-  const onChange = (sent) => { dock?.draw(); tell({ type: 'request', request: plain(sent) }); };
-  const chaos = createChaos({ fail: () => { throw new TypeError('Failed to fetch'); }, onHeld: (request) => watch.hold(request) });
-  const watch = watchRequests({ chaos, isElsewhere: () => isKnown && hasPassedOn(), onChange });
+  const onChange = (sent) => {
+    if (!watch.list.includes(sent)) return; // delayed observations after Clear
+    dock?.draw();
+    tell({ type: 'request', request: plain(sent) });
+  };
+  const chaos = createChaos({
+    fail: () => { throw new TypeError('Failed to fetch'); },
+    onHeld: (request) => watch.hold(request),
+    onOnce: (sent) => { sent.failedOnce = true; session.setLevers({ answer: 'normal' }); },
+  });
+  // The page owns the one-use switch for both fetch and XHR. Never arm a second copy in the worker.
+  const workerLevers = () => chaos.levers.answer === 'once' ? CALM : chaos.levers;
+  const watch = watchRequests({ chaos, isElsewhere: () => chaos.levers.answer !== 'once' && isKnown && hasPassedOn(), onChange });
   const toWorker = (message) => new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = done; workers.controller.postMessage(message, [port2]); });
 
   /** The service worker starts with the first lever, and only where the app has none of its own. */
   async function passOn() {
     if (!workers) return;
     if (!hasPassedOn()) {
-      if (isClean(chaos.levers) || workers.controller) return;
+      if (isClean(workerLevers()) || workers.controller) return;
       const there = await workers.getRegistration('/');
       if (there && !there.active?.scriptURL.endsWith(WORKER)) return;
       await workers.register(WORKER, { scope: '/' });
       return;
     }
-    await toWorker({ repokit: 'levers', levers: chaos.levers });
+    await toWorker({ repokit: 'levers', levers: workerLevers() });
     isKnown = true;
   }
   const session = {
     get levers() { return chaos.levers; },
     get requests() { return watch.list; },
-    setLevers(change) { chaos.set({ ...chaos.levers, ...change }); try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers)); } catch { /* not allowed here */ } passOn().catch(() => {}); dock?.draw(); tell({ type: 'levers', levers: chaos.levers }); },
+    setLevers(change) {
+      chaos.set(changeLevers(chaos.levers, change));
+      try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers)); } catch { /* not allowed here */ }
+      passOn().catch(() => {});
+      dock?.draw();
+      tell({ type: 'levers', levers: chaos.levers });
+    },
     release() { chaos.release(); if (hasPassedOn()) toWorker({ repokit: 'release' }); },
     clear() { watch.clear(); dock?.draw(); tell({ type: 'cleared' }); },
   };
@@ -50,7 +66,7 @@ function start() {
   try { chaos.set({ ...CALM, ...JSON.parse(sessionStorage.getItem(KEPT) || '{}') }); } catch { /* not allowed here */ }
   watchErrors(); watchScreen();
   if (workers) {
-    workers.addEventListener('message', ({ data, ports }) => { if (data?.repokit === 'levers?') { ports[0].postMessage({ levers: chaos.levers }); isKnown = true; } if (data?.repokit === 'held') watch.hold(data); });
+    workers.addEventListener('message', ({ data, ports }) => { if (data?.repokit === 'levers?') { ports[0].postMessage({ levers: workerLevers() }); isKnown = true; } if (data?.repokit === 'held') watch.hold(data); });
     workers.addEventListener('controllerchange', () => passOn().catch(() => {}));
     workers.startMessages();
     passOn().catch(() => {});
@@ -66,7 +82,7 @@ function start() {
 
   const hand = watchHand((message) => { if (!isPicking) tell(message); });
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain) }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true }); dock?.hide(true); },
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
     clear: session.clear,

@@ -1,5 +1,5 @@
 import { LEVERS } from '../core/helper/chaos.js';
-import { asFetch, shortAddress, verdictsOf } from '../core/helper/requests.js';
+import { asFetch, retryStatus, shortAddress, verdictsOf } from '../core/helper/requests.js';
 import css from './dock.css?inline';
 
 /** Builds elements without writing HTML, because pages may forbid that. */
@@ -38,10 +38,13 @@ export function openDock({ session, tools = [] }) {
     if (!isOpen) { dock.replaceChildren(make('button', { type: 'button', class: 'tab', 'aria-label': 'Open RepoKit', onclick: () => { isOpen = true; draw(); } }, isOn && make('i'), 'RepoKit', wrong > 0 && make('b', {}, String(wrong)))); return; }
     const at = dock.querySelector('.list')?.scrollTop || 0, isTyping = root.activeElement === only;
     if (!isTyping) only.value = session.levers.only;
+    const retry = retryStatus(session.requests, session.levers.answer === 'once');
     dock.replaceChildren(make('section', { class: 'panel', 'aria-label': 'RepoKit' },
       make('header', {}, make('strong', {}, 'RepoKit'), make('button', { type: 'button', 'aria-label': 'Move to the other side', title: 'Move to the other side', onclick: () => { dock.dataset.side = keep(dock.dataset.side === 'right' ? '' : 'right'); } }, '⇄'), tools.map(([label, run]) => make('button', { type: 'button', onclick: run }, label)), make('button', { type: 'button', onclick: session.clear }, 'Clear'), make('button', { type: 'button', 'aria-label': 'Close', onclick: () => { isOpen = false; draw(); } }, '×')),
       make('div', { class: 'levers' }, LEVERS.map(lever), only),
-      make('div', { class: 'list' }, session.requests.length ? session.requests.toReversed().map(ask) : make('p', {}, 'Use your app. Every request it sends shows up here.'))));
+      make('div', { class: 'list' },
+        retry && make('p', { role: 'status' }, make('strong', {}, retry.title), ' · ', retry.text),
+        session.requests.length ? session.requests.toReversed().map(ask) : !retry && make('p', {}, 'Use your app. Every request it sends shows up here.'))));
     dock.querySelector('.list').scrollTop = at;
     if (isTyping) only.focus();
   }

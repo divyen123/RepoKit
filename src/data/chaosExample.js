@@ -23,7 +23,16 @@ find('q').addEventListener('input', async (event) => {
   find('found').replaceChildren(...items(list));
 });
 // Mistake: nothing shows that it waits, and the rest of the page jumps.
-find('load').addEventListener('click', async () => { const res = await fetch('/api/weather'); find('weather').replaceChildren(...items(await res.json())); });
+find('load').addEventListener('click', async () => {
+  const res = await fetch('/api/weather');
+  if (!res.ok) {
+    find('weather').replaceChildren(...items(['Could not load the weather.']));
+    find('load').textContent = 'Try weather again';
+    return;
+  }
+  find('weather').replaceChildren(...items(await res.json()));
+  find('load').textContent = 'Show the weather';
+});
 // Mistake: nobody hears of it when the booking fails.
 find('book').addEventListener('click', async () => {
   find('booked').textContent = 'Booking…';

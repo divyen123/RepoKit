@@ -43,7 +43,7 @@ export function verdictsOf(request) {
     if (thrown.length) wrong(`The page did not expect this: ${thrown[0]}`, 'catch');
     if (after.isBlank) wrong('The whole page went blank.', 'catch');
     else if (after.now) (thrown.length ? () => {} : right)(`The page says ${quoted(after.now)}.`);
-    else if (!after.isSeen) wrong(waiting?.isSeen ? 'It failed, and the page still looks as if it is loading.' : 'It failed, and the page says nothing about it.', thrown.length ? null : 'catch');
+    else if (!after.isSeen && !request.retriedImmediately) wrong(waiting?.isSeen ? 'It failed, and the page still looks as if it is loading.' : 'It failed, and the page says nothing about it.', thrown.length ? null : 'catch');
   }
   // Right after a click or a key, a page may move: people expect it then. Not when they had to wait.
   if (jump && (jump.score >= JUMP || jump.parts.some(({ by }) => by >= FAR))) {
@@ -62,6 +62,42 @@ export function fixFor(kind, { url, method }) {
 
 export function shortAddress(url, home = '') {
   try { const { origin, pathname, search } = new URL(url); return `${origin === home ? '' : origin.replace(/^https?:\/\//, '')}${pathname}${decodeURIComponent(search)}`; } catch { return url; }
+}
+
+/** A different search or GraphQL input isn't a retry. Ignore requests which were already in flight. */
+export function matchesRetry(first, item) {
+  return item.sentAt >= first.endAt && item.method === first.method && item.url === first.url
+    && item.operation === first.operation && item.body === first.body && !item.touched?.length;
+}
+
+/** Observe retries without ever replaying a request. */
+export function retryStatus(requests, armed) {
+  if (armed) return { title: 'Waiting for a match', text: 'The next matching request gets a 500. After that, requests go through normally.' };
+  const index = requests.findLastIndex((item) => item.failedOnce);
+  if (index < 0) return null;
+  const first = requests[index];
+  const target = `${first.method} ${first.operation || hideSecrets(first.url.split(/[?#]/)[0].replace(/^https?:\/\/[^/]+/, ''))}`;
+  if (first.isAborted) return { title: 'Test stopped', text: `The app cancelled ${target}.` };
+  if (first.endAt === undefined) return { title: 'Simulating a 500', text: target };
+  const attempts = requests.slice(index + 1).filter((item) => matchesRetry(first, item));
+  if (!attempts.length) return { title: 'Waiting for a retry', text: `${target} got a simulated 500. Retry in your app. RepoKit never resends a request.` };
+  const success = attempts.filter((item) => item.endAt !== undefined && !item.isAborted && !item.error && item.status >= 200 && item.status < 300)
+    .sort((a, b) => a.endAt - b.endAt)[0];
+  if (!success) {
+    const last = attempts.at(-1);
+    if (last.endAt === undefined) return { title: 'Retry in progress', text: target };
+    const reason = last.isAborted ? 'was cancelled' : last.status ? `returned ${last.status}` : 'got no answer';
+    return { title: 'No successful retry yet', text: `${target} ${reason}.`, tone: 'wrong' };
+  }
+  const ms = Math.round(success.endAt - first.endAt);
+  const time = ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+  const title = `Retry returned ${success.status} · ${time} after the 500`;
+  if (success.after?.isBlank || success.thrown?.length) {
+    return { title, text: `${target} succeeded but the page ${success.after?.isBlank ? 'went blank' : 'raised an error'}.`, tone: 'wrong' };
+  }
+  const change = success.after?.now || success.after?.isSeen;
+  const effect = !success.after ? 'Checking the page…' : change ? 'The page changed.' : 'No visible change detected.';
+  return { title, text: `${target} · ${effect}`, tone: 'right' };
 }
 
 /** The first line that is new on the screen, and the one that was there instead. */

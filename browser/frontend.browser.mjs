@@ -92,6 +92,23 @@ try {
   await page.getByRole('button', { name: 'Load again' }).click();
   await app.locator('#q').waitFor();
   assert.ok(await levers.getByRole('radio', { name: 'First one last' }).isChecked(), 'levers stay after loading again');
+  await levers.getByLabel('Only addresses or queries with').fill('/api/weather');
+  await levers.getByText('500 once', { exact: true }).click();
+  await levers.getByText('Waiting for a match').waitFor();
+  await app.locator('#q').fill('lo');
+  await app.locator('#said').filter({ hasText: 'rooms for' }).waitFor();
+  assert.ok(await levers.getByRole('radio', { name: '500 once' }).isChecked());
+  await app.getByRole('button', { name: 'Show the weather' }).click();
+  await levers.getByText('Waiting for a retry').waitFor();
+  await app.getByRole('button', { name: 'Try weather again' }).click();
+  await levers.getByText(/Retry returned 200/).waitFor();
+  await app.getByText(/Today: sunny/).waitFor();
+  const simulated = levers.getByRole('listitem').filter({ hasText: '500 · simulated' });
+  await simulated.getByText(/The page says/).waitFor();
+  assert.doesNotMatch(await simulated.innerText(), /Today: sunny/);
+  assert.equal(await levers.getByRole('listitem').filter({ hasText: '/api/weather' }).count(), 2);
+  await levers.getByRole('button', { name: 'Clear' }).click();
+  await levers.getByText(/Retry returned 200/).waitFor({ state: 'hidden' });
 
   await go('bug-reporter');
   await app.locator('#pay').click();

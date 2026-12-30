@@ -7,8 +7,16 @@ export const CALM = { order: 'normal', wait: 'normal', answer: 'normal', only: '
 export const LEVERS = [
   ['order', 'Order of answers', [['normal', 'As sent'], ['swapped', 'First one last']]],
   ['wait', 'Waiting time', [['normal', 'As it is'], ['3g', '3G'], ['slow', 'Slow 3G'], ['timeout', 'Time out'], ['pin', 'Hold']]],
-  ['answer', 'What comes back', [['normal', 'As it is'], ['cut', 'Half of the JSON'], ['broken', 'Broken JSON'], ['429', '429'], ['500', '500'], ['offline', 'No connection']]],
+  ['answer', 'What comes back', [['normal', 'As it is'], ['cut', 'Half of the JSON'], ['broken', 'Broken JSON'], ['429', '429'], ['500', '500'], ['once', '500 once'], ['offline', 'No connection']]],
 ];
+
+/** A recovery check starts with normal timing so the next attempt can reach the real server. */
+export function changeLevers(current, change) {
+  const next = { ...current, ...change };
+  if (change.answer === 'once') return { ...CALM, only: next.only, answer: 'once' };
+  if (next.answer === 'once' && (next.wait !== 'normal' || next.order !== 'normal')) next.answer = 'normal';
+  return next;
+}
 
 const SPEEDS = { '3g': { wait: 560, perSecond: 180_000 }, slow: { wait: 2000, perSecond: 50_000 } };
 const TIMEOUT = 10_000, ALONE = 3000, AFTER = 400;
@@ -42,7 +50,7 @@ const refusal = (status) => new Response(JSON.stringify({ error: status === 429 
  * `fail` makes the answer of a lost connection, and `onHeld(request)` hears of answers that wait for something.
  * `timer` is setTimeout, or a faster one in tests.
  */
-export function createChaos({ fail, onHeld = () => {}, timer = setTimeout }) {
+export function createChaos({ fail, onHeld = () => {}, onOnce = () => {}, timer = setTimeout }) {
   const sleep = (ms) => new Promise((done) => { timer(done, ms); }), pinned = new Set(), bursts = new Map();
   let levers = CALM;
   const release = () => { for (const go of pinned) go(); pinned.clear(); };
@@ -76,7 +84,7 @@ export function createChaos({ fail, onHeld = () => {}, timer = setTimeout }) {
   return {
     get levers() { return levers; },
     set(next) {
-      levers = { ...CALM, ...next };
+      levers = changeLevers(CALM, next);
       if (levers.wait !== 'pin') release();
       if (levers.order !== 'swapped') for (const series of [...bursts.values()]) series.go();
     },
@@ -84,6 +92,12 @@ export function createChaos({ fail, onHeld = () => {}, timer = setTimeout }) {
     /** `request` is { method, url, operation }, and `send` asks the real server. */
     handle(request, send) {
       if (!leversFor(request, levers).length) return send();
+      if (levers.answer === 'once') {
+        // Consume synchronously. A second request can arrive before the first promise resolves.
+        levers = { ...levers, answer: 'normal' };
+        onOnce(request);
+        return Promise.resolve(refusal(500));
+      }
       const now = levers, answer = () => answerFor(request, send, now);
       return now.order === 'swapped' ? lastOfSeries(request, answer) : answer();
     },

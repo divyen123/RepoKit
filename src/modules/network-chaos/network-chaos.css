@@ -9,6 +9,11 @@
 .rk-levers fieldset label[data-on] { font-weight: 650; color: var(--text-primary); }
 .rk-levers fieldset label[data-on]::after { height: 4px; background: var(--accent); }
 .rk-levers fieldset label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.rk-levers fieldset label:has(:disabled) { opacity: .5; cursor: default; }
+.rk-retry-result { padding: 10px 12px; margin: 0 0 10px; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--bg-panel); font-size: .78rem; overflow-wrap: anywhere; }
+.rk-retry-result[data-tone="right"] { border-color: var(--ok-text); }
+.rk-retry-result[data-tone="wrong"] { border-color: var(--err-text); }
+.rk-retry-result p { color: var(--text-secondary); margin-top: 3px; }
 .rk-levers fieldset input { position: absolute; opacity: 0; pointer-events: none; }
 .rk-levers fieldset .rk-dna-button { margin-left: auto; }
 .rk-levers-only { display: grid; }

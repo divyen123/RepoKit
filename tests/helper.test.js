@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CALM, createChaos, isData, leversFor, operationOf } from '../src/core/helper/chaos.js';
+import { CALM, changeLevers, createChaos, isData, leversFor, operationOf } from '../src/core/helper/chaos.js';
 import { failedOf, promptOf } from '../src/core/helper/report.js';
-import { asFetch, hideSecrets, lineChange, verdictsOf } from '../src/core/helper/requests.js';
+import { asFetch, hideSecrets, lineChange, retryStatus, verdictsOf } from '../src/core/helper/requests.js';
 
 const json = (value) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
 const search = (word) => ({ method: 'GET', url: `http://localhost/api/search?q=${word}` });
@@ -45,6 +45,59 @@ describe('network chaos', () => {
     assert.equal(operationOf('{"operationName":"Book","query":"mutation Book { x }"}'), 'Book');
     assert.equal(operationOf('{"name":"x"}'), '');
     assert.deepEqual(leversFor({ method: 'POST', url: 'http://x/graphql', operation: 'Rooms' }, { ...CALM, answer: '500', only: 'rooms' }), ['answer']);
+  });
+});
+
+describe('fail once and observe recovery', () => {
+  it('consumes only the first match, even with concurrent requests, and never resends it', async () => {
+    const refused = [], sent = [];
+    const chaos = createChaos({ onOnce: (req) => refused.push(req) });
+    const graph = (operation) => ({ method: 'POST', url: 'https://shop.example/graphql', operation });
+    const run = (req) => chaos.handle(req, async () => { sent.push(req); return json({ ok: true }); });
+    chaos.set({ answer: 'once', only: 'Rooms' });
+    assert.equal((await run(graph('Checkout'))).status, 200);
+    assert.equal(chaos.levers.answer, 'once');
+    const pair = await Promise.all([run(graph('Rooms')), run(graph('Rooms'))]);
+    assert.deepEqual(pair.map((res) => res.status), [500, 200]);
+    assert.equal(chaos.levers.answer, 'normal');
+    assert.deepEqual(sent, [graph('Checkout'), graph('Rooms')]);
+    assert.deepEqual(refused, [graph('Rooms')]);
+    chaos.set({ answer: 'once' });
+    assert.equal((await run(search('a'))).status, 500);
+    assert.equal((await run(search('a'))).status, 200);
+  });
+
+  it('resets timing and order when armed, keeps the filter and cancels on other simulations', () => {
+    const armed = changeLevers({ ...CALM, only: 'orders', order: 'swapped', wait: 'pin' }, { answer: 'once' });
+    assert.deepEqual(armed, { ...CALM, only: 'orders', answer: 'once' });
+    assert.equal(changeLevers(armed, { only: 'users' }).answer, 'once');
+    assert.equal(changeLevers(armed, { wait: 'timeout' }).answer, 'normal');
+  });
+
+  const first = { ...search('room'), sentAt: 1, endAt: 20, status: 500, failedOnce: true, touched: ['answer'] };
+  const retry = { ...search('room'), sentAt: 350, endAt: 620, status: 200 };
+  it('skips other methods, searches, operations, bodies, concurrent requests and simulations', () => {
+    for (const change of [{ method: 'POST' }, search('food'), { operation: 'Other' }, { body: 'other' }, { sentAt: 2 }, { touched: ['answer'] }]) {
+      assert.equal(retryStatus([first, { ...retry, ...change }]).title, 'Waiting for a retry');
+    }
+    assert.equal(retryStatus([], false), null);
+    assert.equal(retryStatus([first, retry], true).title, 'Waiting for a match');
+  });
+
+  it('reports the first successful response and elapsed time separately from the page outcome', () => {
+    assert.deepEqual(verdictsOf({ ...first, retriedImmediately: true, after: { isSeen: false } }), []);
+    assert.equal(verdictsOf({ ...first, retriedImmediately: true, after: { isBlank: true } })[0].tone, 'wrong');
+    const errors = { ...retry, status: 503 };
+    assert.equal(retryStatus([first, { ...retry, endAt: undefined }]).title, 'Retry in progress');
+    assert.equal(retryStatus([first, errors]).tone, 'wrong');
+    assert.equal(retryStatus([first, { ...retry, isAborted: true }]).tone, 'wrong');
+    assert.equal(retryStatus([first, { ...retry, after: { isBlank: true } }]).tone, 'wrong');
+    assert.equal(retryStatus([first, { ...retry, thrown: ['error'] }]).tone, 'wrong');
+    const result = retryStatus([first, errors, { ...retry, sentAt: 650, endAt: 820, after: { isSeen: true } }, errors]);
+    assert.equal(result.title, 'Retry returned 200 · 800 ms after the 500');
+    assert.match(result.text, /page changed/);
+    assert.equal(result.tone, 'right');
+    assert.equal(retryStatus([first, { ...retry, endAt: 1300 }, retry]).title, 'Retry returned 200 · 600 ms after the 500');
   });
 });
 

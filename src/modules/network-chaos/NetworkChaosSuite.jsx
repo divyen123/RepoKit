@@ -1,7 +1,7 @@
 import { RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CALM, LEVERS } from '../../core/helper/chaos.js';
-import { verdictsOf } from '../../core/helper/requests.js';
+import { CALM, changeLevers, LEVERS } from '../../core/helper/chaos.js';
+import { retryStatus, verdictsOf } from '../../core/helper/requests.js';
 import { chaosExample } from '../../data/chaosExample.js';
 import { useLiveApp } from '../../hooks/useLiveApp.js';
 import AppBar from '../frontend/AppBar.jsx';
@@ -14,24 +14,32 @@ const TRIES = { order: 'Now type a word in a search field, letter by letter.', w
 
 /** Pulls levers on the requests of a running app, and tells what the app made of the answers. */
 export default function NetworkChaosSuite({ active }) {
+  const [needsUpdate, setNeedsUpdate] = useState(false);
   const [address, setAddress] = useState(null), [round, setRound] = useState(0), [levers, setLevers] = useState(CALM), [requests, setRequests] = useState([]), [clock, setClock] = useState(0), [isAsking, setIsAsking] = useState(false);
   // Levers that the app has not confirmed yet. On slow internet, people are faster than the app.
   const unheard = useRef(null);
   const onMessage = useCallback((message, index, answer) => {
-    if (message.type === 'here') { setRequests(message.requests || []); if (unheard.current) answer({ type: 'levers', levers: unheard.current }); else if (message.levers) setLevers({ ...CALM, ...message.levers }); }
+    if (message.type === 'here') {
+      setNeedsUpdate(!message.canFailOnce);
+      setRequests(message.requests || []);
+      if (unheard.current?.answer === 'once' && !message.canFailOnce) unheard.current = null;
+      if (unheard.current) answer({ type: 'levers', levers: unheard.current });
+      else setLevers({ ...CALM, ...message.levers });
+    }
     if (message.type === 'request' && message.request) setRequests((old) => (old.some(({ id }) => id === message.request.id) ? old.map((sent) => (sent.id === message.request.id ? message.request : sent)) : [...old, message.request].slice(-60)));
     if (message.type === 'levers') { unheard.current = null; setLevers({ ...CALM, ...message.levers }); }
     if (message.type === 'cleared') setRequests([]);
   }, []);
   const app = useLiveApp({ address, onMessage }), { post } = app;
-  const pull = (change) => { const next = { ...levers, ...change }; unheard.current = next; setLevers(next); post({ type: 'levers', levers: next }); };
-  const restart = (next) => { unheard.current = null; setAddress(next); setRound(round + 1); setRequests([]); setLevers(CALM); };
+  const pull = (change) => { const next = changeLevers(levers, change); unheard.current = next; setLevers(next); post({ type: 'levers', levers: next }); };
+  const restart = (next) => { unheard.current = null; setAddress(next); setRound(round + 1); setRequests([]); setLevers(CALM); setNeedsUpdate(false); };
 
   const isWaiting = requests.some(({ endAt }) => endAt === undefined), newest = requests.at(-1);
   // Only while something waits, so that its bar grows.
   useEffect(() => { if (!active || !isWaiting) return undefined; const began = Date.now(), timer = setInterval(() => setClock(Date.now() - began), 200); return () => { clearInterval(timer); setClock(0); }; }, [active, isWaiting, newest?.id]);
   const { from, span, now } = useMemo(() => { const last = requests.slice(-12), start = last[0]?.sentAt ?? 0, end = Math.max(...last.map(({ sentAt, endAt }) => endAt ?? sentAt), start) + clock; return { from: start, span: Math.max(400, end - start), now: end }; }, [requests, clock]);
   const wrong = requests.flatMap(verdictsOf).filter(({ tone }) => tone === 'wrong').length, pulled = LEVERS.find(([name]) => levers[name] !== 'normal');
+  const retry = retryStatus(requests, levers.answer === 'once');
 
   return (
     <div className="rk-fe-module rk-chaos">
@@ -42,15 +50,24 @@ export default function NetworkChaosSuite({ active }) {
           <div className="rk-levers">
             {LEVERS.map(([name, title, options]) => (
               <fieldset key={name}><legend>{title}</legend><div>
-                {options.map(([value, label]) => <label key={value} data-on={levers[name] === value || undefined}><input type="radio" name={`rk-${name}`} checked={levers[name] === value} onChange={() => pull({ [name]: value })} />{label}</label>)}
+                {options.map(([value, label]) => (
+                  <label key={value} data-on={levers[name] === value || undefined}>
+                    <input type="radio" name={`rk-${name}`} checked={levers[name] === value} disabled={needsUpdate && value === 'once'} onChange={() => pull({ [name]: value })} />{label}
+                  </label>
+                ))}
                 {name === 'wait' && levers.wait === 'pin' && <button type="button" className="rk-dna-button" disabled={!isWaiting} onClick={() => post({ type: 'release' })}>Let them go</button>}
               </div></fieldset>
             ))}
             <label className="rk-levers-only"><span>Only addresses or queries with</span><input className="rk-ws-input" value={levers.only} placeholder="/api/rooms" spellCheck={false} onChange={(event) => pull({ only: event.target.value })} /></label>
+            {needsUpdate && <button type="button" className="rk-dna-button" onClick={() => setIsAsking(true)}>Update the helper to use 500 once</button>}
           </div>
           <div className="rk-asks rk-scroll" role="region" aria-label="Requests" tabIndex={-1}>
+            {retry && <div className="rk-retry-result" role="status" data-tone={retry.tone}>
+              <strong>{retry.title}</strong>
+              <p>{retry.text}</p>
+            </div>}
             <header><h3>Requests <span>{requests.length}</span></h3>{wrong > 0 && <b>{wrong} went wrong in the app</b>}{requests.length > 0 && <button type="button" className="rk-ws-ghost-btn" onClick={() => { post({ type: 'clear' }); setRequests([]); }}>Clear</button>}</header>
-            {!requests.length && <p className="rk-fe-hint">{pulled ? TRIES[pulled[0]] : 'Pull a lever, then use the app. You see what each request brought back, and what the app made of it.'}</p>}
+            {!requests.length && !retry && <p className="rk-fe-hint">{pulled ? TRIES[pulled[0]] : 'Pull a lever, then use the app. You see what each request brought back, and what the app made of it.'}</p>}
             <ol>{requests.toReversed().map((sent) => <RequestRow key={`${round} ${sent.id}`} sent={sent} from={Math.min(from, sent.sentAt)} span={span} now={now} home={address ? new URL(address).origin : 'https://harbor.example'} />)}</ol>
           </div>
         </aside>

@@ -327,6 +327,8 @@ node apps/cli/repokit-scan.mjs http://localhost:5173 --out screens.png --json re
 - **Order of answers** lets the first request finish last, which shows old answers that overwrite new ones.
 - **Waiting time** adds 3G, slow 3G, or a time out, or holds requests so you can look at the loading state. It also measures how far the page jumps.
 - **What comes back** sends half of the JSON, broken JSON, 429, 500, or no connection.
+- **500 once** resets timing and ordering and returns a simulated 500 for the next matching fetch or XMLHttpRequest. The request does not reach the server. Later requests go through normally. Try **Show the weather** and **Try weather again** in the example. With your app, use the latest helper and narrow the filter to the endpoint or GraphQL operation you want to test.
+- RepoKit never resends a request. It watches for a matching method, URL, operation and captured body after the failure, including automatic retries. The elapsed time includes any wait before retrying. A successful response and a visible page change are reported separately. A matching background refresh can also be counted.
 - Every request says what the app made of it, suggests a fix, and can be copied as a `fetch` call. GraphQL requests are told apart by their operation.
 
 ### Bug Reporter

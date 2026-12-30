@@ -1,6 +1,6 @@
 import { isSourceFile, normalizeFileName, parseStack, symbolicateStack } from 'bippy/source';
 
-const isOwn = (name = '') => /__repokit|repokit-helper|chrome-extension:/.test(name), isLibrary = (name) => /node_modules|\/\.vite\/|webpack\/runtime|^</.test(name);
+const isOwn = (name = '') => /__repokit|repokit-helper|chrome-extension:/.test(name), isLibrary = (name) => /node_modules|\/\.vite\/|webpack\/runtime|^(?:async\s+)?</.test(name);
 const known = new Map();
 
 /** The lines of the project in a stack, the innermost first: [{ file, line, name }]. Source maps come from the app's own dev server. */

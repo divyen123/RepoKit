@@ -1,5 +1,5 @@
 import { isData, leversFor, operationOf, questionOf } from '../core/helper/chaos.js';
-import { lineChange } from '../core/helper/requests.js';
+import { lineChange, matchesRetry } from '../core/helper/requests.js';
 import { crashesSince } from './errors.js';
 import { changeSince, jumpSince, now, readLines } from './screen.js';
 import { linesOf } from './sources.js';
@@ -22,10 +22,16 @@ const readable = (type) => /json|text|xml|javascript|form/.test(type) && !/event
 export function watchRequests({ chaos, isElsewhere, onChange }) {
   const list = [], { fetch: realFetch, XMLHttpRequest: Xhr } = window;
   let next = 1;
+  let pendingFailure = null;
 
   function start({ method, url, headers, body }) {
     const sent = { id: next++, method: method.toUpperCase(), url, headers, body: body.slice(0, LONGEST), operation: operationOf(body), sentAt: now(), started: Date.now(), endAt: undefined, touched: [], thrown: [] };
     sent.touched = leversFor(sent, chaos.levers); sent.question = questionOf(sent);
+    // A fast retry can replace the error message before the usual observation window ends.
+    if (pendingFailure && matchesRetry(pendingFailure.sent, sent)) {
+      pendingFailure.sent.retriedImmediately = true;
+      pendingFailure.observe();
+    }
     list.push(sent); if (list.length > MOST) list.shift();
     linesOf(new Error().stack).then(([by]) => { if (by) { sent.by = by; onChange(sent); } });
     const before = readLines();
@@ -43,12 +49,20 @@ export function watchRequests({ chaos, isElsewhere, onChange }) {
     const since = now(), before = readLines(), isNewer = (other) => other.question === sent.question && other.id > sent.id;
     Object.assign(sent, result, { endAt: since });
     sent.isLate = !sent.isAborted && list.some((other) => isNewer(other) && other.endAt !== undefined && !other.isAborted && !other.error);
+    function observe() {
+      if (pendingFailure?.sent === sent) pendingFailure = null;
+      if (sent.isAborted) sent.isLate = list.some(isNewer);
+      const lines = readLines();
+      sent.after = { ...lineChange(before, lines), isSeen: changeSince(since).isSeen, isBlank: before.length > 0 && !lines.length };
+      sent.thrown = crashesSince(since);
+      sent.jump = jumpSince(since);
+    }
+    if (sent.failedOnce) pendingFailure = { sent, observe };
     onChange(sent);
     const answer = await body?.catch(() => '');
     if (answer) sent.answer = answer.slice(0, LONGEST);
     await wait(LOOK_AFTER);
-    if (sent.isAborted) sent.isLate = list.some(isNewer);
-    sent.after = { ...lineChange(before, readLines()), isSeen: changeSince(since).isSeen, isBlank: before.length > 0 && !readLines().length }; sent.thrown = crashesSince(since); sent.jump = jumpSince(since);
+    if (!sent.after) observe();
     onChange(sent);
   }
 
