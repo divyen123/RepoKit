@@ -18,6 +18,7 @@ import WelcomeView from './components/WelcomeView.jsx';
 import PromptKeysPopover from './modules/prompt-eval/PromptKeysPopover.jsx';
 import { AnalysisContext } from './context/AnalysisContext.js';
 import { FollowContext, TraceContext } from './context/FollowContext.js';
+import { SuiteLink } from './context/SuiteLink.js';
 import { SaasProvider } from './context/SaasContext.jsx';
 import { useSaas } from './context/useSaas.js';
 import { WorkspaceProvider } from './context/WorkspaceContext.jsx';
@@ -192,6 +193,7 @@ function WorkspaceShell() {
   const [promptCheck, setPromptCheck] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [suiteFocus, setSuiteFocus] = useState(null);
+  if (suiteFocus?.fromLive && !dbLiveActive) setSuiteFocus(null);
   const [focusPin, setFocusPin] = useState(pin);
   // A new pin takes over from the column or key a suite was opened for.
   if (focusPin !== pin) {
@@ -212,6 +214,8 @@ function WorkspaceShell() {
   useEffect(() => {
     if (previousFilesRef.current !== state.files) {
       previousFilesRef.current = state.files;
+      // oxlint-disable-next-line react/set-state-in-effect
+      setSuiteFocus(null);
       // A folder opened in a Frontend module is wanted there: the module goes on with its pages.
       if (state.repoName && suiteShellOpen && FRONTEND_IDS.includes(activeSuite)) return;
       // oxlint-disable-next-line react/set-state-in-effect
@@ -600,6 +604,7 @@ function WorkspaceShell() {
           />
         )}
 
+        <SuiteLink.Provider value={openSuite}>
         <div key={suiteSession} className={inSuiteShell ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
           {inSuiteShell && (
             <Header
@@ -633,7 +638,7 @@ function WorkspaceShell() {
                   <PromptKeysPopover />
                 </div>
               ) : activeSuite === 'schema' ? (
-                <SchemaHeaderMeta liveActive={dbLiveActive} mongo={mongoOpen} />
+                suiteFocus?.kind === 'growth' ? <span className="text-xs text-[var(--text-muted)]">Growth Lab snapshot</span> : <SchemaHeaderMeta liveActive={dbLiveActive} mongo={mongoOpen} />
               ) : activeSuite === 'env' ? (
                 <TeamEnvHeaderMeta />
               ) : LOCAL_SUITES[activeSuite] || FRONTEND_IDS.includes(activeSuite) ? (
@@ -710,6 +715,7 @@ function WorkspaceShell() {
             </SuitePanel>
             <SuitePanel name="This module" active={inSuiteShell && FRONTEND_IDS.includes(activeSuite)}>
               <FrontendSuites
+                focus={suiteFocus}
                 activeSuite={activeSuite}
                 isShown={inSuiteShell}
                 repoFiles={state.repoName ? state.files : null}
@@ -728,6 +734,7 @@ function WorkspaceShell() {
             {Object.entries(LOCAL_SUITES).map(([id, Suite]) => (
               <SuitePanel key={id} name={getSuiteById(id).title} active={inSuiteShell && activeSuite === id}>
                 <Suite
+                  focus={activeSuite === id ? suiteFocus : null}
                   active={inSuiteShell && activeSuite === id}
                   repoFiles={state.repoName ? state.files : null}
                   repoName={state.repoName || ''}
@@ -738,6 +745,7 @@ function WorkspaceShell() {
             ))}
           </main>
         </div>
+        </SuiteLink.Provider>
 
         {state.repoName && (
           <div className={showHome || inSuiteShell ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>

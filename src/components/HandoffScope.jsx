@@ -30,6 +30,15 @@ function ProtectedField({ value, imported, onChange }) {
   );
 }
 
+function Instructions({ steps }) {
+  return steps?.length ? (
+    <details className="text-xs [overflow-wrap:anywhere]">
+      <summary className="cursor-pointer">Change and verification</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-4">{steps.map((line, i) => <li key={i}>{line}</li>)}</ul>
+    </details>
+  ) : null;
+}
+
 function PlanForm({ preview, plan, sent, typed, protectedField, busy, onTyped, onRemoveSent, onPick, onSave }) {
   return (
     <>
@@ -42,6 +51,7 @@ function PlanForm({ preview, plan, sent, typed, protectedField, busy, onTyped, o
             From Change Impact: <strong className="font-mono-code">{sent.label}</strong>
           </p>
           <button type="button" className="rk-dna-button" onClick={onRemoveSent}>Remove</button>
+          <Instructions steps={sent.steps} />
         </div>
       )}
       <div className="rk-handoff-adv-grid">
@@ -207,6 +217,7 @@ export default function HandoffScope({ protectedText, protectedImported, onProte
             {repoName && start.repository !== repoName && (
               <p role="alert" className="rk-smart-warning">This starting point is for {start.repository || 'another project'}, but {repoName} is open.</p>
             )}
+            <Instructions steps={start.plan.steps} />
             {sent && <p role="alert" className="rk-smart-warning">Your new plan from Change Impact is waiting. Choose New Plan to use it instead of this one.</p>}
             {isReadAgain && analysisBusy && <p role="status" className="text-xs text-[var(--text-muted)]">Reading the project…</p>}
             {result && <ScopeResults result={result} onOpen={showOnGraph} />}

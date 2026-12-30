@@ -65,6 +65,21 @@ To check it, open the website and one of its suites. The button at the top right
 - Signing in only works on the addresses in `ALLOWED_ORIGINS`. Separate several with commas. Vercel's preview deployments each have their own address.
 - For the companion CLI, set `REPOKIT_API_URL` to the website's address.
 
+## Work across modules
+
+Contextual links carry the selection in browser memory. The URL only identifies the destination.
+
+| Start here | Next step |
+| --- | --- |
+| Outage Lab | From a failed request, choose **Test in Network Chaos**. Review the path and apply the suggested failure when ready. It matches every method containing that path. |
+| DB Schema | Hover over a PostgreSQL column or open Notes. Choose the pencil to rehearse a rename, edit its draft SQL, and check the affected screens. Live connections supply only names and types. |
+| Growth Lab | Open a route and inspect a known table in DB Schema. Its read-only diagram shows related tables, keys and indexes without changing the open database. |
+| Overflow Scanner | Expand a finding on a page copy. **Explain in Layout Debugger** selects the element at the first affected width. |
+| Layout Debugger | After trying a fix, choose **Check all four screens** to rescan the same page with your edits. |
+| Bug Reporter | With a project open, choose **Find files in Smart Context**. Review the search terms and generate context. Screenshots, network data and console logs stay in the report. |
+| Page Builder | **Review in UI Check** opens a temporary copy. Changes in the preview disappear when you leave it. |
+| Change Impact | Choose **Plan Handoff**, review the suggested change and verification steps, then save the starting point to include them in HANDOFF.md. |
+
 ## Repository Hub Workflows
 
 RepoKit organizes all nine modules inside a compact IDE-style workspace with a shared repository selector, live analysis status bar, global settings popover, theme toggle, and collapsible sidebar grouped into **Project**, **Explore**, **Context**, and **Agents**.

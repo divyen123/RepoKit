@@ -23,8 +23,8 @@ const NOTHING_SAVED = { files: {}, count: 0 };
  * that the page points to are lines of those files, also after saving. `written` is what RepoKit has saved since.
  * `hasDesign` says that Page Builder holds a new page made of this one's parts.
  */
-export function usePageState({ projectFiles, projectName, onSave }) {
-  const [page, setPage] = useState(openExample), [changes, setChanges] = useState([]), [undone, setUndone] = useState([]), [saved, setSaved] = useState(NOTHING_SAVED), [links, setLinks] = useState(PAGE_EXAMPLE.links), [hasDesign, setHasDesign] = useState(false);
+export function usePageState({ projectFiles, projectName, onSave, initialPage }) {
+  const [page, setPage] = useState(initialPage || openExample), [changes, setChanges] = useState([]), [undone, setUndone] = useState([]), [saved, setSaved] = useState(NOTHING_SAVED), [links, setLinks] = useState(initialPage ? {} : PAGE_EXAMPLE.links), [hasDesign, setHasDesign] = useState(false);
   const [project, setProject] = useState({ files: projectFiles, written: {} }), [opened, setOpened] = useState(projectFiles), isExample = page.source === 'example';
   if (project.files !== projectFiles) {
     setProject({ files: projectFiles, written: {} });

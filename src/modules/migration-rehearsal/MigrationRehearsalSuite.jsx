@@ -1,6 +1,7 @@
 import { Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import GlideSelect from '../../components/GlideSelect.jsx';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 import { isBinaryExtension, shouldIgnorePath } from '../../core/ignoreRules.js';
 import { findCode, findMigrationSets } from '../../core/rehearsal/migrations.js';
 import { EXAMPLE_FILES, EXAMPLE_NAME } from '../../data/rehearsalExample.js';
@@ -29,7 +30,34 @@ function useProjectFiles(files) {
 }
 
 /** Plays the SQL migrations of the open project like a film, and shows which screens still use an old name. */
-export default function MigrationRehearsalSuite({ active, repoFiles, repoName, onOpenProject, onOpenFile }) {
+export default function MigrationRehearsalSuite({ active, focus, ...props }) {
+  const preview = focus?.kind === 'rename';
+  return (
+    <>
+      {preview && <SchemaPreview active={active} focus={focus} {...props} />}
+      <div className="h-full" hidden={preview}>
+        <ProjectRehearsal active={active && !preview} {...props} />
+      </div>
+    </>
+  );
+}
+
+function SchemaPreview({ active, focus, repoFiles, repoName, onOpenProject, onOpenFile }) {
+  const openSuite = useOpenSuite();
+  const { code } = useProjectFiles(repoFiles);
+  return (
+    <Rehearsal active={active} migrations={focus.migrations} initialDraft={focus.draft}
+      code={code} files={repoFiles || {}} name={repoName || 'DB Schema'} title="DB Schema"
+      onOpenProject={onOpenProject} onOpenFile={repoFiles ? onOpenFile : null}
+      notice={<div className="rk-rehearsal-notice">
+        <p>Renaming <code>{focus.label}</code> from DB Schema. Edit the new name in the SQL draft. This preview lasts until you leave.</p>
+        <button type="button" className="rk-dna-button" onClick={() => openSuite('schema')}>Back to DB Schema</button>
+        <button type="button" className="rk-dna-button" onClick={() => openSuite('rehearsal')}>My migrations</button>
+      </div>} />
+  );
+}
+
+function ProjectRehearsal({ active, repoFiles, repoName, onOpenProject, onOpenFile }) {
   const [project, setProject] = useState({ files: repoFiles, name: repoName, count: 0 });
   const [loaded, setLoaded] = useState({ sets: [], error: '' });
   const [choice, setChoice] = useState('');

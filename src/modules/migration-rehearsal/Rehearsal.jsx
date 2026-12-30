@@ -82,15 +82,15 @@ function Leader({ title, film, isRunning, problem, onPlay, onProblem }) {
 }
 
 /** One set of migrations as a film, next to the screens that read the tables. `code` is left out when no project is open. */
-export default function Rehearsal({ active, migrations, code, files, name, title, sources, notice, onOpenProject, onOpenFile }) {
-  const [draft, setDraft] = useState(null);
+export default function Rehearsal({ active, migrations, code, files, name, title, sources, notice, onOpenProject, onOpenFile, initialDraft = null }) {
+  const [draft, setDraft] = useState(initialDraft);
   const [rollback, setRollback] = useState(null);
   const [by, setBy] = useState('step');
   const [stops, setStops] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [selected, setSelected] = useState(null);
   const [hovered, setHovered] = useState(null);
-  const [view, setView] = useState('stage');
+  const [view, setView] = useState(initialDraft ? 'script' : 'stage');
   const [isCopied, setIsCopied] = useState(false);
   const body = useRef(null), panel = useRef(null), mouse = useRef('');
 
@@ -104,7 +104,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
   const tell = useCallback((i) => (i ? plainText(describeChanges(compareFrames(film.frames[cuts[i].from], film.frames[cuts[i].at]))) : 'Before the first migration'), [film, cuts]);
   const holdFor = useCallback((i) => (i ? readingTime([tell(i), ...marks[i].notes.map((n) => n.text), ...describeTurns(marks[i].turns).map((t) => t.text)].join(' ')) : LEADER_TIME) / speed, [tell, marks, speed]);
   const stopsAt = useCallback((i) => stops && marks[i].turns.broken.length > 0, [stops, marks]);
-  const player = useFilmPlayer(cuts, { isActive: active, holdFor, stopsAt }), { position, go, goToFrame, toggle } = player;
+  const player = useFilmPlayer(cuts, { isActive: active, holdFor, stopsAt, initialFrame: initialDraft ? Infinity : 0 }), { position, go, goToFrame, toggle } = player;
 
   const cut = cuts[position], mark = marks[position], last = film.frames.length - 1;
   const judged = useMemo(() => judgeFrame(film, history, usage, cut.at), [film, history, usage, cut.at]);

@@ -1,4 +1,6 @@
 import { GitBranch } from 'lucide-react';
+import { useOpenSuite } from '../../context/SuiteLink.js';
+import { outagePreset } from '../../core/outage/chaos.js';
 import { needsOf } from '../../core/outage/switchOff.js';
 import { explainEnd, explainRoute, explainWay, listNames, nameOfPart, namesOf, STATE_TEXT } from '../../core/outage/words.js';
 import CodeLines from './CodeLines.jsx';
@@ -24,6 +26,13 @@ function groupCases(cases) {
   return [...places.values()].map(({ end, from }) => ({ end, from: [...from.values()] }));
 }
 
+function TestFailure({ route, state }) {
+  const openSuite = useOpenSuite();
+  const preset = outagePreset(route, state.routes.get(route?.id)?.how);
+  return preset && <button type="button" className="rk-dna-button" title={preset.only}
+    onClick={() => openSuite('network-chaos', { kind: 'outage', ...preset })}>Test in Network Chaos</button>;
+}
+
 export function ScreenDetails({ map, screen, state, files, onOpenFile }) {
   const { state: verdict, cases } = state.screens.get(screen.id);
   const needs = needsOf(map, screen.id);
@@ -44,10 +53,12 @@ export function ScreenDetails({ map, screen, state, files, onOpenFile }) {
             <Place path={end.path} line={end.line} onOpenFile={onOpenFile} />
             <CodeLines content={files[end.path]?.content} line={end.line} to={end.to} />
             {end.verdict === 'hides' && fix && <p className="rk-outage-fix"><strong>Fix:</strong> {fix}</p>}
+            {from.length === 1 && <TestFailure route={map.routes.find((route) => route.id === from[0].route)} state={state} />}
             <details>
               <summary>{from.length === 1 ? 'How the failure gets here' : `${from.length} requests end here`}</summary>
               {from.map((found) => (
                 <ol key={found.id} className="rk-outage-steps">
+                  {from.length > 1 && <li><TestFailure route={map.routes.find((route) => route.id === found.route)} state={state} /></li>}
                   {explainWay(map, state, found).map(({ code, text, path, line }) => (
                     <li key={text}>{code && <code>{code}</code>} {text} {path && <Place path={path} line={line} onOpenFile={onOpenFile} />}</li>
                   ))}
@@ -73,6 +84,7 @@ export function RoutesDetails({ group, state, files, onOpenFile }) {
           <details key={route.id} className="rk-outage-route" data-state={isBad ? 'hides' : answer && answer.how !== 'works' ? 'broken' : 'fine'}>
             <summary><code>{route.method} {route.address}</code><small>{title}</small></summary>
             {text && <p>{text}</p>}
+            <TestFailure route={route} state={state} />
             {route.path && <Place path={answer?.path || route.path} line={answer?.line || route.line} onOpenFile={onOpenFile} />}
             {route.path && <CodeLines content={files[answer?.path || route.path]?.content} line={answer?.line || route.line} to={answer?.to || route.line} />}
           </details>

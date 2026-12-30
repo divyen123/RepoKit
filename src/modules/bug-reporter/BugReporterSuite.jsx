@@ -1,6 +1,9 @@
 import { Check, Copy, Crosshair, ImageDown, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { PARTS, promptOf, REPORT_FIELDS, REPORT_HINT } from '../../core/helper/report.js';
+import { usePage } from '../../context/PageContext.js';
+import { useOpenSuite } from '../../context/SuiteLink.js';
+import { useWorkspace } from '../../context/useWorkspace.js';
+import { bugSearch, PARTS, promptOf, REPORT_FIELDS, REPORT_HINT } from '../../core/helper/report.js';
 import { copyToClipboard, downloadBlob } from '../../core/download.js';
 import { bugExample } from '../../data/bugExample.js';
 import { useLiveApp } from '../../hooks/useLiveApp.js';
@@ -14,6 +17,9 @@ const isEmpty = (report, part) => countOf(report, part) === 0 || (part === 'clas
 
 /** Point at a bug in a running app, drag a red box over it, and copy one short prompt with everything about it. */
 export default function BugReporterSuite({ active }) {
+  const openSuite = useOpenSuite();
+  const { state, dispatch } = useWorkspace();
+  const { onOpenFolder } = usePage();
   const [address, setAddress] = useState(null), [round, setRound] = useState(0), [step, setStep] = useState('idle'), [reports, setReports] = useState([]), [openId, setOpenId] = useState(null), [without, setWithout] = useState([]), [copied, setCopied] = useState(null), [isAsking, setIsAsking] = useState(false);
   const onMessage = useCallback((message) => {
     if (message.type === 'here') setStep('idle');
@@ -28,6 +34,10 @@ export default function BugReporterSuite({ active }) {
   const isCopied = copied?.id === openId && copied?.text === text;
   const change = (field, value) => setReports((items) => items.map((item) => item.id === openId ? { ...item, details: { ...item.details, [field]: value } } : item));
   const remove = (id) => { const rest = reports.filter((old) => old.id !== id); setReports(rest); if (id === openId) setOpenId(rest.at(-1)?.id ?? null); };
+  function findFiles() {
+    dispatch({ type: 'SET_SMART_DRAFT', draft: bugSearch(report, state.files) });
+    openSuite('hub');
+  }
   async function copy() {
     if (!(await copyToClipboard(text)).ok) return;
     const result = { id: openId, text };
@@ -55,6 +65,9 @@ export default function BugReporterSuite({ active }) {
               <div className="rk-bug-report">
                 <header><h3>{report.name}</h3><button type="button" className="rk-ws-icon-btn" aria-label="Delete this report" title="Delete" onClick={() => remove(report.id)}><Trash2 aria-hidden="true" /></button></header>
                 <p className="rk-fe-code">{report.file ? <code>{report.file}{report.line ? `:${report.line}` : ''}</code> : 'Its file is not known. Apps built for users have no file names, so use the app while you develop it.'}</p>
+                <button type="button" className="rk-dna-button" onClick={state.repoName ? findFiles : onOpenFolder}>
+                  {state.repoName ? 'Find files in Smart Context' : 'Open a project to find files'}
+                </button>
                 {report.picture?.startsWith('data:image/png') && <img src={report.picture} alt={`${report.name} with a red box`} />}
                 <p className="rk-bug-hint">{REPORT_HINT}</p>
                 {REPORT_FIELDS.map(({ id, label, placeholder, rows }) => (

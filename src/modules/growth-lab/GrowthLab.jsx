@@ -80,7 +80,7 @@ export default function GrowthLab({ active, model, counted, onRecount, name, not
   }
 
   const back = { backText: isWide ? 'All fixes' : 'All routes', onBack: () => setOpened('routes') }, shared = { fixes, routes, switched, onToggle: toggleFix, onOpenFile };
-  const panel = picked ? <RouteDetails key={picked.route.id} route={picked.route} total={details} curve={picked.curve} before={before} estimate={estimate} {...shared} {...back} />
+  const panel = picked ? <RouteDetails key={picked.route.id} route={picked.route} tables={model.tables} total={details} curve={picked.curve} before={before} estimate={estimate} {...shared} {...back} />
     : page === 'counts' ? <HowItCounts model={model} options={asked} onChange={change} onOpenFile={onOpenFile} {...back} />
       : (
         <>

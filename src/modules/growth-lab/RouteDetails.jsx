@@ -1,5 +1,8 @@
 import { ArrowLeft } from 'lucide-react';
 import { useMemo } from 'react';
+import { useOpenSuite } from '../../context/SuiteLink.js';
+import { tablesOf } from '../../core/growth/plan.js';
+import { inspectGrowthTable } from '../../core/growth/inspect.js';
 import { levelBy, MIN_ROWS } from '../../core/growth/estimate.js';
 import { contextOf, explainStep, fullNumber, harmlessSteps, plural, stepTitles } from '../../core/growth/words.js';
 import Fixes from './Fixes.jsx';
@@ -14,7 +17,12 @@ function outlook({ heavyFrom, points }) {
 }
 
 /** One query: what it is for, and beside a drawing of each table why it reads that much. A harmless one gets no drawing. */
-function Step({ step, title, result, reasons, isHarmless, onOpenFile }) {
+function Step({ step, tables, title, result, reasons, isHarmless, onOpenFile }) {
+  const openSuite = useOpenSuite();
+  const definitions = useMemo(() => {
+    const used = tablesOf(step.query);
+    return tables.filter((table) => table.known && used.has(table.id));
+  }, [step, tables]);
   const { read, returned, queries } = result, isWrite = step.query.action !== 'read', isDrawn = ({ part }) => part !== undefined;
   return (
     <li className="rk-step" data-skipped={result.skipped || undefined} data-harmless={isHarmless || undefined}>
@@ -26,12 +34,16 @@ function Step({ step, title, result, reasons, isHarmless, onOpenFile }) {
         </ul>
       )}
       <Place path={step.path} line={step.line} onOpenFile={onOpenFile} />
+      {definitions.length > 0 && <div className="mt-2 flex flex-wrap gap-2">
+        {definitions.map((table) => <button key={table.id} type="button" className="rk-dna-button"
+          onClick={() => openSuite('schema', inspectGrowthTable(tables, table, step))}>Inspect {table.id} in DB Schema</button>)}
+      </div>}
     </li>
   );
 }
 
 /** Everything about one route at the table size of the slider. `before` is the estimate without any fixes. */
-export default function RouteDetails({ route, routes, total, curve, before, estimate, fixes, switched, backText, onBack, onToggle, onOpenFile }) {
+export default function RouteDetails({ route, routes, tables, total, curve, before, estimate, fixes, switched, backText, onBack, onToggle, onOpenFile }) {
   const titles = useMemo(() => stepTitles(route, estimate), [route, estimate]), context = useMemo(() => contextOf(route, before), [route, before]), harmless = useMemo(() => harmlessSteps(route, before), [route, before]);
   const helpful = useMemo(() => fixes.filter((fix) => fix.routes.some(({ id }) => id === route.id)), [fixes, route]);
   return (
@@ -46,7 +58,7 @@ export default function RouteDetails({ route, routes, total, curve, before, esti
       <ol className="rk-steps">
         {route.steps.map((step) => {
           const result = total.steps.get(step.id);
-          return <Step key={step.id} step={step} title={titles.get(step.id)} result={result} reasons={explainStep(step, result, context)} isHarmless={harmless.has(step.id)} onOpenFile={onOpenFile} />;
+          return <Step key={step.id} step={step} tables={tables} title={titles.get(step.id)} result={result} reasons={explainStep(step, result, context)} isHarmless={harmless.has(step.id)} onOpenFile={onOpenFile} />;
         })}
       </ol>
       {route.unread.length > 0 && <div><p className="rk-growth-note">{route.unread.length === 1 ? 'One more query of this route could not be read, so it is not counted.' : `${route.unread.length} more queries of this route could not be read, so they are not counted.`}</p><ul className="rk-places">{route.unread.map(({ path, line }) => <li key={`${path}:${line}`}><Place path={path} line={line} onOpenFile={onOpenFile} /></li>)}</ul></div>}

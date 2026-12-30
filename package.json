@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs && node browser/folders.browser.mjs && node browser/mongo.browser.mjs && node browser/mongo-live.browser.mjs"
+    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs && node browser/folders.browser.mjs && node browser/mongo.browser.mjs && node browser/mongo-live.browser.mjs && node browser/workflows.browser.mjs"
   },
   "dependencies": {
     "@babel/parser": "^8.1.9",

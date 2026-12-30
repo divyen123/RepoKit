@@ -13,7 +13,8 @@ import './network-chaos.css';
 const TRIES = { order: 'Now type a word in a search field, letter by letter.', wait: 'Now do something in the app that loads data.', answer: 'Now do something in the app that saves or loads data.' };
 
 /** Pulls levers on the requests of a running app, and tells what the app made of the answers. */
-export default function NetworkChaosSuite({ active }) {
+export default function NetworkChaosSuite({ active, focus }) {
+  const [dismissed, setDismissed] = useState(null);
   const [needsUpdate, setNeedsUpdate] = useState(false);
   const [address, setAddress] = useState(null), [round, setRound] = useState(0), [levers, setLevers] = useState(CALM), [requests, setRequests] = useState([]), [clock, setClock] = useState(0), [isAsking, setIsAsking] = useState(false);
   // Levers that the app has not confirmed yet. On slow internet, people are faster than the app.
@@ -44,6 +45,16 @@ export default function NetworkChaosSuite({ active }) {
   return (
     <div className="rk-fe-module rk-chaos">
       <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}><button type="button" className="rk-dna-button" onClick={() => { unheard.current = levers; setRound(round + 1); }}><RotateCw aria-hidden="true" /> Load again</button></AppBar>
+      {focus?.kind === 'outage' && dismissed !== focus && (
+        <div className="rk-fe-notice">
+          <p>From Outage Lab · {address ? 'Replace current settings for' : 'Open your app above or try the example. Match'} requests containing <code>{focus.only}</code> with any method.</p>
+          <span>
+            <button type="button" className="rk-dna-button" disabled={app.step !== 'here' || (needsUpdate && focus.change.answer === 'once')}
+              onClick={() => { pull({ ...CALM, ...focus.change, only: focus.only }); setDismissed(focus); }}>Apply {focus.label}</button>
+            <button type="button" className="rk-ws-ghost-btn" onClick={() => setDismissed(focus)}>Dismiss</button>
+          </span>
+        </div>
+      )}
       <div className="rk-fe-body">
         <AppFrame app={app} round={round} address={address} example={chaosExample} title="Harbor House booking" active={active} onHelper={() => setIsAsking(true)} />
         <aside aria-label="Levers and requests">

@@ -54,6 +54,22 @@ function introduction(details) {
   return sections.length ? [`${title}.`, ...sections].join('\n\n') : fallback;
 }
 
+/** Only local file matches and short search terms go to Smart Context. Omit captured HTML and network data. */
+export function bugSearch(report, files) {
+  const known = Object.keys(files);
+  const locations = [report, ...(report.parents || []).slice(0, 8)];
+  const paths = locations.flatMap(({ file }) => {
+    if (typeof file !== 'string') return [];
+    const path = file.split(/[?#]/)[0].replaceAll('\\', '/').replace(/^\.\//, '');
+    if (Object.hasOwn(files, path)) return [path];
+    const possible = known.filter((key) => path.endsWith('/' + key) || key.endsWith('/' + path));
+    return possible.length === 1 ? possible : [];
+  });
+  const terms = [report.component, report.name, report.selector].filter((s) => typeof s === 'string' && s)
+    .map((s) => cut(oneLine(cleanNote(s)), 120)).join(' · ');
+  return { task: `Find the code responsible for this UI bug and related tests. ${terms}`.trim(), paths: [...new Set(paths)] };
+}
+
 /** Accepts the original short note or a set of optional report fields. `without` lists evidence to omit. */
 export function promptOf(report, details = '', without = []) {
   const { page, area, errors = [], requests = [], parents = [] } = report, has = (part) => !without.includes(part), where = place(report);

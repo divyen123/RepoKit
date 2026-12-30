@@ -1,6 +1,7 @@
 import { AppWindow, Camera, ClipboardList } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 import { copyToClipboard, downloadBlob } from '../../core/download.js';
 import { joinScans, KINDS, packScreens, reportText } from '../../core/page/devices.js';
 import { DEVICES } from '../../core/page/widths.js';
@@ -35,15 +36,25 @@ function PartSizes({ part: { name, rows } }) {
 }
 
 /** Shows a page on four screens at once and marks everything that does not fit: a copy of a page, or an app that runs. */
-export default function OverflowScannerSuite({ active }) {
+export default function OverflowScannerSuite({ active, focus }) {
   const [isLive, setIsLive] = useState(false);
-  return isLive ? <LiveScreens active={active} onClose={() => setIsLive(false)} /> : <CopiedScreens active={active} onLive={() => setIsLive(true)} />;
+  const [last, setLast] = useState(null);
+  if (focus?.kind === 'check-screens' && last !== focus) {
+    setLast(focus);
+    setIsLive(false);
+  }
+  return isLive ? <LiveScreens active={active} onClose={() => setIsLive(false)} /> : <CopiedScreens active={active} focus={last} onLive={() => setIsLive(true)} />;
 }
 
-function CopiedScreens({ active, onLive }) {
+function CopiedScreens({ active, focus, onLive }) {
+  const openSuite = useOpenSuite();
+  const [last, setLast] = useState(focus);
   const { page, changes, addChange } = usePage(), room = useRef(null), docs = useRef({});
   const [big, setBig] = useState(null), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [tab, setTab] = useState('found'), [fixes, setFixes] = useState({}), [status, setStatus] = useState(''), [shown, setShown] = useState(page);
-  if (shown !== page) { setShown(page); setScans({}); setOpened(null); setPicked(null); setTab('found'); setFixes({}); setStatus(''); }
+  if (shown !== page || last !== focus) {
+    setLast(focus); setBig(null); setShown(page); setOpened(null); setPicked(null); setTab('found'); setStatus('');
+    if (shown !== page) { setScans({}); setFixes({}); }
+  }
   const size = usePreviewSize(room);
 
   const ready = useCallback((id, doc, made) => {
@@ -114,7 +125,18 @@ function CopiedScreens({ active, onLive }) {
                     <section key={kind} className="rk-check-group"><h3>{title} <span>{list.length}</span></h3><ul>{list.map((item) => (
                       <li key={item.key} data-open={item.key === opened || undefined}>
                         <button type="button" aria-expanded={item.key === opened} onClick={() => open(item.key === opened ? null : item)}><b><i className="rk-scan-number">{items.indexOf(item) + 1}</i> {item.name}{item.places.length > 1 && <span> in {item.places.length} places</span>}</b><span>{item.screens[0].text}</span><span className="rk-scan-screens">{item.screens.map(({ id, label }) => <em key={id}>{label}</em>)}</span></button>
-                        {item.key === opened && <div className="rk-scan-more">{item.places.slice(0, 6).map(({ selector }) => <code key={selector}>{selector}</code>)}{item.places.length > 6 && <span>and {item.places.length - 6} more in “Copy selectors”</span>}<table><thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th></tr></thead><tbody>{item.screens.map(({ id, label, box }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td></tr>)}</tbody></table>{fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />}</div>}
+                        {item.key === opened && <div className="rk-scan-more">
+                          {item.places.slice(0, 6).map(({ selector }) => <code key={selector}>{selector}</code>)}{item.places.length > 6 && <span>and {item.places.length - 6} more in “Copy selectors”</span>}
+                          <table>
+                            <thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th></tr></thead>
+                            <tbody>{item.screens.map(({ id, label, box }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td></tr>)}</tbody>
+                          </table>
+                          <button type="button" className="rk-dna-button" onClick={() => openSuite('layout-debugger', {
+                            kind: 'overflow', pageKey: page.key, part: item.part, text: item.screens[0].text,
+                            width: DEVICES.find((device) => device.id === item.screens[0].id).width,
+                          })}>Explain in Layout Debugger</button>
+                          {fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />}
+                        </div>}
                       </li>
                     ))}</ul></section>
                   );

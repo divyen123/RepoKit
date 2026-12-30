@@ -1,5 +1,5 @@
 import { matchesIgnorePattern, normalizeRelPath, shouldIgnorePath } from '../ignoreRules.js';
-import { analyzeImpact } from '../impact/engine.js';
+import { analyzeImpact, SCENARIOS } from '../impact/engine.js';
 
 export const SCOPE_FILE = 'repokit-scope.json';
 const KIND = 'repokit-scope';
@@ -45,10 +45,19 @@ export const covers = (entry, path) => (/[*?]/.test(entry) ? matchesIgnorePatter
 const guards = (entry, path) => matchesIgnorePattern(path, entry);
 
 /** Turns a Change Impact result into a plan: where the change is made, and what depends on it. */
-export function scopeFromImpact(impact) {
+export function scopeFromImpact(impact, checklist) {
   const files = impact.findings.filter((f) => !f.virtual);
   const starts = (f) => f.relationship === 'target' || f.relationship === 'definition';
+  const scenario = SCENARIOS.find((s) => s.id === impact.scenario);
+  const steps = checklist && [
+    `Complete the ${scenario?.label.toLowerCase() || 'change'} for ${impact.targets.slice(0, 4).join(', ')}${impact.symbol ? ' · ' + impact.symbol : ''}.`,
+    checklist.guidance,
+    ...checklist.tests.slice(0, 5).map((path) => `Review and run ${path}.`),
+    ...checklist.commands.slice(0, 5).map(({ command, manifest }) => `Verify with ${command} in the directory of ${manifest}.`),
+    'Report the checks you ran and any remaining risks.',
+  ].filter(Boolean);
   return {
+    ...(steps && { steps }),
     label: impact.targets.length > 1 ? `${impact.targets[0]} and ${impact.targets.length - 1} more` : impact.targets[0] || '',
     planned: files.filter(starts).map((f) => f.path),
     predicted: files.filter((f) => !starts(f)).map((f) => ({ path: f.path, reason: f.evidence || '' })),
@@ -74,6 +83,7 @@ export function buildScopePlan({ analysis = null, paths = [], typed = '', protec
   const isGuarded = (path) => guarded.some((entry) => guards(entry, path));
   return {
     label: sent?.label || '',
+    ...(sent?.steps && { steps: sent.steps }),
     planned: [...new Set([...(sent?.planned || []), ...entries])],
     predicted: [...predicted].map(([path, reason]) => ({ path, reason })),
     protected: guarded,
@@ -94,7 +104,7 @@ export function saveStartingPoint({ repository = '', files, unread = [], ignore 
     repository,
     readAt: new Date(readAt).toISOString(),
     ignore,
-    plan: { label, planned, predicted, protected: guarded },
+    plan: { label, planned, predicted, protected: guarded, ...(plan.steps && { steps: plan.steps }) },
     files: new Map(Object.values(files).map((file) => {
       const print = fingerprint(file.content);
       return [file.path, file.isSecretFile || file.secrets?.length ? print.slice(0, SHORT) : print];
@@ -128,6 +138,7 @@ export function readScopeFile(text) {
     ignore: words(data.ignore),
     plan: {
       label: String(data.plan.label || ''),
+      ...(Array.isArray(data.plan.steps) && { steps: words(data.plan.steps).slice(0, 13) }),
       planned,
       predicted: (Array.isArray(data.plan.predicted) ? data.plan.predicted : [])
         .filter((item) => typeof item?.path === 'string').map((item) => ({ path: item.path, reason: String(item.reason || '') })),
@@ -241,6 +252,7 @@ export function scopeSection(plan, limit = 40) {
   if (!plan?.planned.length) return '';
   const list = (paths) => [...paths.slice(0, limit).map((path) => `- \`${path}\``), ...(paths.length > limit ? [`- and ${paths.length - limit} more`] : [])].join('\n');
   return [
+    ...(plan.steps?.length ? ['Change and verification', plan.steps.map((line) => '- ' + line).join('\n')] : []),
     `Change only these files${plan.predicted.length ? ' and, where needed, the ones that depend on them' : ''}:`,
     list(plan.planned),
     ...(plan.predicted.length ? ['These depend on them and may need changes too:', list(plan.predicted.map((item) => item.path))] : []),

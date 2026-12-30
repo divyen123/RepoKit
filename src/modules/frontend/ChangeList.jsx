@@ -35,7 +35,7 @@ export default function ChangeList() {
       </ul>
       <div className="rk-fe-save">
         {canSave && <button type="button" className="rk-cta rk-ws-btn" disabled={isBusy || !unsaved.length} onClick={write}>{isSaved ? <Check aria-hidden="true" /> : <Save aria-hidden="true" />} {isSaved ? 'Saved' : unsaved.length > 1 ? `Save ${unsaved.length} files` : unsaved.length ? 'Save to your code' : 'Nothing to save'}</button>}
-        {!canSave && !isExample && !projectFiles && <button type="button" className="rk-cta rk-ws-btn" onClick={onOpenProject}>Open the project to save</button>}
+        {!canSave && !isExample && !projectFiles && onOpenProject && <button type="button" className="rk-cta rk-ws-btn" onClick={onOpenProject}>Open the project to save</button>}
         <button type="button" className="rk-dna-button" onClick={copy}>{isCopied ? <Check aria-hidden="true" /> : <ClipboardList aria-hidden="true" />} {isCopied ? 'Copied' : 'Copy changes'}</button>
         {!canSave && patch.files.map(({ path, after }) => <button key={path} type="button" className="rk-dna-button" onClick={() => downloadTextFile(path.split('/').pop(), after)}><Download aria-hidden="true" /> {path.split('/').pop()}</button>)}
         {changes.length > 1 && <button type="button" className="rk-ws-ghost-btn" onClick={clearChanges}>Take all back</button>}

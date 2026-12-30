@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
  * Plays the cuts of a film one after another. The place is kept as a frame, so it stays when the cuts change.
  * `holdFor(i)` says how long a cut stays on, and `stopsAt(i)` whether the film stops there. Keep both stable.
  */
-export function useFilmPlayer(cuts, { isActive, holdFor, stopsAt }) {
-  const [frame, setFrame] = useState(0);
+export function useFilmPlayer(cuts, { isActive, holdFor, stopsAt, initialFrame = 0 }) {
+  const [frame, setFrame] = useState(initialFrame);
   const [isPlaying, setIsPlaying] = useState(false);
   const last = cuts.length - 1, found = cuts.findIndex((cut) => cut.at >= frame), position = found < 0 ? last : found;
 

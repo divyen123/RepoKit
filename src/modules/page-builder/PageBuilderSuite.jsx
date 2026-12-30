@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 import { basicsOf, boxesOf, kitFor, sectionsOf, STARTS } from '../../core/page/blocks.js';
 import { tailwindOf } from '../../core/page/classes.js';
 import { contrast } from '../../core/page/contrast.js';
@@ -51,6 +52,7 @@ const partOn = (path) => { const at = path.findLastIndex((_, i) => i > 0 && path
 
 /** Builds a new page from ready parts and the parts of the page that is open. */
 export default function PageBuilderSuite({ active }) {
+  const openSuite = useOpenSuite();
   const { page, files, fields, links, pickPage, setHasDesign } = usePage(), { tree, change, reset, ...history } = useBuilderState();
   const isWide = useMedia('(min-width: 1180px)'), found = useParts(page, active), look = found?.look || NOTHING, [view, setView] = useState({ page, look, width: 1280 }), { width } = view;
   const [chosen, setChosen] = useState(null), [typing, setTyping] = useState(null), [tab, setTab] = useState('part'), [opened, setOpened] = useState(null), [ignored, setIgnored] = useState([]), [isBig, setIsBig] = useState(false);
@@ -164,12 +166,23 @@ export default function PageBuilderSuite({ active }) {
   function begin(ids) { change((old) => ids.reduce((next, id) => { const [, , make, kind] = kit.sections.find(([one]) => one === id), node = make(), main = mainOf(next); return place(next, kind === 'page' ? { parent: next.id, index: id === 'header' ? 0 : next.children.length } : { parent: main.id, index: main.children.length }, node); }, old)); }
   function fix(item, { edits, run }) { change((old) => (run ? run(old) : edits.reduce((next, { target, targets, prop, value }) => (targets || (item.places || [item.ids]).map((ids) => ids[item.ids.indexOf(target)] ?? target)).reduce((sum, id) => setStyle(sum, id, { [prop]: value }), next), old))); setOpened(null); }
   const leave = (item) => { setIgnored([...ignored, item.id]); setOpened(null); };
+  function review() {
+    // The background scan is debounced. Always take the current design, including the latest edit.
+    const { before, after } = emptyFrom(page.html, '');
+    const html = before + toHtml(tree) + after;
+    openSuite('ui-check', { kind: 'builder', page: {
+      html, width, height: 860, title: 'Page Builder preview', source: 'builder', key: 'builder', url: '', missing: [], failed: [],
+    } });
+  }
 
   const text = now?.measured.texts.find(({ id }) => id === picked), hasFrame = found?.parts.some(({ node }) => /^(?:header|footer)$/.test(node.tag));
   const tabs = [['part', 'Part'], ['outline', 'Outline'], ['check', 'Check', items.length], ['save', 'Code']];
   return (
     <div ref={room} className="rk-fe-module rk-build" data-dragging={isDragging || undefined}>
-      <PageBar width={width} onWidth={setWidth} history={history} isBig={isBig} onBig={setIsBig}><button type="button" className="rk-ws-ghost-btn" disabled={isEmpty} onClick={() => { change({ ...tree, children: emptyPage().children }); setChosen(null); }}>Start over</button></PageBar>
+      <PageBar width={width} onWidth={setWidth} history={history} isBig={isBig} onBig={setIsBig}>
+        {!isEmpty && <button type="button" className="rk-dna-button" onClick={review}>Review in UI Check</button>}
+        <button type="button" className="rk-ws-ghost-btn" disabled={isEmpty} onClick={() => { change({ ...tree, children: emptyPage().children }); setChosen(null); }}>Start over</button>
+      </PageBar>
       <PageNotice example="“Your parts” on the left come from an example page." purpose="use its parts" />
       <div className="rk-build-body" data-big={isBig || undefined}>
         <Shelf page={page} parts={found?.parts} kitOn={kit.on} boxes={kit.boxes} basics={kit.basics} sections={kit.sections} tables={tables} width={isWide ? 236 : 300} onGrab={grabNew} onAdd={addNew} />

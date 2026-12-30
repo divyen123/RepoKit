@@ -8,6 +8,7 @@ const some = (names) => `${names.slice(0, 3).map((name) => name.split(/[?#]/)[0]
 export default function PageNotice({ example = 'This is an example page with mistakes in it.', purpose = 'check it' }) {
   const { page, isExample, paths, pickPage } = usePage(), [closed, setClosed] = useState(null);
   if (closed === page.key) return null;
+  if (page.source === 'builder') return <div className="rk-fe-notice"><p>Page Builder preview. Changes here last until you leave UI Check.</p></div>;
   const close = <button type="button" className="rk-ws-icon-btn" aria-label="Close this note" onClick={() => setClosed(page.key)}><X aria-hidden="true" /></button>;
   if (isExample) return <div className="rk-fe-notice"><p>{example} Open {paths.length ? 'a page of your project' : 'your own page'} to {purpose}. Nothing leaves your browser.</p><span><button type="button" className="rk-dna-button" onClick={pickPage}>Open your page</button>{close}</span></div>;
   const { missing, shadow, server = [], errors = [], packages = [], unsupported = [] } = page, notes = [];

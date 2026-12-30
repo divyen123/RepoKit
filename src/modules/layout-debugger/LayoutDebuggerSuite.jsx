@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 import { clampWidth, deviceName } from '../../core/page/widths.js';
 import { useCauses } from '../../hooks/useCauses.js';
 import { useLiveDoc } from '../../hooks/useLiveDoc.js';
@@ -25,10 +26,16 @@ function Wires({ boxes, cause }) {
 }
 
 /** Finds layout rules that fail without a word, and shows which part around them is the reason. */
-export default function LayoutDebuggerSuite({ active }) {
+export default function LayoutDebuggerSuite({ active, focus }) {
+  const openSuite = useOpenSuite();
+  const [finding, setFinding] = useState(null);
   const { page, changes, addChange } = usePage();
   const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [doc, setDoc] = useLiveDoc(active), [tab, setTab] = useState('found'), [picked, setPicked] = useState(null), [opened, setOpened] = useState(null), [isBig, setIsBig] = useState(false);
-  if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('found'); setPicked(null); setOpened(null); }
+  if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('found'); setPicked(null); setOpened(null); setFinding(null); }
+  if (focus?.kind === 'overflow' && focus.pageKey === page.key && finding !== focus) {
+    setFinding(focus); setPlace({ page, width: focus.width }); setIsBig(false);
+    setPicked(focus.part); setOpened(null); setTab('part');
+  }
   const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []);
   const { view, isTurning } = useScreenCopy(page, width, active), { causes, part, isBusy, fightFor } = useCauses({ page: view, changes, width, picked, isOn: active });
   const list = tab === 'part' ? part?.causes : tab === 'found' ? causes : null, cause = list?.find(({ id }) => id === opened);
@@ -47,7 +54,9 @@ export default function LayoutDebuggerSuite({ active }) {
   const el = picked && byId(doc, picked), rows = (items) => <ul className="rk-why-list">{items.map((item) => <Cause key={item.id} cause={item} isOpen={item.id === opened} onOpen={open} onPick={pick} onUse={use} />)}</ul>;
   return (
     <div className="rk-fe-module rk-why">
-      <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig} />
+      <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig}>
+        {(changes.length > 0 || finding) && <button type="button" className="rk-dna-button" onClick={() => openSuite('overflow-scanner', { kind: 'check-screens' })}>Check all four screens</button>}
+      </PageBar>
       <PageNotice />
       <div className="rk-fe-body" data-big={isBig || undefined}>
         {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
@@ -58,7 +67,8 @@ export default function LayoutDebuggerSuite({ active }) {
               {causes.length ? rows(causes) : <p className="rk-fe-hint">No layout problems found at this size.</p>}
               <p className="rk-fe-hint rk-why-ask">Select a part to inspect its CSS, including why a flex or grid item stretches.</p>
             </>)}
-            {tab === 'part' && (el && part ? <><h3 className="rk-why-name">{nameOf(el)}</h3>{part.causes.length ? rows(part.causes) : <p className="rk-fe-hint">It has no sticky position, no z-index and no anchor, and nothing covers it.</p>}<RuleFight key={`${picked} ${changes.length}`} properties={part.properties} fightFor={fightFor} onUse={use} /></> : <p className="rk-fe-hint" role="status">Looking…</p>)}
+            {tab === 'part' && picked === finding?.part && <p className="rk-fe-hint">Overflow Scanner found this at {finding.width}px. {finding.text}</p>}
+            {tab === 'part' && (el && part ? <><h3 className="rk-why-name">{nameOf(el)}</h3>{part.causes.length ? rows(part.causes) : <p className="rk-fe-hint">No additional layout conflicts found. Inspect the CSS rules below.</p>}<RuleFight key={`${picked} ${changes.length}`} properties={part.properties} fightFor={fightFor} onUse={use} /></> : <p className="rk-fe-hint" role="status">Looking…</p>)}
             {tab === 'changes' && <ChangeList />}
           </div>
         </aside>

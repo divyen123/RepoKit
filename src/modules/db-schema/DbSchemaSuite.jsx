@@ -45,11 +45,15 @@ import { useFollow } from '../../context/FollowContext.js';
 import { columnTarget } from '../../core/pin.js';
 import { useColumnNotes } from '../../hooks/useColumnNotes.js';
 import TableNode from './TableNode.jsx';
+import RenameLink from './RenameLink.jsx';
+import GrowthSnapshot from './GrowthSnapshot.jsx';
+import { useOpenSuite } from '../../context/SuiteLink.js';
+import { renamePreview } from '../../core/rehearsal/rename.js';
 
 const nodeTypes = { table: TableNode };
 const MongoWorkspace = lazy(() => import('./mongo/MongoWorkspace.jsx'));
 
-function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNodes = [], selectedTableId, connectedSet, onShowColumn }) {
+function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNodes = [], selectedTableId, connectedSet, onShowColumn, onRehearse }) {
   const visibleIds = new Set(visibleTables.map((t) => t.id));
   const prevById = new Map(prevNodes.map((n) => [n.id, n]));
   return visibleTables.map((table) => {
@@ -67,6 +71,7 @@ function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNode
         highlighted: Boolean(selectedTableId) && selectedTableId !== table.id && connectedSet.has(table.id),
         dimmed: Boolean(selectedTableId) && visibleIds.has(selectedTableId) && !connectedSet.has(table.id),
         onShowColumn,
+        onRehearse,
       },
     };
   });
@@ -75,6 +80,7 @@ function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNode
 // Keep both workspaces in memory once visited. PostgreSQL drafts, connections and notes stay independent.
 export default function DbSchemaSuite({ active = true, mongoOpen, onMongoOpen, ...props }) {
   const [visited, setVisited] = useState(false);
+  const snapshot = props.focus?.kind === 'growth';
   const switcher = (
     <div role="group" aria-label="Database type" className="rk-dna-segment shrink-0">
       <button type="button" aria-pressed={!mongoOpen} onClick={() => onMongoOpen(false)}>PostgreSQL</button>
@@ -83,14 +89,15 @@ export default function DbSchemaSuite({ active = true, mongoOpen, onMongoOpen, .
   );
   return (
     <>
-      <div hidden={mongoOpen} className="h-full">
-        <PostgresWorkspace {...props} active={active && !mongoOpen} switcher={switcher} />
+      {snapshot && <GrowthSnapshot focus={props.focus} />}
+      <div hidden={mongoOpen || snapshot} className="h-full">
+        <PostgresWorkspace {...props} focus={snapshot ? null : props.focus} active={active && !mongoOpen && !snapshot} switcher={switcher} />
       </div>
       {(visited || mongoOpen) && (
-        <div hidden={!mongoOpen} className="h-full">
+        <div hidden={!mongoOpen || snapshot} className="h-full">
           <ErrorBoundary name="MongoDB" resetKey={mongoOpen} more={switcher}>
             <Suspense fallback={<p role="status" className="p-4 text-xs">Loading MongoDB tools…</p>}>
-              <MongoWorkspace active={active && mongoOpen} switcher={switcher} />
+              <MongoWorkspace active={active && mongoOpen && !snapshot} switcher={switcher} />
             </Suspense>
           </ErrorBoundary>
         </div>
@@ -192,6 +199,10 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
   }, [parsed.relations, selectedTableId]);
 
   const showColumn = useCallback((table, col) => onShowImpact(columnTarget(table, col)), [onShowImpact]);
+  const openSuite = useOpenSuite();
+  const rehearse = useCallback((table, column) => {
+    openSuite('rehearsal', renamePreview({ tables: parsed.tables, ddl: liveSchema ? null : ddl }, table, column));
+  }, [openSuite, parsed.tables, liveSchema, ddl]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(() => buildNodeList({
     visibleTables,
@@ -200,6 +211,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
     selectedTableId: 'public.env_secrets',
     connectedSet,
     onShowColumn: showColumn,
+    onRehearse: rehearse,
   }));
 
   useEffect(() => {
@@ -213,8 +225,9 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
       selectedTableId,
       connectedSet,
       onShowColumn: showColumn,
+      onRehearse: rehearse,
     }));
-  }, [visibleTables, autoPositions, layoutEpoch, selectedTableId, connectedSet, showColumn, setNodes]);
+  }, [visibleTables, autoPositions, layoutEpoch, selectedTableId, connectedSet, showColumn, rehearse, setNodes]);
 
   const handleNodeClick = useCallback((_, node) => {
     setSelectedTableId((prev) => (prev === node.id ? '' : node.id));
@@ -659,6 +672,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                             <span className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
                               {col.type}
                               <PinButton target={columnTarget(selectedTable, col)} />
+                              <RenameLink table={selectedTable} column={col} onRehearse={rehearse} />
                               <ImpactLink name={`${selectedTable.name}.${col.name}`} onClick={() => showColumn(selectedTable, col)} />
                             </span>
                           </span>

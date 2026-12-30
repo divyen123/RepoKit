@@ -4,6 +4,7 @@ import ImpactLink from '../../components/ImpactLink.jsx';
 import PinButton, { RelatedMark } from '../../components/PinButton.jsx';
 import { useFollow } from '../../context/FollowContext.js';
 import { columnTarget } from '../../core/pin.js';
+import RenameLink from './RenameLink.jsx';
 
 export default function TableNode({ data }) {
   const { table, selected, highlighted, dimmed, onShowColumn } = data;
@@ -52,10 +53,11 @@ export default function TableNode({ data }) {
               {col.type}
               {col.nullable ? '?' : ''}
             </span>
-            <span className={`nodrag nopan absolute right-1.5 flex items-center bg-[var(--bg-card)] ${related === 'pinned' ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
+            {onShowColumn && <span className={`nodrag nopan absolute right-1.5 flex items-center bg-[var(--bg-card)] ${related === 'pinned' ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
               <PinButton target={target} />
+              <RenameLink table={table} column={col} onRehearse={data.onRehearse} />
               <ImpactLink name={target.name} onClick={(e) => { e.stopPropagation(); onShowColumn(table, col); }} />
-            </span>
+            </span>}
           </li>
           );
         })}

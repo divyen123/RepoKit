@@ -131,7 +131,7 @@ export default function ImpactResults({ impact, source, options, stale, rerun })
             Generate Fix Context
           </button>
           <button type="button" className="rk-dna-button" disabled={stale} onClick={addToPacker}>Add to Packer</button>
-          <button type="button" className="rk-dna-button" disabled={stale} onClick={() => dispatch({ type: 'SET_SCOPE', patch: { sent: scopeFromImpact(impact) }, show: true })}>
+          <button type="button" className="rk-dna-button" disabled={stale} onClick={() => dispatch({ type: 'SET_SCOPE', patch: { sent: scopeFromImpact(impact, checklist) }, show: true })}>
             Plan Handoff
           </button>
         </div>
