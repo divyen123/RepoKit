@@ -151,28 +151,42 @@ export function runEvaluator(evaluator, actual = '', expected = '') {
   return { pass: false, reason: `Unsupported evaluator: ${type}` };
 }
 
+export function recordedAnswer(item, version, modelId) {
+  const cell = item.outputs?.[`${version.id}|${modelId}`];
+  if (!cell) return null;
+  // Example answers belong to the original prompts, even after editing a version in place.
+  const original = cell.version || SAMPLE_PROMPT_WORKSPACE.versions.find(({ id }) => id === version.id);
+  if (original && (original.systemPrompt !== version.systemPrompt || original.userTemplate !== version.userTemplate)) return null;
+  return cell;
+}
+
 export function evaluateVersionModel({ version, modelId, cases = [], evaluator }) {
   const rows = cases.map((testCase) => {
     const { rendered, missing } = renderPromptTemplate(version.userTemplate, testCase.input || {});
-    const fullPrompt = `${version.systemPrompt || ''}\n${rendered}`;
-    const cell = testCase.outputs?.[`${version.id}|${modelId}`] || { text: '', latencyMs: 0 };
-    const evalResult = cell.text
-      ? runEvaluator(evaluator, cell.text, testCase.expected)
-      : { pass: false, reason: 'No output recorded' };
-    const inputTokens = estimateTokens(fullPrompt);
-    const outputTokens = estimateTokens(cell.text);
+    const system = renderPromptTemplate(version.systemPrompt, testCase.input);
+    const fullPrompt = `${system.rendered}\n${rendered}`;
+    const missingVariables = [...new Set([...system.missing, ...missing])];
+    const cell = recordedAnswer(testCase, version, modelId);
+    const tested = !!cell && missingVariables.length === 0;
+    const actual = cell?.text || '';
+    const evalResult = tested && actual ? runEvaluator(evaluator, actual, testCase.expected) :
+      { pass: false, reason: missingVariables.length ? `Missing ${missingVariables.join(', ')}` : tested ? 'Empty response' : 'No output recorded' };
+    const inputTokens = cell?.inputTokens ?? estimateTokens(fullPrompt);
+    const outputTokens = cell?.outputTokens ?? estimateTokens(actual);
     const costUsd = estimateCostUsd(modelId, inputTokens, outputTokens);
     return {
       caseId: testCase.id,
       input: testCase.input,
       expected: testCase.expected,
-      actual: cell.text,
-      latencyMs: cell.latencyMs || 0,
+      actual,
+      tested,
+      source: cell && (cell.source || 'Example'),
+      latencyMs: cell?.latencyMs ?? null,
       inputTokens,
       outputTokens,
       totalTokens: inputTokens + outputTokens,
       costUsd,
-      missingVariables: missing,
+      missingVariables,
       pass: evalResult.pass,
       reason: evalResult.reason,
     };
@@ -181,8 +195,10 @@ export function evaluateVersionModel({ version, modelId, cases = [], evaluator }
   const passed = rows.filter((r) => r.pass).length;
   const totalTokens = rows.reduce((acc, r) => acc + r.totalTokens, 0);
   const totalCostUsd = rows.reduce((acc, r) => acc + r.costUsd, 0);
-  const avgLatencyMs = rows.length
-    ? Math.round(rows.reduce((acc, r) => acc + r.latencyMs, 0) / rows.length)
+  const tested = rows.filter((row) => row.tested).length;
+  const timed = rows.filter((row) => row.latencyMs !== null);
+  const avgLatencyMs = timed.length
+    ? Math.round(timed.reduce((acc, r) => acc + r.latencyMs, 0) / timed.length)
     : 0;
   return {
     versionId: version.id,
@@ -190,7 +206,8 @@ export function evaluateVersionModel({ version, modelId, cases = [], evaluator }
     rows,
     passed,
     total: rows.length,
-    passRate: rows.length ? Math.round((passed / rows.length) * 100) : 0,
+    tested,
+    passRate: tested ? Math.round((passed / tested) * 100) : 0,
     totalTokens,
     totalCostUsd,
     avgLatencyMs,

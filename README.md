@@ -210,6 +210,14 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 - Import an existing `mcp.json` for review. The linter checks missing or duplicate names, missing commands, hard-coded secrets, and broad filesystem paths.
 - Preview, copy, or download `mcp.json`, or save it into a connected folder in Chrome or Edge.
 
+## LLM Prompt Manager
+
+In the **Test-Case Matrix**, remove the examples or edit them, then choose **Add case**. Fill in values for the variables in your system and user prompts. Exact match and contains checks use the expected answer. JSON checks use the selected JSON rules. You can paste a recorded answer for the selected model and version to test locally.
+
+Use **Compare with version** to see both answers and their estimated cost difference. Only cases with recorded responses count toward the pass rate. Changing the input clears its answers. Changing prompt text hides responses for the previous text.
+
+**Run Live Eval** requires an exact saved prompt and sends all listed cases (up to 50) to the selected project. Model calls may incur costs. Live responses update the matrix. Local case edits and pasted answers stay in memory and clear when you reload or leave the project.
+
 ## Team .env
 
 Choose **Duplicates** to review keys defined more than once in the same environment. A **Duplicate** repeats a key in a single file. An **Override** comes from separate files, such as `.env` and `.env.local`. Expand a label to see the original file names, line numbers and the definition used in the preview. Keys shared between different environments are expected.

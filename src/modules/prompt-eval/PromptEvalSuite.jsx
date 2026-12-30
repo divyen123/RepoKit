@@ -1,11 +1,9 @@
 import {
-  CheckCircle2,
   GitCompare,
   Play,
   Plus,
   Save,
   Workflow,
-  XCircle,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import GlideSelect from '../../components/GlideSelect.jsx';
@@ -17,6 +15,8 @@ import { apiRequest } from '../../core/apiClient.js';
 import { diffLines } from '../../core/diff.js';
 import { readSchema } from '../../core/jsonSchema.js';
 import { mentionsPin } from '../../core/pin.js';
+import { applyLiveResults, liveCases, matchingPrompt, promptRecord } from '../../core/promptCases.js';
+import CaseMatrix from './CaseMatrix.jsx';
 import {
   evaluateVersionModel,
   extractPromptVariables,
@@ -36,11 +36,22 @@ const EVALUATOR_OPTIONS = [
   { value: 'exact', label: 'Exact Match' },
 ];
 
-export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onStatsChange, onShowImpact, onCheckResult, dbSchema = null, repoFiles = null, repoName = '' }) {
+// Keep an offline draft through first sign-in. Leaving a project drops its cases and pending responses.
+export default function PromptEvalSuite(props) {
+  const { activeProject } = useSaas();
+  const id = activeProject?.id;
+  const [scope, setScope] = useState({ id, revision: 0 });
+  if (scope.id !== id) setScope({ id, revision: scope.revision + (scope.id ? 1 : 0) });
+  return <PromptWorkspace {...props} key={scope.revision} />;
+}
+
+function PromptWorkspace({ subView = 'eval', onChangeSubView, onStatsChange, onShowImpact, onCheckResult, dbSchema = null, repoFiles = null, repoName = '' }) {
   const { isConnected, activeProject } = useSaas();
   const { pin } = useFollow();
   const [versions, setVersions] = useState(SAMPLE_PROMPT_WORKSPACE.versions);
   const [activeVersionId, setActiveVersionId] = useState('v2');
+  const [baselineId, setBaselineId] = useState('v1');
+  const [cases, setCases] = useState(SAMPLE_PROMPT_WORKSPACE.cases);
   const [compareModelId, setCompareModelId] = useState(MODEL_CATALOG[0].id);
   const [evaluator, setEvaluator] = useState(SAMPLE_PROMPT_WORKSPACE.evaluator);
   const [showDiff, setShowDiff] = useState(false);
@@ -83,20 +94,20 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
   const activeVersion = versions.find((v) => v.id === activeVersionId) || versions[0];
   const promptTarget = { kind: 'prompt', name: activeVersion.label, versionId: activeVersion.id, texts: [activeVersion.systemPrompt || '', activeVersion.userTemplate || ''] };
   const namesPin = mentionsPin(pin, [...promptTarget.texts, evaluator.type === 'json_schema' ? evaluator.schema : ''].join('\n'));
-  const prevVersion = versions.length > 1 ? versions[0] : activeVersion;
+  const prevVersion = versions.find((v) => v.id === baselineId && v !== activeVersion) || versions.find((v) => v !== activeVersion);
   const detectedVars = useMemo(
     () => extractPromptVariables(`${activeVersion.systemPrompt}\n${activeVersion.userTemplate}`),
     [activeVersion.systemPrompt, activeVersion.userTemplate],
   );
 
-  const activeEval = useMemo(
+  const previousEval = useMemo(
     () => evaluateVersionModel({
-      version: activeVersion,
+      version: prevVersion,
       modelId: compareModelId,
-      cases: SAMPLE_PROMPT_WORKSPACE.cases,
+      cases,
       evaluator,
     }),
-    [activeVersion, compareModelId, evaluator],
+    [prevVersion, compareModelId, evaluator, cases],
   );
 
   const modelSummaries = useMemo(
@@ -105,12 +116,13 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
       stats: evaluateVersionModel({
         version: activeVersion,
         modelId: model.id,
-        cases: SAMPLE_PROMPT_WORKSPACE.cases,
+        cases,
         evaluator,
       }),
     })),
-    [activeVersion, evaluator],
+    [activeVersion, evaluator, cases],
   );
+  const activeEval = modelSummaries.find(({ model }) => model.id === compareModelId).stats;
 
   const versionDiff = useMemo(
     () => (showDiff ? diffLines(prevVersion.userTemplate, activeVersion.userTemplate) : { rows: [], added: 0, removed: 0 }),
@@ -159,13 +171,7 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
     try {
       const res = await apiRequest(`/api/projects/${projectId}/prompts`, {
         method: 'POST',
-        body: {
-          slug: String(activeVersion.id || 'prompt').toLowerCase().replace(/[^a-z0-9_-]/g, '-'),
-          version: Number(String(activeVersion.id).replace(/\D/g, '')) || 1,
-          label: activeVersion.label,
-          systemPrompt: activeVersion.systemPrompt || '',
-          userTemplate: activeVersion.userTemplate,
-        },
+        body: promptRecord(activeVersion),
       });
       if (isLoaded) setSavedPrompts((prev) => [res.prompt, ...prev]);
       else loadAgain(); // without the others, this one would look like all there is
@@ -186,9 +192,14 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
       setRunnerNote('Live eval not started. Your saved prompts are not loaded yet.');
       return;
     }
-    const matchingSaved = savedPrompts.find((p) => p.label === activeVersion.label) || savedPrompts[0];
+    const matchingSaved = matchingPrompt(savedPrompts, activeVersion);
     if (!matchingSaved) {
-      setRunnerNote('Click "Save Version" first so the evaluation run references a saved PostgreSQL prompt.');
+      setRunnerNote('Save this exact prompt with “Save Version” before running a live evaluation.');
+      return;
+    }
+    const submitted = liveCases(cases, detectedVars, evaluator);
+    if (submitted.problem) {
+      setRunnerNote(`Live eval not started. ${submitted.problem}`);
       return;
     }
     const provider = compareModelId.startsWith('claude')
@@ -215,13 +226,14 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
           provider,
           model: compareModelId,
           evaluator: { type: evaluator.type, pattern: evaluator.pattern || undefined, schema: schemaObj },
-          cases: SAMPLE_PROMPT_WORKSPACE.cases.map((c) => ({ id: c.id, variables: c.input, expected: c.expected })),
+          cases: submitted.cases,
         },
       });
+      setCases((items) => applyLiveResults(items, cases, activeVersion, compareModelId, res.run.results));
       setRecentRunsCount((c) => c + 1);
       const failed = res.run.results.filter((r) => !r.pass);
       const why = failed.length ? ` Failed: ${failed.map((r) => `${r.caseId} (${r.reason})`).join('; ')}.` : '';
-      setRunnerNote(`Completed live eval run (${res.run.passRate}% pass, ${res.run.totalTokens} tokens, $${res.run.estimatedCostUsd}).${why}`);
+      setRunnerNote(`Completed live eval for ${activeVersion.id} · ${compareModelId} (${res.run.passRate}% pass, ${res.run.totalTokens} tokens, $${res.run.estimatedCostUsd}).${why}`);
     } catch (err) {
       setRunnerNote(`Live eval failed: ${err.message}`);
     } finally {
@@ -383,7 +395,7 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 @md:p-4">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Pass rate ({activeVersion.id})</p>
               <p className="rk-nums mt-1 text-base @md:text-xl font-semibold text-[var(--text-primary)]">
-                {activeEval.passRate}% <span className="text-xs font-normal text-[var(--text-muted)]">({activeEval.passed}/{activeEval.total})</span>
+                {activeEval.tested ? `${activeEval.passRate}%` : 'Untested'} <span className="text-xs font-normal text-[var(--text-muted)]">({activeEval.passed}/{activeEval.tested})</span>
               </p>
             </div>
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 @md:p-4">
@@ -403,12 +415,12 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
                 <div key={model.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-xs @md:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)]">
                   <div className="col-span-full flex items-baseline justify-between gap-2 @md:col-span-1 @md:block">
                     <p className="font-medium text-[var(--text-primary)]">{model.label}</p>
-                    <p className="rk-nums text-[11px] text-[var(--text-muted)]">{stats.passRate}% pass</p>
+                    <p className="rk-nums text-[11px] text-[var(--text-muted)]">{stats.tested ? `${stats.passRate}% pass · ${stats.tested}/${stats.total} tested` : 'Untested'}</p>
                   </div>
                   <div>
                     <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
                       <span>Latency</span>
-                      <span className="rk-nums">{stats.avgLatencyMs} ms</span>
+                      <span className="rk-nums">{stats.avgLatencyMs ? `${stats.avgLatencyMs} ms` : '—'}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                       <div
@@ -474,47 +486,9 @@ export default function PromptEvalSuite({ subView = 'eval', onChangeSubView, onS
 
           <PromptTableCheck evaluator={evaluator} onChangeSchema={setSchema} onResult={onCheckResult} dbSchema={dbSchema} repoFiles={repoFiles} repoName={repoName} />
 
-          <section className="col-span-full min-w-0 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-            <div className="border-b border-[var(--border-subtle)] px-4 py-3">
-              <h2 className="text-xs font-semibold text-[var(--text-primary)]">Test-Case Matrix · {compareModelId}</h2>
-            </div>
-            <table className="w-full min-w-[660px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-                  <th className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">Input</th>
-                  <th className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">Expected</th>
-                  <th className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">Actual Output</th>
-                  <th className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">Result</th>
-                  <th className="px-4 py-2.5 font-semibold text-[var(--text-primary)]">Metrics</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {activeEval.rows.map((row) => (
-                  <tr key={row.caseId} className="align-top">
-                    <td className="max-w-[180px] px-4 py-3 text-[var(--text-secondary)]">{row.input.ticket}</td>
-                    <td className="px-4 py-3 font-mono-code text-[11px] text-[var(--text-primary)]">{row.expected}</td>
-                    <td className="max-w-[260px] px-4 py-3">
-                      <pre className="whitespace-pre-wrap break-words font-mono-code text-[11px] text-[var(--text-secondary)]">
-                        {row.actual || 'No output'}
-                      </pre>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1 font-medium ${row.pass ? 'text-[var(--ok-text)]' : 'text-[var(--err-text)]'}`}>
-                        {row.pass ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                        <span>{row.pass ? 'Pass' : 'Fail'}</span>
-                      </span>
-                      <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">{row.reason}</p>
-                    </td>
-                    <td className="rk-nums whitespace-nowrap px-4 py-3 text-[11px] text-[var(--text-muted)]">
-                      <div>{row.totalTokens} tok</div>
-                      <div>{row.latencyMs} ms</div>
-                      <div>${row.costUsd.toFixed(5)}</div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <CaseMatrix cases={cases} onChange={(next) => { setCases(next); setRunnerNote(''); }} names={detectedVars}
+            version={activeVersion} versions={versions} baseline={prevVersion} setBaseline={setBaselineId}
+            evaluator={evaluator} current={activeEval} previous={previousEval} busy={runningLive} />
       </div>
     </div>
   );

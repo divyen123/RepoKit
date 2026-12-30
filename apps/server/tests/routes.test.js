@@ -8,6 +8,7 @@ import {
   llmKeyAad,
   PRICING_PER_1M,
   readAnswer,
+  renderCase,
   renderTemplate,
   runWithConcurrency,
 } from '../src/routes/promptRoutes.js';
@@ -38,6 +39,11 @@ describe('Phase 3 route guards and helpers', () => {
     assert.equal(k1, k2);
     assert.notEqual(k1, k3);
     assert.equal(renderTemplate('Hi {{name}}', { name: 'Ada' }), 'Hi Ada');
+    const template = { systemPrompt: 'Respond in {{language}}', userTemplate: 'Hello {{name}}' };
+    const rendered = renderCase(template, { language: 'English', name: 'Ada' });
+    assert.deepEqual(rendered, { systemPrompt: 'Respond in English', userPrompt: 'Hello Ada' });
+    const keyOf = (inputs) => buildEvalCacheKey({ provider: 'openai', model: 'gpt-6-luna', ...inputs });
+    assert.notEqual(keyOf(rendered), keyOf(renderCase(template, { language: 'Italian', name: 'Ada' })));
 
     assert.equal(evaluateOutput({ type: 'json_valid' }, '{"a":1}', '').pass, true);
     assert.equal(evaluateOutput({ type: 'json_schema', schema: { required: ['a'] } }, '{}', '').pass, false);

@@ -348,13 +348,22 @@ try {
   }
 
   // Someone is signed in and the database fails: RepoKit says so, and nothing they typed is lost. The answers are made up here.
-  const account = await browser.newContext({ viewport: { width: 1520, height: 920 }, reducedMotion: 'reduce' }), sentNotes = [];
+  const account = await browser.newContext({ viewport: { width: 1520, height: 920 }, reducedMotion: 'reduce' }), sentNotes = [], evaluations = [];
   const liveSchema = { tables: [{ id: 'public.acme_clients', schema: 'public', name: 'acme_clients', columns: [{ name: 'email', type: 'text' }] }], relations: [] };
   let isDown = true;
   await account.route(({ pathname }) => pathname.startsWith('/api/'), (route) => {
     const request = route.request(), { pathname } = new URL(request.url());
     if (isDown && !request.url().endsWith('/api/health')) return route.fulfill({ status: 500, json: { error: 'Something went wrong on the server. Try again.' } });
     if (request.method() === 'PUT') sentNotes.push([pathname, request.postDataJSON().note]);
+    if (request.method() === 'POST' && pathname.endsWith('/prompts')) {
+      return route.fulfill({ json: { prompt: { ...request.postDataJSON(), id: 'selected' } } });
+    }
+    if (pathname.endsWith('/evals/run')) {
+      const body = request.postDataJSON();
+      evaluations.push(body);
+      return route.fulfill({ json: { run: { passRate: 100, totalTokens: 42, estimatedCostUsd: '0.00001',
+        results: body.cases.map(({ id }) => ({ caseId: id, actual: '{"category":"billing","priority":"high","summary":"Second monthly invoice"}', pass: true, inputTokens: 22, outputTokens: 20, latencyMs: 83 })) } } });
+    }
     return route.fulfill({ json: { ok: true, user: { id: 'u1', name: 'Ada', email: 'ada@example.com' }, projects: [{ id: 'p1', name: 'Acme', role: 'owner' }, { id: 'p2', name: 'Side shop', role: 'owner' }],
       connections: [{ id: `c-${pathname.split('/')[3]}`, name: 'primary' }], schema: liveSchema, notes: [], prompts: [{ id: 't1' }], runs: [], keys: [], tokens: [] } });
   });
@@ -389,6 +398,39 @@ try {
   await signedIn.getByRole('button', { name: 'Try again' }).click();
   await signedIn.getByText(/1 saved · 0 runs/).waitFor();
   assert.equal(await alertAbout('saved prompts').count(), 0);
+  const runEval = signedIn.getByRole('button', { name: 'Run Live Eval' });
+  const matrix = signedIn.getByRole('region', { name: 'Test cases' });
+  await runEval.click();
+  await signedIn.getByText(/Save this exact prompt/).waitFor();
+  assert.equal(evaluations.length, 0);
+  await matrix.getByRole('button', { name: 'Remove examples' }).click();
+  await matrix.getByRole('button', { name: 'Add case' }).click();
+  await signedIn.getByRole('button', { name: 'Save Version' }).click();
+  await signedIn.getByText(/Saved .* to PostgreSQL/).waitFor();
+  await runEval.click();
+  await signedIn.getByText(/Live eval not started.*ticket/).waitFor();
+  assert.equal(evaluations.length, 0);
+  await matrix.getByLabel('Variable ticket').fill('Test invoice duplicate');
+  await matrix.getByLabel('Expected answer', { exact: true }).fill('billing');
+  await matrix.getByLabel('Recorded answer', { exact: true }).fill('local-pasted-response');
+  await matrix.getByRole('button', { name: 'Done' }).click();
+  await matrix.getByText('Fail', { exact: true }).waitFor();
+  await runEval.click();
+  await matrix.getByText(/Live · 42 tokens/).waitFor();
+  assert.equal(evaluations[0].promptId, 'selected');
+  assert.deepEqual(evaluations[0].cases, [{ id: 'case-1', variables: { ticket: 'Test invoice duplicate' }, expected: 'billing' }]);
+  await signedIn.getByRole('combobox', { name: 'Prompt version' }).click();
+  await signedIn.getByRole('option', { name: /Baseline/ }).click();
+  await matrix.getByRole('button', { name: 'Edit case' }).click();
+  await matrix.getByLabel('Recorded answer', { exact: true }).fill('invalid json');
+  await matrix.getByText(/Regressed/).waitFor();
+  await signedIn.getByRole('combobox', { name: 'Prompt version' }).click();
+  await signedIn.getByRole('option', { name: /Strict JSON Schema/ }).click();
+  await signedIn.getByRole('textbox', { name: 'System Prompt', exact: true }).fill('Different system instruction');
+  await runEval.click();
+  await signedIn.getByText(/Save this exact prompt/).waitFor();
+  assert.equal(evaluations.length, 1);
+  assert.doesNotMatch(await signedIn.evaluate(() => JSON.stringify([localStorage, sessionStorage])), /Test invoice duplicate|local-pasted-response/);
 
   await openSuite(/DB Schema/);
   await signedIn.getByRole('combobox', { name: 'Saved PostgreSQL connection' }).waitFor();

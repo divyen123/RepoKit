@@ -60,6 +60,13 @@ export function renderTemplate(template, variables = {}) {
   ));
 }
 
+export function renderCase(prompt, variables) {
+  return {
+    systemPrompt: renderTemplate(prompt.systemPrompt, variables),
+    userPrompt: renderTemplate(prompt.userTemplate, variables),
+  };
+}
+
 export function evaluateOutput(evaluator, actual, expected) {
   const raw = String(actual || '');
   if (evaluator.type === 'exact') {
@@ -376,11 +383,11 @@ export async function registerPromptRoutes(app, { db, config, providerCall = cal
     const pricing = PRICING_PER_1M[parsed.data.model] || { input: 1.0, output: 3.0 };
 
     const results = await runWithConcurrency(parsed.data.cases, parsed.data.concurrency, async (testCase, idx) => {
-      const userPrompt = renderTemplate(prompt.userTemplate, testCase.variables);
+      const { systemPrompt, userPrompt } = renderCase(prompt, testCase.variables);
       const cacheKey = buildEvalCacheKey({
         provider: parsed.data.provider,
         model: parsed.data.model,
-        systemPrompt: prompt.systemPrompt,
+        systemPrompt,
         userPrompt,
       });
 
@@ -403,7 +410,7 @@ export async function registerPromptRoutes(app, { db, config, providerCall = cal
           provider: parsed.data.provider,
           model: parsed.data.model,
           apiKey,
-          systemPrompt: prompt.systemPrompt,
+          systemPrompt,
           userPrompt,
         });
         // No text means the model ran out of tokens or refused. Not caching it lets the next run try again.
