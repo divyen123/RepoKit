@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { joinScans, packScreens, reportText } from '../src/core/page/devices.js';
+import { checkBaseline, compareScans } from '../src/core/page/scanChanges.js';
 import { scanPage } from '../src/page/overflow.js';
 
 const item = (kind, selector, more = {}) => ({ kind, selector, id: '7', name: 'Prices', by: 30, box: { x: 10, y: 20, width: 400, height: 50 }, ...more });
@@ -14,6 +15,26 @@ describe('what does not fit on several screens', () => {
     assert.match(reportText([]), /Everything fits/);
     const rows = joinScans([{ id: 'phone', label: 'Phone', found: [1, 2, 3].map((n) => item('tap', `tr:nth-child(${n}) > button.x`, { id: String(n) })) }]);
     assert.deepEqual([rows.length, rows[0].places.length, rows[0].screens[0].boxes.map(({ part }) => part)], [1, 3, ['1', '2', '3']]);
+  });
+  it('compares each selector on each screen even inside repeated groups', () => {
+    const scan = (id, rows, by = 5) => ({ id, label: id, found: rows.map((i) => item('past', `li:nth-child(${i}) > button`, { by })) });
+    const before = joinScans([scan('phone', [1, 2])]);
+    const after = joinScans([scan('tablet', [1]), scan('phone', [2, 3], 30)]);
+    const changes = compareScans(before, after);
+    assert.deepEqual(changes.new.map(({ screen, selector }) => [screen, selector]), [['tablet', 'li:nth-child(1) > button'], ['phone', 'li:nth-child(3) > button']]);
+    assert.deepEqual(changes.resolved.map(({ selector }) => selector), ['li:nth-child(1) > button']);
+    assert.deepEqual(changes.existing.map(({ selector }) => selector), ['li:nth-child(2) > button']);
+    assert.equal(compareScans([], after).new.length, 3);
+    assert.equal(compareScans(after, []).resolved.length, 3);
+  });
+  it('distinguishes new issue types and rejects invalid or incompatible CLI baselines', () => {
+    const screens = [{ id: 'phone', width: 390, height: 844 }, { id: 'tablet', width: 820, height: 1180 }];
+    const scan = (kind) => joinScans([{ ...screens[0], found: [item(kind, '.price')] }]);
+    const report = { items: scan('label'), screens };
+    assert.equal(compareScans(checkBaseline(report, [...screens].reverse()), scan('past')).new.length, 1);
+    assert.throws(() => checkBaseline(report, screens.slice(0, 1)), /same screens/);
+    assert.throws(() => checkBaseline({ screens, items: [{}] }, screens), /Invalid scan/);
+    assert.throws(() => checkBaseline({ screens }, screens), /report/);
   });
   it('puts the screens into one or two rows, whichever shows them bigger', () => {
     const screens = [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];

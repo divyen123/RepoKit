@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { joinScans, KINDS, reportText } from '../../src/core/page/devices.js';
+import { checkBaseline, compareScans } from '../../src/core/page/scanChanges.js';
 import { asideOf } from '../../src/page/aside.js';
 import { scanPage } from '../../src/page/overflow.js';
 // The checks are the same as in the web app.
@@ -15,18 +16,19 @@ const HELP = `Usage: node repokit-scan.mjs <address> [options]
 
   --out <file>       where to save the picture (screens.png)
   --json <file>      also save the list as JSON
+  --baseline <file>  compare with a previous JSON report and fail only on new findings
   --screens <list>   phone,foldable,tablet,desktop or widths such as 360,1024
   --wait <ms>        extra time before looking (400)
   --browser <path>   the browser to use, if it is not found
 
-Ends with code 0 when everything fits, 1 when something does not, 2 when it could not look.`;
+Exit codes: 0 for a pass, 1 for findings (only new ones with --baseline), 2 for a scan or input error.`;
 const TALLEST = 6000, SCALE = 0.6;
 
 function readArgs(argv) {
   const args = { address: '', out: 'screens.png', json: '', wait: 400, browser: process.env.CHROME_PATH || '', screens: SCREENS };
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
-    if (/^--(?:out|json|wait|browser)$/.test(name) && argv[i + 1]) args[name.slice(2)] = argv[++i];
+    if (/^--(?:out|json|baseline|wait|browser)$/.test(name) && argv[i + 1] && !argv[i + 1].startsWith('--')) args[name.slice(2)] = argv[++i];
     else if (name === '--screens' && argv[i + 1]) args.screens = argv[++i].split(',').map((item) => SCREENS.find(({ id }) => id === item.trim()) || (Number(item) >= 240 ? { id: item.trim(), label: `${Number(item)}px`, width: Number(item), height: 900 } : null)).filter(Boolean);
     else if (!name.startsWith('--') && !args.address) args.address = /^[a-z]+:\/\//i.test(name) ? name : `http://${name}`;
     else return null;
@@ -107,6 +109,10 @@ async function main() {
   const args = readArgs(process.argv.slice(2));
   if (!args) { console.log(HELP); return process.argv.length > 2 ? 2 : 0; }
   if (typeof WebSocket === 'undefined') throw new Error('This needs Node 22 or newer.');
+  if (args.baseline && [args.out, args.json].some((file) => file && resolve(file) === resolve(args.baseline))) {
+    throw new Error('Save the current report separately from the baseline.');
+  }
+  const baseline = args.baseline ? checkBaseline(JSON.parse(readFileSync(resolve(args.baseline), 'utf8')), args.screens) : null;
   const path = findBrowser(args.browser);
   if (!path) throw new Error('No Chrome, Edge or Chromium was found. Give its path with --browser.');
   const browser = await openBrowser(path);
@@ -129,9 +135,15 @@ async function main() {
     await board.run('Promise.all([...document.images].map((image) => image.decode())).then(() => true)');
     const [width, height] = await board.run('[document.documentElement.scrollWidth, document.documentElement.scrollHeight]'), { data } = await board.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.max(width, 800), height, scale: 1 } });
     writeFileSync(resolve(args.out), Buffer.from(data, 'base64'));
-    if (args.json) writeFileSync(resolve(args.json), `${JSON.stringify({ address: args.address, screens: args.screens, items }, null, 2)}\n`);
+    const comparison = baseline && compareScans(baseline, items);
+    if (args.json) writeFileSync(resolve(args.json), `${JSON.stringify({ address: args.address, screens: args.screens, items, comparison: comparison || undefined }, null, 2)}\n`);
     console.log(reportText(items, args.address));
     console.log(`${KINDS.map(([kind, title]) => [title, items.filter((item) => item.kind === kind).length]).filter(([, count]) => count).map(([title, count]) => `${title}: ${count}`).join(', ') || 'Nothing to fix'}. Picture: ${resolve(args.out)}`);
+    if (comparison) {
+      console.log(`${comparison.new.length} new, ${comparison.resolved.length} resolved, ${comparison.existing.length} existing (per screen and selector).`);
+      for (const finding of comparison.new) console.log(`New on ${finding.label} · ${finding.kind} · ${finding.selector}`);
+      return comparison.new.length ? 1 : 0;
+    }
     return items.length ? 1 : 0;
   } finally { await browser.close(); }
 }

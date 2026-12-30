@@ -320,10 +320,12 @@ Click a part that misbehaves. RepoKit draws the chain of boxes around it and mar
 
 - Scrolling and picking on one screen happens on all four. With the helper, so do clicks and typing in your running app.
 - It marks what sticks out of the page, cut-off words, bars that overlap, and buttons too small for a finger, with their selectors. **Save picture** puts all screens in one marked picture.
-- The same checks run from the command line, without packages to install. Exit code 1 means that something doesn't fit:
+- **Pin scan** on a page or a running app, then apply a fix or choose **Check again** in the live view. Review new, resolved and existing findings per selector, issue type and screen. Moving a box alone doesn't create a new issue. Changing a selector can count as a resolution and a new finding.
+- The command line scanner returns 1 when something doesn't fit. Add `--baseline` to fail only on new findings. Use the same page and screen sizes. A scan or baseline error returns 2.
 
 ```bash
-node apps/cli/repokit-scan.mjs http://localhost:5173 --out screens.png --json report.json
+node apps/cli/repokit-scan.mjs http://localhost:5173 --json baseline.json
+node apps/cli/repokit-scan.mjs http://localhost:5173 --baseline baseline.json --json current.json
 ```
 
 ### Network Chaos

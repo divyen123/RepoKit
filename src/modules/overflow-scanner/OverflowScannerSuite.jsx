@@ -19,6 +19,7 @@ import PageNotice from '../frontend/PageNotice.jsx';
 import CommandLine from './CommandLine.jsx';
 import DeviceFrame from './DeviceFrame.jsx';
 import LiveScreens from './LiveScreens.jsx';
+import ScanComparison from './ScanComparison.jsx';
 import '../ui-check/ui-check.css';
 import './overflow-scanner.css';
 
@@ -102,6 +103,7 @@ function CopiedScreens({ active, onLive }) {
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-scan-${id}`} aria-selected={tab === id} aria-controls="rk-scan-panel" onClick={() => setTab(id)}>{label}<span data-tone={id === 'found' ? 'wrong' : id}>{count}</span></button>)}</div>
           <div id="rk-scan-panel" role="tabpanel" aria-labelledby={`rk-scan-${tab}`} className="rk-scroll">
             <p className="rk-fe-status" role="status">{status}</p>
+            <ScanComparison key={page.key} items={items} ready={isDone} hidden={tab !== 'found'} onShow={open} />
             {tab === 'changes' ? <ChangeList /> : (
               <>
                 {picked && <PartSizes part={picked} />}

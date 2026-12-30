@@ -81,6 +81,17 @@ try {
   await misfits.locator('.rk-check-group li').first().waitFor();
   assert.equal(await shown('.rk-scan-screen').count(), 4);
   assert.match((await saved(page.getByRole('button', { name: 'Save picture' }))).name, /\.png$/);
+  const comparison = misfits.getByRole('region', { name: 'Scan comparison' });
+  await comparison.getByRole('button', { name: 'Pin scan' }).click();
+  await comparison.getByText('0 new', { exact: true }).waitFor();
+  await misfits.locator('.rk-check-group li > button').first().click();
+  await misfits.getByRole('button', { name: 'Use this fix' }).first().click();
+  await comparison.getByRole('button', { name: /^[1-9]\d* resolved$/ }).click();
+  assert.match(await comparison.innerText(), /Phone/);
+  await comparison.getByRole('button', { name: 'Replace pin' }).click();
+  await comparison.getByText('0 resolved', { exact: true }).waitFor();
+  await comparison.getByRole('button', { name: 'Unpin' }).click();
+  assert.match((await saved(misfits.getByRole('button', { name: 'Download repokit-scan.mjs' }))).text, /function compareScans\(/);
 
   // The app in the frame comes late, as on slow internet. A lever that was pulled before that must still count.
   await page.route(/helperFiles/, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 1500); }); await route.continue(); });

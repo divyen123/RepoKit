@@ -32,3 +32,10 @@
 .rk-scan-silent h3 { font-size: 0.9rem; font-weight: 650; }
 .rk-scan-silent { display: grid; justify-items: start; gap: 8px; margin-bottom: 16px; font-size: 0.8rem; line-height: 1.5; }
 .rk-scan-wall > .rk-fe-hint { max-width: 44ch; align-self: center; text-align: center; }
+.rk-scan-compare { display: grid; gap: 8px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: .78rem; }
+.rk-scan-compare > div:first-child, .rk-scan-compare [role="group"] { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rk-scan-compare [aria-pressed] { border-radius: 6px; padding: 5px 7px; font-weight: 600; }
+.rk-scan-compare [aria-pressed="true"] { color: var(--accent-text); background: var(--bg-hover); }
+.rk-scan-compare > button { text-align: left; justify-self: start; }
+.rk-scan-compare > button:hover { color: var(--accent-text); }
+.rk-scan-compare code { display: block; margin-top: 2px; overflow-wrap: anywhere; font-size: .72rem; }
