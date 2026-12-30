@@ -198,6 +198,8 @@ function findLook(doc) {
  * cards without space inside and with a height of their own.
  */
 export async function collectParts(doc, pace) {
+  // The user can leave Page Builder between the frame loading and this scan starting.
+  await pace();
   // A button that waits until something is filled in looks pale. On a new page it is ready.
   const waiting = [...doc.querySelectorAll('[disabled], [aria-disabled="true"]')].map((el) => { const name = el.hasAttribute('disabled') ? 'disabled' : 'aria-disabled'; return [el, name, el.getAttribute(name)]; });
   for (const [el, name] of waiting) el.removeAttribute(name);

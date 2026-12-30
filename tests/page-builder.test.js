@@ -6,6 +6,8 @@ import { box, contains, duplicate, element, emptyPage, find, holds, isBlank, lin
 import { componentName, placeFor, slugOf, writeElement, writePage } from '../src/core/page/writePage.js';
 import { parseSource } from '../src/core/repository/sourceAnalysis.js';
 import { PAGE_EXAMPLE } from '../src/data/pageExample.js';
+import { createPacer } from '../src/hooks/useHiddenFrame.js';
+import { collectParts } from '../src/page/parts.js';
 
 const names = (node) => node.children.map((child) => child.attrs?.name || child.tag || child);
 const button = (name) => element('button', { name, class: 'btn' }, [name]);
@@ -14,6 +16,11 @@ const pageOf = (...parts) => parts.reduce((tree, part) => place(tree, { parent: 
 const inside = (tree, id) => names(find(tree, id).node);
 
 describe('building a page', () => {
+  it('cancels before measuring a frame removed just before the scan starts', async () => {
+    const doc = { defaultView: null };
+    await assert.rejects(collectParts(doc, createPacer(new AbortController().signal, doc)), { name: 'AbortError' });
+  });
+
   const [a, b, c] = ['a', 'b', 'c'].map(button), row = box('row', [b, c]), tree = pageOf(a, row), home = mainOf(tree).children[0];
   it('starts with one empty section, which stays when everything is taken out', () => {
     assert.ok(isBlank(emptyPage()) && !isBlank(tree));
