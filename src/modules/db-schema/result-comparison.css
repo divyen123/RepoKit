@@ -1,0 +1,15 @@
+.rk-qc { display: grid; grid-template-columns: minmax(0,1fr); flex: none; gap: 9px; font-size: 12px; color: var(--text-secondary); }
+.rk-qc-bar { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+.rk-qc-bar > strong { color: var(--text-primary); }
+.rk-qc-bar > code { min-width: 0; overflow-wrap: anywhere; margin-right: auto; }
+.rk-qc-bar > button:not([role]) { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-strong); padding: 4px 8px; border-radius: 6px; font-weight: 600; }
+.rk-qc-bar > button:hover:enabled, .rk-qc-bar > button[aria-pressed="true"] { background: var(--bg-hover); border-color: currentColor; }
+.rk-qc-bar > button:disabled { opacity: .6; }
+.rk-qc [data-kind="removed"] { color: var(--err-text); }
+.rk-qc [data-kind="added"] { color: var(--ok-text); }
+.rk-qc [data-kind="changed"] { color: var(--accent-text); }
+.rk-qc-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-height: 280px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-panel); }
+.rk-qc-pair > div { padding: 10px; overflow-wrap: anywhere; }
+.rk-qc-pair > div + div { border-left: 1px solid var(--border-strong); }
+.rk-qc-pair b { display: block; margin: 5px 0 2px; color: var(--accent-text); }
+.rk-qc-pair pre { color: var(--text-primary); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }

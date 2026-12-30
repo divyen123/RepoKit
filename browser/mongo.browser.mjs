@@ -46,6 +46,7 @@ try {
   await click('Run query');
   await status('1 result');
   assert.match(await page.getByRole('region', { name: 'Query results' }).innerText(), /Seattle/);
+  await click('Pin results');
 
   await edit('MongoDB filter', '{"active": true}');
   await label('Sort').fill('{"_id": -1}');
@@ -53,6 +54,9 @@ try {
   await label('Limit').fill('2');
   await label('MongoDB filter').press('ControlOrMeta+Enter');
   await status('2 results');
+  await button('2 added').waitFor();
+  await button('1 removed').waitFor();
+  await click('Unpin');
   assert.deepEqual(JSON.parse(await download('Download results')), [{ name: 'Elena Ruiz' }, { name: 'Ben Okoro' }]);
   await click('Aggregate');
   await edit('Aggregation pipeline', '[{"$group":{"_id":"$plan","n":{"$sum":1}}}]');
@@ -77,9 +81,13 @@ try {
   await click('Query preview');
   await click('Run query');
   await status('1 result');
+  await click('Pin results');
   await click('Original');
   await click('Run query');
   await status('5 results');
+  await button('4 added').waitFor();
+  await page.getByText('Pinned · Preview', { exact: true }).waitFor();
+  await click('Unpin');
 
   await click('Migration');
   await page.getByRole('combobox', { name: 'Migration operation' }).click();

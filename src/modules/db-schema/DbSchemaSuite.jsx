@@ -24,7 +24,8 @@ import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import GlideSelect from '../../components/GlideSelect.jsx';
 import ImpactLink from '../../components/ImpactLink.jsx';
 import { useSaas } from '../../context/useSaas.js';
-import { apiRequest } from '../../core/apiClient.js';
+import ResultComparison from './ResultComparison.jsx';
+import useSqlQuery from './useSqlQuery.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
 import { isBinaryExtension, MAX_FILE_BYTES, shouldIgnorePath } from '../../core/ignoreRules.js';
 import {
@@ -106,8 +107,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
   const [ddl, setDdl] = useState(SAMPLE_PG_SCHEMA);
   const [liveSchema, setLiveSchema] = useState(null);
   const [activeConnectionId, setActiveConnectionId] = useState('');
-  const [queryResult, setQueryResult] = useState(null);
-  const [queryRunning, setQueryRunning] = useState(false);
+  const { result: queryResult, ticket: queryRunning, status: queryStatus, pinned, setPinned, run } = useSqlQuery(projectId, activeConnectionId);
   const [queryText, setQueryText] = useState(
     'SELECT p.name, count(s.id) AS secret_count\nFROM public.projects p\nLEFT JOIN public.env_secrets s ON s.project_id = p.id\nGROUP BY p.id\nORDER BY secret_count DESC\nLIMIT 25;',
   );
@@ -120,7 +120,6 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
   const [manualPositions, setManualPositions] = useState({});
   const [layoutEpoch, setLayoutEpoch] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [queryStatus, setQueryStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
   const fileRef = useRef(null);
   const noteBefore = useRef('');
@@ -128,11 +127,9 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
   const lastEpochRef = useRef(0);
 
   // A connection, its live tables and their notes belong to one project, so none of them stays when another one is opened.
-  if (projectId && projectId !== openProject) {
+  if (projectId !== openProject) {
     setOpenProject(projectId);
     setActiveConnectionId('');
-    setQueryResult(null);
-    setQueryStatus('');
     if (liveSchema) {
       setLiveSchema(null);
       setNotes({});
@@ -365,30 +362,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
     else handleExportNotes();
   }
 
-  async function handleRunQuery() {
-    if (!isConnected || !activeProject?.id || !activeConnectionId) {
-      setQueryResult(null);
-      setQueryStatus(
-        'Connect to apps/server + PostgreSQL in the header pill and select a saved DB connection to execute read-only queries.',
-      );
-      return;
-    }
-    setQueryRunning(true);
-    setQueryStatus('');
-    try {
-      const res = await apiRequest(
-        `/api/projects/${activeProject.id}/db/connections/${activeConnectionId}/query`,
-        { method: 'POST', body: { sql: queryText } },
-      );
-      setQueryResult(res);
-      setQueryStatus(`Returned ${res.rowCount} row(s) in ${res.durationMs} ms${res.truncated ? ' (capped)' : ''}.`);
-    } catch (err) {
-      setQueryResult(null);
-      setQueryStatus(`Error: ${err.message}`);
-    } finally {
-      setQueryRunning(false);
-    }
-  }
+  const handleRunQuery = () => run(queryText);
 
   function handleIntrospected(schema, noteRows) {
     setLiveSchema(schema);
@@ -615,7 +589,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-[var(--text-muted)]">Shortcut: Ctrl/Cmd + Enter</span>
-                  <button type="button" disabled={queryRunning} onClick={() => void handleRunQuery()} className="rk-cta rk-ws-btn inline-flex items-center gap-1.5 disabled:opacity-50">
+                  <button type="button" disabled={!!queryRunning} onClick={() => void handleRunQuery()} className="rk-cta rk-ws-btn inline-flex items-center gap-1.5 disabled:opacity-50">
                     <Play className="h-3.5 w-3.5" aria-hidden="true" /> {queryRunning ? 'Running…' : 'Run Read-Only Query'}
                   </button>
                 </div>
@@ -624,6 +598,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                     {queryStatus}
                   </p>
                 )}
+                <ResultComparison current={queryResult} pinned={pinned} onPin={setPinned} />
                 {queryResult && queryResult.columns?.length > 0 && (
                   <div className="max-h-56 overflow-auto rounded-lg border border-[var(--border-subtle)]">
                     <table className="w-full border-collapse text-left font-mono-code text-[10px]">

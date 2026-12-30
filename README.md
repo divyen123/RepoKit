@@ -220,6 +220,10 @@ RepoKit processes uploaded files in selection order and Hub files in sorted path
 
 **PostgreSQL** opens by default. The ER diagram applies `ALTER` statements in order. The SQL editor, inline notes, Markdown summary, live introspection and read-only queries stay available when you switch back from MongoDB.
 
+Use **Pin results** after a PostgreSQL or MongoDB query, then run another query to compare the returned rows side by side. Filter by added, removed or changed records. The default match uses a unique `id` or `_id`. Pick another unique field or compare whole rows, including duplicate counts. Row order is ignored. A missing record in capped results may simply be outside the returned page.
+
+Pins stay in memory for the current connection and collection. Within a MongoDB collection you can compare the original sample with a migration preview. A comparison never reruns the pinned query.
+
 ### Local MongoDB samples
 
 Choose **MongoDB** to start with the example shop or use **Import JSON**. Paste a document, an array of documents or JSON Lines, or open a `.json`, `.jsonl` or `.ndjson` file. Choose **Multiple collections** for an object such as `{"users":[{"_id":1}],"orders":[{"userId":1}]}`. Importing replaces the local sample. The sample stays in this browser tab until you reload.

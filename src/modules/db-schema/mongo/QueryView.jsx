@@ -4,6 +4,7 @@ import JsonEditor from '../../../components/JsonEditor.jsx';
 import { apiRequest } from '../../../core/apiClient.js';
 import { downloadTextFile } from '../../../core/download.js';
 import { CopyDocument, DocumentView, Pager } from './Documents.jsx';
+import ResultComparison from '../ResultComparison.jsx';
 
 function QueryResults({ rows, truncated }) {
   const [page, setPage] = useState(0);
@@ -42,6 +43,7 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
   ]));
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(null);
+  const [pinned, setPinned] = useState(null);
   const job = useRef(null);
   const find = mode === 'filter';
   const draft = find ? filter : pipeline;
@@ -60,7 +62,7 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
     const finish = (data) => {
       job.current?.();
       setPending(false);
-      setResult({ ...data, draft, source });
+      setResult({ ...data, draft, source, label: onServer ? 'Live' : usePreview ? 'Preview' : liveUrl ? 'Sample' : 'Original' });
     };
     const request = find ? { ...filter, mode } : { text: pipeline, mode };
     if (onServer) {
@@ -127,6 +129,7 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
         </details>
       </section>
       <section className="mg-inspector" aria-label="Query results">
+        <ResultComparison current={current} pinned={pinned} onPin={setPinned} preferred="_id" className="mx-4 mt-3.5" />
         {current?.rows ? <QueryResults rows={current.rows} truncated={current.truncated} /> : current?.error ? <p role="alert">{current.error}</p> :
           <div className="mg-empty"><ListFilter size={24} /><h3>{pending ? 'Running query…' : 'Query results'}</h3>
             <p>{onServer ? 'The RepoKit server runs this read-only query against the full collection.' :

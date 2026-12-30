@@ -33,6 +33,11 @@ await context.route(({ pathname }) => pathname.startsWith('/api/'), (route) => {
   const req = route.request(), { pathname } = new URL(req.url());
   sent.push([pathname, req.postData()]);
   const send = (json, status = 200) => route.fulfill({ json, status });
+  if (pathname.endsWith('/db/connections')) return send({ connections: [{ id: 'pg', name: 'Warehouse' }, { id: 'pg2', name: 'Testing' }] });
+  if (pathname.endsWith('/db/connections/pg/query')) {
+    const rows = req.postDataJSON().sql.includes('after_query') ? [{ id: 7, total: 42 }, { id: 8, total: 1 }] : [{ id: 7, total: 21 }];
+    return send({ rows, columns: ['id', 'total'], rowCount: rows.length, durationMs: 1 });
+  }
   if (!pathname.includes('/mongo/')) return send({
     ok: true, user: { id: 'u1', name: 'Sam', email: 'sam@example.test' },
     projects: [{ id: 'shop', name: 'Shop', role: 'owner' }, { id: 'other', name: 'Other', role: 'viewer' }],
@@ -58,6 +63,20 @@ await context.route(({ pathname }) => pathname.startsWith('/api/'), (route) => {
 try {
   await page.goto(url + '/#/schema');
   await page.getByText(/^Live DB \(Shop\)/).waitFor();
+  const pgConnection = page.getByRole('combobox', { name: 'Saved PostgreSQL connection' });
+  await pgConnection.waitFor();
+  await click('Run Read-Only Query');
+  await click('Pin results');
+  await edit('Read-only PostgreSQL query editor', 'SELECT id, total FROM after_query');
+  await click('Run Read-Only Query');
+  await click('1 changed');
+  const diff = page.getByRole('region', { name: 'Result comparison' });
+  assert.deepEqual(await diff.locator('pre').allTextContents(), ['21', '42']);
+  await click('1 added');
+  await diff.getByText('Absent').waitFor();
+  await pgConnection.click();
+  await page.getByRole('option', { name: /Testing/ }).click();
+  await diff.waitFor({ state: 'detached' });
   await click('MongoDB');
   await click('Import JSON');
   await field('Paste JSON').fill('[{"note":"private-local"}]');
@@ -84,9 +103,13 @@ try {
     ['/api/projects/shop/mongo/connections/one/sample', { collection: 'clients' }],
     ['/api/projects/shop/mongo/connections/one/query', { collection: 'clients', query: { mode: 'filter', text: '{"_id":2}', sort: '', projection: '', limit: '' } }],
   ]);
+  await click('Pin results');
   await click('Sample');
   await click('Run query');
   await results.getByText('0 results').waitFor();
+  await button('1 removed').waitFor();
+  await diff.getByText(/Partial results/).waitFor();
+  await click('Unpin');
   await click('Migration');
   assert.deepEqual(await field('Source field').evaluate((el) => Array.from(el.list.options, (item) => item.value)), ['name']);
   await field('Source field').fill('name');
