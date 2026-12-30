@@ -1,6 +1,7 @@
 import { Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import GlideSelect from '../../components/GlideSelect.jsx';
+import { isBinaryExtension, shouldIgnorePath } from '../../core/ignoreRules.js';
 import { findCode, findMigrationSets } from '../../core/rehearsal/migrations.js';
 import { EXAMPLE_FILES, EXAMPLE_NAME } from '../../data/rehearsalExample.js';
 import Rehearsal from './Rehearsal.jsx';
@@ -14,7 +15,7 @@ async function readSqlFiles(picked) {
   const files = {};
   for (const file of picked) {
     const path = file.webkitRelativePath || file.name;
-    if (/\.sql$/i.test(path) && file.size <= MOST_BYTES) files[path] = { path, content: await file.text() };
+    if (/\.sql$/i.test(path) && !shouldIgnorePath(path) && !isBinaryExtension(path) && file.size <= MOST_BYTES) files[path] = { path, content: await file.text() };
   }
   return findMigrationSets(files);
 }

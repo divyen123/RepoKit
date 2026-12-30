@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Plus } from 'lucide-react';
+import { Check, ClipboardList, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { copyToClipboard } from '../../core/download.js';
 import { buildFilm, compareFrames, findInFilm } from '../../core/rehearsal/film.js';
@@ -10,6 +10,7 @@ import { useFilmPlayer } from '../../hooks/useFilmPlayer.js';
 import { useRehearsalUsage } from '../../hooks/useRehearsalUsage.js';
 import Details from './Details.jsx';
 import Dock from './Dock.jsx';
+import RollbackDialog from './RollbackDialog.jsx';
 import ScreensPanel from './ScreensPanel.jsx';
 import ScriptPanel from './ScriptPanel.jsx';
 import Stage from './Stage.jsx';
@@ -83,6 +84,7 @@ function Leader({ title, film, isRunning, problem, onPlay, onProblem }) {
 /** One set of migrations as a film, next to the screens that read the tables. `code` is left out when no project is open. */
 export default function Rehearsal({ active, migrations, code, files, name, title, sources, notice, onOpenProject, onOpenFile }) {
   const [draft, setDraft] = useState(null);
+  const [rollback, setRollback] = useState(null);
   const [by, setBy] = useState('step');
   const [stops, setStops] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -168,6 +170,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
   }
 
   const onKey = useEffectEvent((event) => {
+    if (rollback !== null) return;
     // Every React Flow on the page claims Space, also the hidden ones of other modules.
     if ((event.defaultPrevented && event.key !== ' ') || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target.closest?.('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="dialog"], [role="combobox"], [role="listbox"], [role="menu"]')) return;
@@ -195,6 +198,10 @@ export default function Rehearsal({ active, migrations, code, files, name, title
         <p className="rk-rehearsal-summary" role="status" data-tone={broken.length ? 'stop' : undefined}>{summary}</p>
         <div className="rk-rehearsal-actions">
           {sources}
+          <button type="button" className="rk-dna-button" disabled={draft !== played}
+            onClick={() => { go(position); setRollback(cut.scene < 0 ? film.scenes.length - 1 : cut.scene); }}>
+            <RotateCcw aria-hidden="true" />Test rollback
+          </button>
           {!isDrafting && <button type="button" className="rk-dna-button" onClick={() => tryChange()}><Plus aria-hidden="true" /><span>Try a change</span></button>}
           {troubled.length > 0 && <button type="button" className="rk-cta rk-ws-btn" onClick={copy}>{isCopied ? <Check aria-hidden="true" /> : <ClipboardList aria-hidden="true" />}<span>{isCopied ? 'Copied' : 'Copy fix list'}</span></button>}
           <div className="rk-dna-segment rk-rehearsal-views" role="group" aria-label="View">
@@ -203,6 +210,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
         </div>
       </header>
       {notice}
+      {active && rollback !== null && <RollbackDialog film={film} initial={rollback} onClose={() => setRollback(null)} />}
       <div ref={body} className="rk-rehearsal-body" data-view={view} onPointerMove={(event) => { mouse.current = `${event.clientX} ${event.clientY}`; }}>
         <Stage stage={stage} places={places} near={near} selected={picked?.uid} chosen={chosen} onSelect={select} onHover={hover}>
           {position ? <Caption key={cut.at} changes={stage.changes} mark={mark} isBlank={isBlank && cut.at === last} />

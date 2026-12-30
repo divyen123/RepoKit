@@ -143,6 +143,17 @@ export function withoutRollbacks(sql) {
   }).join('\n');
 }
 
+/** The reverse half of a Goose, sql-migrate or dbmate migration. */
+export function rollbackSection(sql) {
+  let down = false;
+  return String(sql || '').split(/\r?\n/).filter((line) => {
+    if (ROLLBACK_START.test(line)) down = true;
+    else if (ROLLBACK_END.test(line)) down = false;
+    else return down;
+    return false;
+  }).join('\n').trim();
+}
+
 /** `1.down.sql`, `rollback.sql` and Flyway's `U1__name.sql` undo a migration. */
 export const isRollbackFile = (path) => /(?:^|[/._-])(?:down|undo|rollback|revert)\.sql$|(?:^|\/)U\d[\d._]*__[^/]*\.sql$/i.test(path);
 

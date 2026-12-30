@@ -12,6 +12,24 @@
 .rk-rehearsal .rk-ws-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .rk-rehearsal :is(code, .rk-place, .rk-code) { font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, monospace; }
 .rk-rehearsal del { text-decoration-thickness: 1px; }
+.rk-rollback { margin: auto; width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border-strong); border-radius: 14px; padding: 20px; color: var(--text-primary); background: var(--bg-card); font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rk-rollback[open], .rk-rollback-outcome { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.rk-rollback::backdrop { background: rgb(0 0 0 / .48); }
+.rk-rollback header, .rk-rollback-select { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rk-rollback header { justify-content: space-between; }
+.rk-rollback h2 { font-size: 1rem; font-weight: 650; }
+.rk-rollback :is(h3,h4,label,b) { font-weight: 600; }
+.rk-rollback :is(p,li) { color: var(--text-secondary); }
+.rk-rollback summary { cursor: pointer; }
+.rk-rollback pre, .rk-rollback textarea { width: 100%; margin-top: 6px; padding: 10px; max-height: 230px; overflow: auto; border: 1px solid var(--border-strong); background: var(--bg-panel); border-radius: 7px; white-space: pre-wrap; font: 12px/1.6 ui-monospace, Consolas, monospace; }
+.rk-rollback textarea { display: block; resize: vertical; }
+.rk-rollback ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.rk-rollback ol li { background: var(--bg-panel); border-radius: 6px; padding: 9px; font-size: .75rem; }
+.rk-rollback ol b { display: block; color: var(--text-primary); }
+.rk-rollback ul { padding-left: 16px; list-style: disc; }
+.rk-rollback [data-tone="stop"] { color: var(--err-text); }
+.rk-rollback [data-tone="warn"] { color: var(--warn-text); }
+.rk-rollback [data-tone="good"] { color: var(--ok-text); }
 
 .rk-rehearsal-summary { min-width: 0; flex: 1 1 18rem; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; text-wrap: pretty; }
 .rk-rehearsal-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }

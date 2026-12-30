@@ -277,6 +277,7 @@ Open a project, then choose **Migration Rehearsal** to play its SQL migrations l
 - **Warnings** show steps that would fail, such as dropping a table that another one points at, or adding a required column without a default to a table that may have rows.
 - **Copy fix list** copies every old name that is still in use as a Markdown checklist with files and line numbers.
 - **Load .sql files** plays migrations from your computer, with or without a project.
+- **Test rollback** compares the schema before a selected migration or draft with the result of applying it and then its rollback. It reads matching `.down.sql` files, folder pairs such as `up.sql` and `down.sql`, matching Flyway undo files, and inline Goose, sql-migrate or dbmate Down sections. For simple changes you can start with the suggested reverse SQL. Paste your own for more complex changes. **Simulate rollback** checks the modeled schema in memory. Review any missing columns, changed definitions and potential data loss. Recreating a dropped column cannot recover the original values.
 
 Migration Rehearsal reads folders of `.sql` files, such as those of Prisma, Drizzle, Supabase, and Flyway, in the order of their numbers. It finds old names in SQL strings, in Prisma and Drizzle code, and in query builders such as those of Supabase and Knex.
 

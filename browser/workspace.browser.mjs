@@ -140,8 +140,28 @@ try {
   await page.getByRole('button', { name: 'Copy fix list' }).click();
   await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /## bikes\.brand was dropped\s+Changed by the draft migration\.\s+- \[ \] `server\/routes\/workshop\.js:\d+`/);
+  const rollback = page.getByRole('dialog', { name: 'Rollback simulation' });
+  const reverse = rollback.getByRole('textbox', { name: 'Rollback SQL' });
+  const simulate = rollback.getByRole('button', { name: 'Simulate rollback' });
+  await page.getByRole('button', { name: 'Test rollback' }).click();
+  assert.equal(await simulate.isDisabled(), true);
+  await reverse.fill('ALTER TABLE bikes ADD COLUMN brand text;');
+  await simulate.click();
+  await rollback.getByText(/Dropping bikes\.brand/).waitFor();
+  await rollback.getByRole('button', { name: 'Close rollback simulation' }).click();
+  await page.getByText('With your change, 5 of 8 screens use names that are gone.').waitFor();
   await page.getByRole('button', { name: 'Discard' }).click();
   await page.getByText('Step 20 of 20', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Test rollback' }).click();
+  await simulate.click();
+  await rollback.getByText('Schema matches', { exact: true }).waitFor();
+  await reverse.fill('ALTER TABLE jobs RENAME TO repairs;');
+  assert.equal(await rollback.getByRole('status').count(), 0);
+  await simulate.click();
+  await rollback.getByText('Incomplete rollback').waitFor();
+  await rollback.getByText('Missing table repair_parts').waitFor();
+  await page.keyboard.press('Escape');
+  await rollback.waitFor({ state: 'hidden' });
 
   // Growth Lab with its example shop: the keys of the slider, a drag over the curves, one route in detail, a fix, the fix list
   await switcher.click();

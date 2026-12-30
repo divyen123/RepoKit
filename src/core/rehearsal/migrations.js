@@ -1,4 +1,4 @@
-import { isRollbackFile } from '../sqlText.js';
+import { isRollbackFile, rollbackSection } from '../sqlText.js';
 
 const TABLE_WORK = /\b(?:create|alter|drop|rename)\s+(?:unlogged\s+)?table\b/i;
 const MIGRATION_FOLDER = /(?:^|[/_-])(?:migrations?|migrate|drizzle|flyway|changelogs?|versions)(?:$|[/_-])/i;
@@ -31,12 +31,24 @@ function compareMigrations(a, b) {
   return rank(a) - rank(b) || compareVersions(a, b) || a.path.localeCompare(b.path, 'en', { numeric: true });
 }
 
+function pairRollback(path, files) {
+  const inline = rollbackSection(files[path].content);
+  if (inline) return { sql: inline, path };
+  const stem = path.replace(/(?:[._-]up)?\.sql$/i, '');
+  const candidates = [stem + '.down.sql', stem + '.rollback.sql', stem + '.undo.sql', stem + '.revert.sql'];
+  if (/[._-]up\.sql$/i.test(path)) candidates.unshift(path.replace(/up\.sql$/i, 'down.sql'));
+  if (/(?:^|\/)(?:up|migration)\.sql$/i.test(path)) candidates.unshift(path.replace(/(?:up|migration)\.sql$/i, 'down.sql'));
+  if (/(?:^|\/)V\d[\d._]*__/i.test(path)) candidates.unshift(path.replace(/(^|\/)V(?=\d[\d._]*__)/i, '$1U'));
+  const paired = candidates.find((name) => typeof files[name]?.content === 'string');
+  return paired ? { sql: rollbackSection(files[paired].content) || files[paired].content, path: paired } : null;
+}
+
 /** Folders that hold SQL migrations, the most likely one first. `files` is a loaded project. */
 export function findMigrationSets(files) {
   const folders = new Map();
   for (const [path, file] of Object.entries(files || {})) {
     if (!/\.sql$/i.test(path) || isRollbackFile(path) || typeof file?.content !== 'string') continue;
-    const migration = { ...describe(path), sql: file.content };
+    const migration = { ...describe(path), sql: file.content, rollback: pairRollback(path, files) };
     if (!folders.has(migration.folder)) folders.set(migration.folder, []);
     folders.get(migration.folder).push(migration);
   }

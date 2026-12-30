@@ -70,6 +70,7 @@ ALTER TABLE invoices RENAME COLUMN amount_due TO amount_cents;
   'db/migrations/0007_drop_colors.sql': `-- Nobody seems to use it.
 ALTER TABLE bikes DROP COLUMN frame_color;
 `,
+  'db/migrations/0007_drop_colors.down.sql': `ALTER TABLE bikes ADD COLUMN frame_color text;`,
   'db/migrations/0008_bring_back_colors.sql': `-- The front desk does use it.
 ALTER TABLE bikes ADD COLUMN frame_color text;
 `,
