@@ -83,7 +83,7 @@ function SuitePanel({ name, active, children }) {
   );
 }
 
-function SchemaHeaderMeta({ liveActive }) {
+function SchemaHeaderMeta({ liveActive, mongo }) {
   const { isConnected } = useSaas();
   const badge = liveActive
     ? 'PostgreSQL · Live Database'
@@ -95,7 +95,7 @@ function SchemaHeaderMeta({ liveActive }) {
       <Database className="h-4 w-4 shrink-0 text-[var(--info-text)]" aria-hidden="true" />
       <span className="truncate text-sm font-semibold text-[var(--text-primary)]">Visual Database Schema</span>
       <span className="hidden shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] md:inline-flex">
-        {badge}
+        {mongo ? 'MongoDB · In your browser' : badge}
       </span>
     </div>
   );
@@ -181,6 +181,7 @@ function WorkspaceShell() {
   const [promptSubView, setPromptSubView] = useState('eval');
   const [promptStats, setPromptStats] = useState(null); // null until they are loaded
   const [dbLiveActive, setDbLiveActive] = useState(false);
+  const [mongoOpen, setMongoOpen] = useState(false);
   const [suiteShellOpen, setSuiteShellOpen] = useState(false);
   const [welcomeStep, setWelcomeStep] = useState('home');
   const [suiteSession, setSuiteSession] = useState(0);
@@ -223,6 +224,7 @@ function WorkspaceShell() {
         // Clearing the project also clears what was imported from it into the suites.
         setSuiteSession((n) => n + 1);
         setDbSchema(null);
+        setMongoOpen(false);
         setHasEdits(false);
         setEnvKeys([]);
         setPromptCheck(null);
@@ -252,6 +254,7 @@ function WorkspaceShell() {
 
   const openSuite = useCallback((suiteId, focus = null) => {
     setMobileNavOpen(false);
+    if (suiteId === 'schema' && focus?.kind === 'column') setMongoOpen(false);
     setSuiteFocus(focus);
     setHandoffOnly(false);
     if (suiteId === 'hub') {
@@ -630,7 +633,7 @@ function WorkspaceShell() {
                   <PromptKeysPopover />
                 </div>
               ) : activeSuite === 'schema' ? (
-                <SchemaHeaderMeta liveActive={dbLiveActive} />
+                <SchemaHeaderMeta liveActive={dbLiveActive} mongo={mongoOpen} />
               ) : activeSuite === 'env' ? (
                 <TeamEnvHeaderMeta />
               ) : LOCAL_SUITES[activeSuite] || FRONTEND_IDS.includes(activeSuite) ? (
@@ -695,6 +698,8 @@ function WorkspaceShell() {
             </SuitePanel>
             <SuitePanel name="Visual Database Schema" active={inSuiteShell && activeSuite === 'schema'}>
               <DbSchemaSuite
+                mongoOpen={mongoOpen}
+                onMongoOpen={setMongoOpen}
                 active={inSuiteShell && activeSuite === 'schema'}
                 focus={activeSuite === 'schema' ? suiteFocus : null}
                 onSchemaChange={setDbSchema}

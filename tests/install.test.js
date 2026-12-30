@@ -188,8 +188,12 @@ describe('the list of files to save', () => {
     const worker = assets.find((file) => /\/exactTokenizer-.*\.js$/.test(file.fileName));
     assert.ok(worker.source.includes(loader.fileName.slice('assets/'.length)));
     assert.ok(assets.some((file) => file.isEntry && file.dynamicImports.includes(loader.fileName)));
+    const mongo = assets.find((file) => file.isDynamicEntry && /\/MongoWorkspace-.*\.js$/.test(file.fileName));
+    const query = assets.find((file) => /\/query\.worker-.*\.js$/.test(file.fileName));
+    assert.ok(files.includes('/' + mongo.fileName) && files.includes('/' + query.fileName));
     const initial = new Set(assets.filter((file) => file.isEntry));
     for (const file of initial) for (const path of file.imports) initial.add(bundle[path]);
+    assert.ok(!initial.has(mongo));
     for (const file of initial) {
       assert.ok(files.includes('/' + file.fileName));
       assert.ok(!file.moduleIds.some((id) => /js-tiktoken|node_modules[\\/]three[\\/]/.test(id)));

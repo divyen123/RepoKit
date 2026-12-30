@@ -366,6 +366,13 @@ try {
   const table = (id) => signedIn.locator(`.react-flow__node[data-id="${id}"]`);
   await signedIn.getByRole('button', { name: 'Introspect' }).click();
   await table('public.acme_clients').waitFor();
+  await signedIn.getByRole('button', { name: 'MongoDB', exact: true }).click();
+  await signedIn.getByRole('button', { name: 'Import JSON' }).waitFor();
+  await table('public.acme_clients').waitFor({ state: 'hidden' });
+  await signedIn.getByRole('button', { name: 'PostgreSQL', exact: true }).click();
+  await table('public.acme_clients').waitFor();
+  await signedIn.getByText('PostgreSQL · Live Database').waitFor();
+  await signedIn.getByRole('combobox', { name: 'Saved PostgreSQL connection' }).getByText(/primary/).waitFor();
   await serverButton.click();
   await signedIn.getByRole('combobox', { name: 'Active SaaS project' }).click();
   await signedIn.getByRole('option', { name: /Side shop/ }).click();

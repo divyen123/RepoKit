@@ -7,7 +7,7 @@ RepoKit is a developer platform with two sides, **Backend** and **Frontend**. **
 1. **Repository Hub** *(100% browser-only, local processing)* — Needs Attention, Context Packer, AGENTS.md Studio, MCP Studio, Repository DNA, Smart Context, AI Readiness, Change Impact, and Agent Handoff Studio.
 2. **LLM Prompt Manager** — Prompt version editor with variable extraction and inline diffs, test-case eval matrix, regex / JSON Valid / JSON Schema evaluators, a Database Check that compares a prompt's JSON Schema with the PostgreSQL table it is saved to (types, enums, `CHECK` rules, lengths, required columns), model comparison charts, and SaaS runner endpoints (`apps/server/src/routes/promptRoutes.js`).
 3. **Team .env** — Cross-environment key matrix with masked-by-default values, missing/risk flags, sanitized `.env.example` export, and SaaS envelope-encrypted vault, RBAC, hash-chained audit logs, atomic one-time share links, and companion CLI (`apps/cli/repokit-env.mjs`).
-4. **Visual Database Schema** — Interactive PostgreSQL ER diagram canvas (`@xyflow/react`) that applies `ALTER` migrations in order, paired with a schema-aware CodeMirror 6 SQL editor, inline column notes, Markdown summary export, and SaaS `information_schema` introspection + hardened read-only SQL query runner (`apps/server/src/routes/schemaRoutes.js`).
+4. **Visual Database Schema** — Explore PostgreSQL tables, edit DDL, save column notes, and run read-only SQL. Switch to MongoDB to inspect sample documents, test queries, and preview migrations in the browser.
 5. **Outage Lab** *(100% browser-only, local processing)* — A live map of the databases, outside services, API routes, and screens of the open project. Switch a part off to see which screens tell the user and which ones hide the failure, down to the line of code.
 6. **Migration Rehearsal** *(100% browser-only, local processing)* — Plays the SQL migrations of the open project like a film. The table diagram changes step by step, and screens that still use an old table or column turn red.
 7. **Growth Lab** *(100% browser-only, local processing)* — Estimates how many rows each API route of the open project reads while its tables grow from 100 rows to a million. Lists without a limit, lookups without an index, and queries in loops turn red, and every suggested fix can be tried out before it is written.
@@ -207,6 +207,19 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 - Add Filesystem, GitHub, Fetch / Docs, or Custom server templates and edit commands, arguments, and environment variable placeholders.
 - Import an existing `mcp.json` for review. The linter checks missing or duplicate names, missing commands, hard-coded secrets, and broad filesystem paths.
 - Preview, copy, or download `mcp.json`, or save it into a connected folder in Chrome or Edge.
+
+## DB Schema
+
+**PostgreSQL** opens by default. The ER diagram applies `ALTER` statements in order. The SQL editor, inline notes, Markdown summary, live introspection and read-only queries stay available when you switch back from MongoDB.
+
+**MongoDB** works in this browser tab. Start with the example shop or use **Import JSON**. Paste a document, an array of documents or JSON Lines, or open a `.json`, `.jsonl` or `.ndjson` file. Choose **Multiple collections** for an object such as `{"users":[{"_id":1}],"orders":[{"userId":1}]}`. Importing replaces the local sample. Reloading clears it.
+
+- **Schema** shows the types and presence of each field across the sample. Expand nested fields, inspect a document, or choose **Needs review** to see missing fields, mixed types, repeated IDs and unmatched references. Possible links come from field names like `userId` and the IDs present in the sample.
+- **Query** accepts a JSON filter such as `{"active":true,"orders":{"$gte":5}}`. Sort, limit or project the results, or select **Aggregate** and try `[{"$group":{"_id":"$plan","count":{"$sum":1}}}]`. **Supported queries** lists the local subset. Mingo runs it in a browser worker with scripts and writes disabled. Results describe the sample and can differ from a live MongoDB server.
+- **Migration** previews one rename, move, removal or type conversion on a copy. Try moving `name` to `profile.fullName`. Review conflicts, compare documents, and select **Query preview** to test the same filter against the preview and original. Missing fields, occupied destinations, blocked paths and invalid conversions leave the document intact. Changes cannot modify `_id` or traverse arrays.
+- **Download JSON** saves the entire preview. With unique string, number or ObjectId IDs, **Export mongosh script** saves proposed updates for changed documents only. The script includes the original sample values to check for changes. Review the file and the target database before enabling writes. RepoKit never executes it.
+
+Use a sample of up to 500 KB, 32 collections, 5,000 documents total, 500 paths per collection and 24 levels of nesting. Use ordinary JSON fields without dots or `$` prefixes. Extended JSON ObjectIds (`$oid`) and ISO string dates (`$date`) are preserved for exact matches and export. Other BSON types and live MongoDB connections are outside this mode.
 
 ## Outage Lab
 

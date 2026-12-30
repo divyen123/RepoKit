@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs && node browser/folders.browser.mjs"
+    "test:browser": "node browser/workspace.browser.mjs && node browser/frontend.browser.mjs && node browser/folders.browser.mjs && node browser/mongo.browser.mjs"
   },
   "dependencies": {
     "@babel/parser": "^8.1.9",
@@ -30,6 +30,7 @@
     "js-tiktoken": "^1.0.21",
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
+    "mingo": "^7.2.8",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

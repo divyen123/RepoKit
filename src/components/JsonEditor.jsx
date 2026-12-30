@@ -1,5 +1,5 @@
 import { StreamLanguage } from '@codemirror/language';
-import CodeEditor from '../../components/CodeEditor.jsx';
+import CodeEditor from './CodeEditor.jsx';
 
 /** JSON in colour, with brackets that close and indent themselves. */
 const json = StreamLanguage.define({

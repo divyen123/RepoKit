@@ -26,7 +26,7 @@ import {
 import PromptEnhancer from './PromptEnhancer.jsx';
 import PromptTableCheck from './PromptTableCheck.jsx';
 
-const JsonEditor = lazy(() => import('./JsonEditor.jsx'));
+const JsonEditor = lazy(() => import('../../components/JsonEditor.jsx'));
 
 const EVALUATOR_OPTIONS = [
   { value: 'json_schema', label: 'JSON Schema' },

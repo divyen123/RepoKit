@@ -19,12 +19,14 @@ import {
   Search,
   Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import GlideSelect from '../../components/GlideSelect.jsx';
 import ImpactLink from '../../components/ImpactLink.jsx';
 import { useSaas } from '../../context/useSaas.js';
 import { apiRequest } from '../../core/apiClient.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
+import { isBinaryExtension, MAX_FILE_BYTES, shouldIgnorePath } from '../../core/ignoreRules.js';
 import {
   autoLayoutTables,
   buildSchemaSummaryMarkdown,
@@ -44,6 +46,7 @@ import { useColumnNotes } from '../../hooks/useColumnNotes.js';
 import TableNode from './TableNode.jsx';
 
 const nodeTypes = { table: TableNode };
+const MongoWorkspace = lazy(() => import('./mongo/MongoWorkspace.jsx'));
 
 function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNodes = [], selectedTableId, connectedSet, onShowColumn }) {
   const visibleIds = new Set(visibleTables.map((t) => t.id));
@@ -68,7 +71,34 @@ function buildNodeList({ visibleTables, autoPositions, manualPositions, prevNode
   });
 }
 
-export default function DbSchemaSuite({ active = true, repoFiles = null, focus = null, onLiveStateChange, onSchemaChange, onShowImpact }) {
+// Keep both workspaces in memory once visited. PostgreSQL drafts, connections and notes stay independent.
+export default function DbSchemaSuite({ active = true, mongoOpen, onMongoOpen, ...props }) {
+  const [visited, setVisited] = useState(false);
+  const switcher = (
+    <div role="group" aria-label="Database type" className="rk-dna-segment shrink-0">
+      <button type="button" aria-pressed={!mongoOpen} onClick={() => onMongoOpen(false)}>PostgreSQL</button>
+      <button type="button" aria-pressed={mongoOpen} onClick={() => { setVisited(true); onMongoOpen(true); }}>MongoDB</button>
+    </div>
+  );
+  return (
+    <>
+      <div hidden={mongoOpen} className="h-full">
+        <PostgresWorkspace {...props} active={active && !mongoOpen} switcher={switcher} />
+      </div>
+      {(visited || mongoOpen) && (
+        <div hidden={!mongoOpen} className="h-full">
+          <ErrorBoundary name="MongoDB" resetKey={mongoOpen} more={switcher}>
+            <Suspense fallback={<p role="status" className="p-4 text-xs">Loading MongoDB tools…</p>}>
+              <MongoWorkspace switcher={switcher} />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      )}
+    </>
+  );
+}
+
+function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, onLiveStateChange, onSchemaChange, onShowImpact }) {
   const { pin } = useFollow();
   const { isConnected, activeProject } = useSaas();
   const projectId = isConnected ? activeProject.id : '';
@@ -280,7 +310,8 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
     if (files.length === 0) return;
     const chunks = [];
     for (const file of files) {
-      if (file.size > 500 * 1024) continue;
+      const path = file.webkitRelativePath || file.name;
+      if (shouldIgnorePath(path) || isBinaryExtension(path) || file.size > MAX_FILE_BYTES) continue;
       chunks.push(`-- ${file.name}\n${await file.text()}`);
     }
     if (chunks.length > 0) {
@@ -395,7 +426,8 @@ export default function DbSchemaSuite({ active = true, repoFiles = null, focus =
       <input ref={fileRef} type="file" multiple accept=".sql,.ddl,.txt" className="hidden" onChange={handleUploadSql} />
 
       <div className="space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-2.5">
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-2 xl:flex-nowrap">
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+          {switcher}
           <LiveDbPanel
             key={openProject}
             inline

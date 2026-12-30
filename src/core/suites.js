@@ -45,7 +45,7 @@ export const SUITES = [
     tone: 'context',
     icon: 'database',
     description:
-      'Explore PostgreSQL tables and foreign keys on an interactive React Flow ER canvas paired with a CodeMirror 6 SQL editor, read-only queries, and inline column notes.',
+      'Explore PostgreSQL tables and foreign keys, run read-only SQL and add notes. Open a MongoDB sample to discover fields, test queries and preview migrations locally.',
   },
   {
     id: 'outage',

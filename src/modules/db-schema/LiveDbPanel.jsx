@@ -54,7 +54,7 @@ export default function LiveDbPanel({
       <div
         className={
           inline
-            ? 'flex min-h-8 min-w-0 grow basis-full items-center text-[11px] text-[var(--text-muted)] xl:basis-0'
+            ? 'flex min-h-8 min-w-0 grow basis-[300px] items-center text-[11px] text-[var(--text-muted)]'
             : 'border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[11px] text-[var(--text-muted)]'
         }
       >
@@ -136,7 +136,7 @@ export default function LiveDbPanel({
     <div
       className={
         inline
-          ? 'flex min-w-0 grow basis-full flex-col gap-1.5 text-xs xl:basis-0'
+          ? 'flex min-w-0 grow basis-[360px] flex-col gap-1.5 text-xs'
           : 'flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2.5 text-xs'
       }
     >

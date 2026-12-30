@@ -263,7 +263,7 @@ export default function WelcomeView({
                   <div className="rk-welcome-message">
                     <h1>Your developer workspace for code, secrets, schemas, and prompts.</h1>
                     <p>
-                      Analyze codebases locally in Repository Hub, manage encrypted <code>.env</code> secrets, explore PostgreSQL schemas, and evaluate LLM prompts in one place.
+                      Analyze codebases locally in Repository Hub, manage encrypted <code>.env</code> secrets, explore PostgreSQL and MongoDB schemas, and evaluate LLM prompts in one place.
                     </p>
                   </div>
                   <div className="rk-welcome-actions">
