@@ -7,7 +7,7 @@ RepoKit is a developer platform with two sides, **Backend** and **Frontend**. **
 1. **Repository Hub** *(100% browser-only, local processing)* — Needs Attention, Context Packer, AGENTS.md Studio, MCP Studio, Repository DNA, Smart Context, AI Readiness, Change Impact, and Agent Handoff Studio.
 2. **LLM Prompt Manager** — Prompt version editor with variable extraction and inline diffs, test-case eval matrix, regex / JSON Valid / JSON Schema evaluators, a Database Check that compares a prompt's JSON Schema with the PostgreSQL table it is saved to (types, enums, `CHECK` rules, lengths, required columns), model comparison charts, and SaaS runner endpoints (`apps/server/src/routes/promptRoutes.js`).
 3. **Team .env** — Cross-environment key matrix with masked-by-default values, missing/risk flags, sanitized `.env.example` export, and SaaS envelope-encrypted vault, RBAC, hash-chained audit logs, atomic one-time share links, and companion CLI (`apps/cli/repokit-env.mjs`).
-4. **Visual Database Schema** — Explore PostgreSQL tables, edit DDL, save column notes, and run read-only SQL. Switch to MongoDB to inspect sample documents, test queries, and preview migrations in the browser.
+4. **Visual Database Schema** — Explore PostgreSQL tables, edit DDL, save column notes, and run read-only SQL. Inspect local samples or live MongoDB collections, run read-only queries and preview migrations in the browser.
 5. **Outage Lab** *(100% browser-only, local processing)* — A live map of the databases, outside services, API routes, and screens of the open project. Switch a part off to see which screens tell the user and which ones hide the failure, down to the line of code.
 6. **Migration Rehearsal** *(100% browser-only, local processing)* — Plays the SQL migrations of the open project like a film. The table diagram changes step by step, and screens that still use an old table or column turn red.
 7. **Growth Lab** *(100% browser-only, local processing)* — Estimates how many rows each API route of the open project reads while its tables grow from 100 rows to a million. Lists without a limit, lookups without an index, and queries in loops turn red, and every suggested fix can be tried out before it is written.
@@ -31,10 +31,12 @@ All seven run 100% in the browser. Each opens with an example, so you can try it
 ```bash
 cd apps/server
 cp .env.example .env            # set MASTER_KEK_BASE64 (32 bytes base64)
-docker compose up -d postgres   # initializes schema from src/db/sql/0001_init.sql
-npm install && npm test && npm run dev
+docker compose up -d --wait postgres
+npm ci
+node --env-file-if-exists=.env src/db/setup.js  # also upgrades existing databases
+npm test && npm run dev
 
-# Companion CLI for Team .env pulls (writes 0600 atomically)
+# In a second terminal at the repository root, run the Team .env CLI (writes 0600 atomically)
 REPOKIT_TOKEN=rk_pat_... REPOKIT_API_URL=http://127.0.0.1:3001 node apps/cli/repokit-env.mjs pull --env development --out .env
 ```
 
@@ -212,14 +214,26 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 
 **PostgreSQL** opens by default. The ER diagram applies `ALTER` statements in order. The SQL editor, inline notes, Markdown summary, live introspection and read-only queries stay available when you switch back from MongoDB.
 
-**MongoDB** works in this browser tab. Start with the example shop or use **Import JSON**. Paste a document, an array of documents or JSON Lines, or open a `.json`, `.jsonl` or `.ndjson` file. Choose **Multiple collections** for an object such as `{"users":[{"_id":1}],"orders":[{"userId":1}]}`. Importing replaces the local sample. Reloading clears it.
+### Local MongoDB samples
+
+Choose **MongoDB** to start with the example shop or use **Import JSON**. Paste a document, an array of documents or JSON Lines, or open a `.json`, `.jsonl` or `.ndjson` file. Choose **Multiple collections** for an object such as `{"users":[{"_id":1}],"orders":[{"userId":1}]}`. Importing replaces the local sample. The sample stays in this browser tab until you reload.
 
 - **Schema** shows the types and presence of each field across the sample. Expand nested fields, inspect a document, or choose **Needs review** to see missing fields, mixed types, repeated IDs and unmatched references. Possible links come from field names like `userId` and the IDs present in the sample.
 - **Query** accepts a JSON filter such as `{"active":true,"orders":{"$gte":5}}`. Sort, limit or project the results, or select **Aggregate** and try `[{"$group":{"_id":"$plan","count":{"$sum":1}}}]`. **Supported queries** lists the local subset. Mingo runs it in a browser worker with scripts and writes disabled. Results describe the sample and can differ from a live MongoDB server.
 - **Migration** previews one rename, move, removal or type conversion on a copy. Try moving `name` to `profile.fullName`. Review conflicts, compare documents, and select **Query preview** to test the same filter against the preview and original. Missing fields, occupied destinations, blocked paths and invalid conversions leave the document intact. Changes cannot modify `_id` or traverse arrays.
 - **Download JSON** saves the entire preview. With unique string, number or ObjectId IDs, **Export mongosh script** saves proposed updates for changed documents only. The script includes the original sample values to check for changes. Review the file and the target database before enabling writes. RepoKit never executes it.
 
-Use a sample of up to 500 KB, 32 collections, 5,000 documents total, 500 paths per collection and 24 levels of nesting. Use ordinary JSON fields without dots or `$` prefixes. Extended JSON ObjectIds (`$oid`) and ISO string dates (`$date`) are preserved for exact matches and export. Other BSON types and live MongoDB connections are outside this mode.
+Use a sample of up to 500 KB, 32 collections, 5,000 documents total, 500 paths per collection and 24 levels of nesting. Use ordinary JSON fields without dots or `$` prefixes. Extended JSON ObjectIds (`$oid`) and ISO string dates (`$date`) are preserved for exact matches and export.
+
+### Live MongoDB connections
+
+1. Run the optional RepoKit server and its database setup above. Render runs setup on startup. Sign in, choose a project and open **DB Schema → MongoDB → Live connection**.
+2. As an owner or admin, enter a connection name and a `mongodb://` or `mongodb+srv://` URI for a **read-only MongoDB user**. Specify one application database in the URI path or **Database name**. Select **Test and save**. The server checks collection access and encrypts the settings with the project's key. Only connection names and IDs appear in the saved list.
+3. Choose a saved connection and select **Connect**. Viewers can list up to 200 collections. Developers, admins and owners can select a collection to read up to 100 documents or 500 KB. Schema discovery stops if a document exceeds the supported sample shape. Use **Refresh** to reload the collection list and sample.
+4. In **Query**, **Live** runs the supported filter or aggregation against the full collection through the server. Results stop at 500 documents or 2 MB. Reads have time limits and aggregation cannot spill to disk. **Sample** and **Preview** run in the browser. **Migration** only previews the sampled documents. A downloaded script contains sample values and starts with writes disabled.
+5. **Disconnect** restores your local sample and draft. Changing projects or signing out clears the live workspace. Owners and admins can remove a saved connection under **Connections** without changing MongoDB.
+
+The RepoKit server needs network access to MongoDB. Remote connections require verified TLS and credentials. Use percent-encoded credentials and `authSource` when the authentication database differs from the default (the selected database for standard URIs, `admin` for SRV). RepoKit tries explicit seeds or matching SRV targets directly. It accepts `replicaSet`, `authMechanism` (SCRAM), and `tls` or `ssl`. It tolerates `appName`, `directConnection`, `retryWrites` and `w` from copied URIs but controls its own connection and read settings. Remove other options. For trusted local development only, `ALLOW_PRIVATE_DB_HOSTS=true` on the server allows a local address such as `mongodb://127.0.0.1:27017/shop`. Keep this setting off on a shared server.
 
 ## Outage Lab
 

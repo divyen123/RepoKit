@@ -95,7 +95,7 @@ function SchemaHeaderMeta({ liveActive, mongo }) {
       <Database className="h-4 w-4 shrink-0 text-[var(--info-text)]" aria-hidden="true" />
       <span className="truncate text-sm font-semibold text-[var(--text-primary)]">Visual Database Schema</span>
       <span className="hidden shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[var(--text-muted)] md:inline-flex">
-        {mongo ? 'MongoDB · In your browser' : badge}
+        {mongo ? 'MongoDB' : badge}
       </span>
     </div>
   );

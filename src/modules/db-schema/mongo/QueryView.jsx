@@ -1,10 +1,11 @@
 import { ArrowDownToLine, ListFilter, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import JsonEditor from '../../../components/JsonEditor.jsx';
+import { apiRequest } from '../../../core/apiClient.js';
 import { downloadTextFile } from '../../../core/download.js';
 import { CopyDocument, DocumentView, Pager } from './Documents.jsx';
 
-function QueryResults({ rows }) {
+function QueryResults({ rows, truncated }) {
   const [page, setPage] = useState(0);
   const pages = Math.ceil(rows.length / 5);
   return (
@@ -17,7 +18,8 @@ function QueryResults({ rows }) {
             onClick={() => downloadTextFile('repokit-results.json', JSON.stringify(rows, null, 2), 'application/json')}><ArrowDownToLine size={16} /></button>
         )}
       </div>
-      {!rows.length && <p className="mg-empty">No results. Try removing a condition.</p>}
+      {truncated && <p className="mg-banner">Results capped at 500 documents or 2 MB. Narrow the query or project fewer fields.</p>}
+      {!rows.length && !truncated && <p className="mg-empty">No results. Try removing a condition.</p>}
       {rows.slice(page * 5, page * 5 + 5).map((row, i) => (
         <div key={page * 5 + i} className="mg-result"><CopyDocument value={row} /><DocumentView value={row} /></div>
       ))}
@@ -27,7 +29,8 @@ function QueryResults({ rows }) {
 
 const pretty = (value) => JSON.stringify(value, null, 2);
 
-export default function QueryView({ documents, field, preview, usePreview, setUsePreview }) {
+export default function QueryView({ documents, field, preview, usePreview, setUsePreview, liveUrl, collectionName }) {
+  const [sample, setSample] = useState(false);
   const [mode, setMode] = useState('filter');
   const [filter, setFilter] = useState(() => ({
     text: field ? pretty({ [field.path]: field.sample?.length > 500 ? { $exists: true } : field.sample ?? { $exists: true } }) : '{}',
@@ -42,13 +45,15 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
   const job = useRef(null);
   const find = mode === 'filter';
   const draft = find ? filter : pipeline;
-  const source = usePreview && preview ? preview : documents;
+  const onServer = !!liveUrl && !sample && !usePreview;
+  const source = onServer ? liveUrl : usePreview && preview ? preview : documents;
   const current = result?.draft === draft && result.source === source ? result : null;
   const change = (key, value) => setFilter((prev) => ({ ...prev, [key]: value }));
 
   useEffect(() => () => job.current?.(), []);
 
   function run() {
+    if (pending) return;
     job.current?.();
     setResult(null);
     setPending(true);
@@ -57,6 +62,14 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
       setPending(false);
       setResult({ ...data, draft, source });
     };
+    const request = find ? { ...filter, mode } : { text: pipeline, mode };
+    if (onServer) {
+      let cancelled = false;
+      job.current = () => { cancelled = true; job.current = null; };
+      apiRequest(liveUrl + '/query', { method: 'POST', body: { collection: collectionName, query: request }, timeoutMs: 20000 })
+        .then((data) => { if (!cancelled) finish(data); }, (err) => { if (!cancelled) finish({ error: err.message }); });
+      return;
+    }
     try {
       const worker = new Worker(new URL('../../../core/mongo/query.worker.js', import.meta.url), { type: 'module' });
       const timer = setTimeout(() => finish({ error: 'Query timed out. Simplify the filter or use fewer documents.' }), 6000);
@@ -65,7 +78,7 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
       worker.onerror = () => finish({ error: 'Could not load the local query engine. Try again.' });
       worker.postMessage({
         documents: source === documents ? documents : preview.rows.map(({ after }) => after),
-        request: find ? { ...filter, mode } : { text: pipeline, mode },
+        request,
       });
     } catch {
       finish({ error: 'This browser could not start the query engine.' });
@@ -80,10 +93,11 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
             <button type="button" aria-pressed={find} onClick={() => setMode('filter')}>Find</button>
             <button type="button" aria-pressed={!find} onClick={() => setMode('pipeline')}>Aggregate</button>
           </div>
-          {preview && (
+          {(preview || liveUrl) && (
             <div className="rk-dna-segment ml-auto" role="group" aria-label="Query data">
-              <button type="button" aria-pressed={!usePreview} onClick={() => setUsePreview(false)}>Original</button>
-              <button type="button" aria-pressed={usePreview} onClick={() => setUsePreview(true)}>Preview</button>
+              {liveUrl && <button type="button" aria-pressed={onServer} onClick={() => { setSample(false); setUsePreview(false); }}>Live</button>}
+              <button type="button" aria-pressed={!usePreview && !onServer} onClick={() => { setSample(true); setUsePreview(false); }}>{liveUrl ? 'Sample' : 'Original'}</button>
+              {preview && <button type="button" aria-pressed={usePreview} onClick={() => setUsePreview(true)}>Preview</button>}
             </div>
           )}
         </div>
@@ -104,7 +118,7 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
         )}
         <div className="mg-line">
           <span>Ctrl / ⌘ + Enter</span>
-          <button type="button" className="rk-cta rk-ws-btn ml-auto" disabled={pending} onClick={run}><Play size={14} />{pending ? 'Running…' : 'Run query'}</button>
+          <button type="button" className="rk-cta rk-ws-btn ml-auto" disabled={pending} onClick={run}><Play size={14} />{pending ? 'Running…' : onServer ? 'Run live query' : 'Run query'}</button>
         </div>
         <details className="mg-help">
           <summary>Supported queries</summary>
@@ -113,9 +127,10 @@ export default function QueryView({ documents, field, preview, usePreview, setUs
         </details>
       </section>
       <section className="mg-inspector" aria-label="Query results">
-        {current?.rows ? <QueryResults rows={current.rows} /> : current?.error ? <p role="alert">{current.error}</p> :
+        {current?.rows ? <QueryResults rows={current.rows} truncated={current.truncated} /> : current?.error ? <p role="alert">{current.error}</p> :
           <div className="mg-empty"><ListFilter size={24} /><h3>{pending ? 'Running query…' : 'Query results'}</h3>
-            <p>{pending ? 'Working in your browser.' : `Run the query to test it against ${usePreview && preview ? 'the migration preview' : 'the original documents'}.`}</p>
+            <p>{onServer ? 'The RepoKit server runs this read-only query against the full collection.' :
+              pending ? 'Working in your browser.' : `Test against ${usePreview ? 'the migration preview' : 'the sample'} in this tab.`}</p>
           </div>}
       </section>
     </div>

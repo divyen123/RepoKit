@@ -4,13 +4,14 @@ import { createDbClient } from './db/client.js';
 import { hideReadablePreviews, registerEnvRoutes } from './routes/envRoutes.js';
 import { registerPromptRoutes } from './routes/promptRoutes.js';
 import { registerSchemaRoutes } from './routes/schemaRoutes.js';
+import { registerMongoRoutes } from './routes/mongoRoutes.js';
 
 const config = loadConfig();
 const { pool, db } = createDbClient(config.databaseUrl);
 const app = await buildServer({
   db,
   config,
-  routeRegistrars: [registerEnvRoutes, registerSchemaRoutes, registerPromptRoutes],
+  routeRegistrars: [registerEnvRoutes, registerSchemaRoutes, registerMongoRoutes, registerPromptRoutes],
 });
 
 const close = async () => {

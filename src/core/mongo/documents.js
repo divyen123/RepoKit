@@ -34,18 +34,19 @@ export function checkFile(file) {
 }
 
 // Reject numbers JSON.parse would silently round and shapes that cannot be addressed by dot paths.
-function inspect(value, fields, path = '', depth = 0) {
+export function inspectDocument(value, fields, path = '', depth = 0) {
   if (depth > 24) throw new Error('Use documents with at most 24 levels of nesting.');
-  if (depth && tagOf(value)) return;
+  // Driver values such as ObjectId, Date and Long are scalar leaves, not subdocuments.
+  if (depth && (tagOf(value) || (isObject(value) && Object.getPrototypeOf(value) !== Object.prototype))) return;
   if (Array.isArray(value)) {
-    for (const item of value) inspect(item, fields, path, depth + 1);
+    for (const item of value) inspectDocument(item, fields, path, depth + 1);
   } else if (isObject(value)) {
     for (const [key, child] of Object.entries(value)) {
       if (!safeKey(key)) throw new Error('Use plain JSON field names without dots, $ prefixes or reserved keys.');
       const next = path ? path + '.' + key : key;
       fields.add(next);
       if (fields.size > 500 || next.length > 256) throw new Error('Use up to 500 field paths per collection, each up to 256 characters.');
-      inspect(child, fields, next, depth + 1);
+      inspectDocument(child, fields, next, depth + 1);
     }
   } else if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
     throw new Error('Use quotes around large numbers to keep their exact digits.');
@@ -83,7 +84,7 @@ export function readCollections(text, name = 'documents', multiple = false) {
     const fields = new Set();
     documents.forEach((doc, i) => {
       if (!isObject(doc)) throw new Error(`Document ${i + 1} in ${collection} must be a JSON object.`);
-      inspect(doc, fields);
+      inspectDocument(doc, fields);
     });
     return { name: collection, documents };
   });

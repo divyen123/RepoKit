@@ -64,6 +64,9 @@ export function createFakeDb({ user, project, tables = [] } = {}) {
         await shortWait();
         return rows(table).filter((row) => passes(row, table, filter)).map((row) => Object.assign(row, changes));
       }),
+      delete: (table) => chain(async ({ where: [filter] }) => {
+        stored.set(table, rows(table).filter((row) => !passes(row, table, filter)));
+      }),
     };
   }
 

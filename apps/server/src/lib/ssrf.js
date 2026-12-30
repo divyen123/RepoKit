@@ -21,12 +21,12 @@ for (const [start, bits] of PRIVATE_IPV4) {
 }
 for (const [start, bits] of PRIVATE_IPV6) privateAddresses.addSubnet(start, bits, 'ipv6');
 
-function isPrivateAddress(ip) {
+export function isPrivateAddress(ip) {
   const [address] = ip.split('%'); // drops the interface name in fe80::1%eth0
   return privateAddresses.check(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');
 }
 
-function lookupPublic(hostname, options, callback) {
+export function lookupPublic(hostname, options, callback) {
   lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err);
     if (addresses.some(({ address }) => isPrivateAddress(address))) return callback(new Error(PRIVATE_ADDRESS_ERROR));

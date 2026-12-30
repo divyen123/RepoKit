@@ -1,5 +1,5 @@
 import { ArrowRight, Download, FileCode, ScanEye } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import GlideSelect from '../../../components/GlideSelect.jsx';
 import { downloadTextFile } from '../../../core/download.js';
 import { migrationScript, previewMigration } from '../../../core/mongo/migration.js';
@@ -42,7 +42,7 @@ function Comparison({ name, preview, onQuery }) {
           <FileCode size={14} />Export mongosh script
         </button>
       </div>
-      <p className="mg-footnote">The JSON includes every document. {canExportScript
+      <p className="mg-footnote">The JSON includes every sampled document. {canExportScript
         ? 'The script contains sample data for changed documents. Review it before enabling writes.'
         : 'Script export requires changes and a unique string, number or ObjectId _id on each document.'}</p>
     </>
@@ -50,6 +50,7 @@ function Comparison({ name, preview, onQuery }) {
 }
 
 export default function MigrationView({ collection, fields, initialField, preview, setPreview, onQuery }) {
+  const fieldsId = useId();
   const available = fields.filter((field) => !field.inArray && field.path.split('.')[0] !== '_id');
   const [action, setAction] = useState('rename');
   const [field, setField] = useState(initialField || available[0]?.path || '');
@@ -80,8 +81,8 @@ export default function MigrationView({ collection, fields, initialField, previe
       <form className="mg-plan" onSubmit={run}>
         <div><span>Operation</span><GlideSelect options={actions} value={action} onChange={change(setAction)} ariaLabel="Migration operation" /></div>
         <label>Source field
-          <input list="mongo-fields" className="mg-input" value={field} onChange={(e) => change(setField)(e.target.value)} placeholder="name" />
-          <datalist id="mongo-fields">{available.map((item) => <option key={item.path} value={item.path} />)}</datalist>
+          <input list={fieldsId} className="mg-input" value={field} onChange={(e) => change(setField)(e.target.value)} placeholder="name" />
+          <datalist id={fieldsId}>{available.map((item) => <option key={item.path} value={item.path} />)}</datalist>
         </label>
         {action === 'rename' && (
           <label>Destination field
@@ -95,7 +96,7 @@ export default function MigrationView({ collection, fields, initialField, previe
       </form>
       {error && <p role="alert">{error}</p>}
       {preview ? <Comparison key={runId} name={collection.name} preview={preview} onQuery={onQuery} /> : (
-        <div className="mg-empty"><ScanEye size={26} /><h3>{collection.documents.length ? 'Compare before and after' : 'This collection is empty'}</h3>
+          <div className="mg-empty"><ScanEye size={26} /><h3>{collection.documents.length ? 'Compare before and after' : 'No documents to preview'}</h3>
           <p>Preview one change on a copy. Documents with missing fields, invalid conversions or occupied destinations stay unchanged.</p>
         </div>
       )}

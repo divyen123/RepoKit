@@ -89,7 +89,7 @@ export default function DbSchemaSuite({ active = true, mongoOpen, onMongoOpen, .
         <div hidden={!mongoOpen} className="h-full">
           <ErrorBoundary name="MongoDB" resetKey={mongoOpen} more={switcher}>
             <Suspense fallback={<p role="status" className="p-4 text-xs">Loading MongoDB tools…</p>}>
-              <MongoWorkspace switcher={switcher} />
+              <MongoWorkspace active={active && mongoOpen} switcher={switcher} />
             </Suspense>
           </ErrorBoundary>
         </div>

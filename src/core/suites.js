@@ -45,7 +45,7 @@ export const SUITES = [
     tone: 'context',
     icon: 'database',
     description:
-      'Explore PostgreSQL tables and foreign keys, run read-only SQL and add notes. Open a MongoDB sample to discover fields, test queries and preview migrations locally.',
+      'Explore PostgreSQL tables and foreign keys, run read-only SQL and add notes. Query live MongoDB collections or local samples and preview migrations in your browser.',
   },
   {
     id: 'outage',
