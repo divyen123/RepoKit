@@ -109,8 +109,31 @@
 .rk-tuner-show { position: relative; display: grid; min-width: 0; min-height: 0; padding: 24px; overflow: auto; background: var(--bg-base); align-content: center; justify-items: center; gap: 18px; }
 .rk-tuner-show[data-full] { padding: 0; overflow: hidden; align-content: stretch; justify-items: stretch; }
 .rk-tuner aside { display: grid; min-width: 0; min-height: 0; padding: 16px 18px 24px; overflow: auto; border-left: 1px solid var(--border-subtle); background: var(--bg-card); align-content: start; gap: 15px; font-size: 0.8rem; }
-.rk-tuner-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.rk-tuner-pair { display: flex; gap: 18px; }
+.rk-tuner[hidden], .rk-tuner > [role="tabpanel"][hidden] { display: none; }
+.rk-tuner-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rk-tuner-chips .rk-dna-button { justify-content: start; padding-inline: 9px; min-height: 34px; font-size: .78rem; }
+.rk-tuner-chips .rk-curve-symbol { flex: none; width: 19px; height: 22px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+.rk-tuner-coordinates, .rk-tuner-center { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rk-tuner-coordinates { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rk-tuner-coordinates label { font-size: .72rem; color: var(--text-muted); }
+.rk-tuner-coordinates input { display: block; margin-top: 3px; width: 100%; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-panel); font-size: .8rem; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.rk-gradient-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rk-gradient-kinds i { width: 19px; height: 19px; border-radius: 5px; flex: none; }
+.rk-tuner-palettes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 3px; }
+.rk-tuner-palettes button { height: 25px; border-radius: 6px; cursor: pointer; }
+.rk-tuner-palettes button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rk-shader-choices .rk-dna-button { flex-direction: column; align-items: stretch; gap: 4px; padding: 5px; text-align: center; }
+.rk-shader-choices i { display: block; height: 32px; border-radius: 4px; background: linear-gradient(155deg, var(--low) 10%, var(--high) 50%, var(--low)); }
+.rk-shader-choices [data-effect="rim"] { background: radial-gradient(circle, var(--low) 7px, var(--high) 13px, var(--low) 14px); }
+.rk-shader-choices [data-effect="ripples"] { background: repeating-radial-gradient(circle, var(--low), var(--high) 4px, var(--low) 9px); }
+.rk-shader-choices [data-effect="aurora"] { background: radial-gradient(ellipse at 20% -55%, transparent 43%, var(--high) 51%, transparent 70%), var(--low); }
+.rk-shader-choices [data-effect="marble"] { background: repeating-radial-gradient(ellipse at 18% 160%, var(--low), var(--high) 6px, var(--high) 9px, var(--low) 11px); }
+.rk-shader-choices [data-effect="halftone"] { background: radial-gradient(circle, var(--high) 2px, var(--low) 2.5px) center / 8px 8px; }
+.rk-shader-choices [data-effect="contours"] { background: repeating-radial-gradient(ellipse at 35% 110%, var(--low) 0 6px, var(--high) 7px, var(--low) 8px); }
+.rk-shader-choices [data-effect="bands"] { background: repeating-linear-gradient(155deg, var(--low) 2px, var(--high) 7px, var(--low) 12px); }
+.rk-shader-choices [data-effect="flare"] { background: repeating-conic-gradient(var(--low), var(--high) 12deg, var(--low) 30deg); }
+.rk-tuner-pair { display: flex; flex-wrap: wrap; gap: 18px; }
+.rk-tuner-pair button { margin-left: auto; }
 .rk-tuner-pair label { display: inline-flex; align-items: center; gap: 7px; }
 .rk-tuner input[type="color"] { width: 34px; height: 26px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-panel); cursor: pointer; }
 .rk-tuner-stops { display: grid; margin-bottom: 8px; gap: 6px; }
@@ -118,9 +141,9 @@
 .rk-tuner-stops input[type="range"] { min-width: 60px; flex: 1; accent-color: var(--accent); }
 .rk-tuner-stops output { min-width: 36px; font-variant-numeric: tabular-nums; text-align: right; }
 .rk-tuner-code { min-width: 0; margin-top: 4px; }
-.rk-tuner-code > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.rk-tuner-code > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .rk-tuner-code > pre { max-height: 340px; padding: 11px 13px; overflow: auto; border-radius: 8px; background: var(--bg-panel); font-size: 0.75rem; line-height: 1.6; tab-size: 2; }
-.rk-curve { width: min(300px, 100%); max-height: 58vh; overflow: visible; touch-action: none; }
+.rk-curve { width: min(300px, 100%, 41vh); overflow: visible; touch-action: none; }
 .rk-curve path { fill: none; }
 .rk-curve-frame { stroke: var(--border-strong); stroke-dasharray: 3 4; }
 .rk-curve-arm { stroke: var(--text-muted); }
@@ -149,4 +172,12 @@
   .rk-tuner-show { min-height: 300px; }
   .rk-tuner-show[data-full] { height: 320px; }
   .rk-model-engine { margin-left: 0; }
+}
+@media (min-width: 861px) and (max-width: 1180px), (max-width: 410px) {
+  .rk-tuner-chips .rk-dna-button { font-size: .74rem; gap: 4px; padding-inline: 5px; }
+  .rk-gradient-kinds i { width: 14px; height: 14px; }
+}
+@media (max-width: 360px) {
+  .rk-tuner-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rk-tuner-center { grid-template-columns: 1fr; }
 }

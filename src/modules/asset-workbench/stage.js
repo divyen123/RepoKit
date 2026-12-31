@@ -75,17 +75,54 @@ export async function openModelStage(canvas) {
   };
 }
 
-/** A shader on a sheet or a ball. `make` gives the colour for the values, and values can be changed while it runs. */
-export async function openShaderStage(canvas, { on, make, values }) {
-  const { renderer, engine } = await openRenderer(canvas), scene = new THREE.Scene(), isBall = on === 'ball', camera = isBall ? new THREE.PerspectiveCamera(40, 1, 0.1, 10) : new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10), shape = isBall ? new THREE.IcosahedronGeometry(1, 12) : new THREE.PlaneGeometry(2, 2), material = new THREE.MeshBasicNodeMaterial();
-  const { uniform } = await import('three/tsl'), live = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, uniform(typeof value === 'string' ? new THREE.Color(value) : value)])), isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  camera.position.z = isBall ? 3.4 : 1; material.colorNode = make(live); scene.add(new THREE.Mesh(shape, material));
-  const draw = () => renderer.render(scene, camera);
+/** One renderer for all presets. Switch the mesh when the shader changes and update uniforms while dragging. */
+export async function openShaderStage(canvas) {
+  const { renderer, engine } = await openRenderer(canvas);
+  const { uniform } = await import('three/tsl');
+  const scene = new THREE.Scene(), isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ball = new THREE.PerspectiveCamera(40, 1, 0.1, 10), plane = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+  ball.position.z = 3.4;
+  plane.position.z = 1;
+  let camera, mesh, current, live;
+  const draw = () => { if (mesh) renderer.render(scene, camera); };
+  function release() {
+    if (!mesh) return;
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    mesh = null;
+  }
   if (!isStill) renderer.setAnimationLoop(draw);
   return {
     engine,
-    resize(width, height) { if (!width || !height) return; renderer.setSize(width, height, false); if (isBall) { camera.aspect = width / height; camera.updateProjectionMatrix(); } draw(); },
-    set(next) { for (const [name, value] of Object.entries(next)) if (typeof value === 'string') live[name].value.set(value); else live[name].value = value; if (isStill) draw(); },
-    close() { renderer.setAnimationLoop(null); shape.dispose(); material.dispose(); renderer.dispose(); },
+    resize(width, height) {
+      if (!width || !height) return;
+      renderer.setSize(width, height, false);
+      ball.aspect = width / height;
+      ball.updateProjectionMatrix();
+      draw();
+    },
+    set({ on, values }, make) {
+      if (make !== current) {
+        release();
+        const sphere = on === 'ball';
+        camera = sphere ? ball : plane;
+        const shape = sphere ? new THREE.IcosahedronGeometry(1, 12) : new THREE.PlaneGeometry(2, 2);
+        live = Object.fromEntries(Object.entries(values).map(([name, value]) =>
+          [name, uniform(typeof value === 'string' ? new THREE.Color(value) : value)]));
+        const material = new THREE.MeshBasicNodeMaterial();
+        material.colorNode = make(live);
+        mesh = new THREE.Mesh(shape, material);
+        scene.add(mesh);
+        current = make;
+      } else {
+        for (const [name, value] of Object.entries(values)) {
+          if (typeof value === 'string') live[name].value.set(value);
+          else live[name].value = value;
+        }
+      }
+      if (isStill) draw();
+    },
+    close() { renderer.setAnimationLoop(null); release(); renderer.dispose(); },
   };
 }

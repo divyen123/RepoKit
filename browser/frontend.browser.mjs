@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { checkTuner } from './tunerChecks.mjs';
 
 // Goes through the seven modules of the Frontend side with their example pages, and does the main job of each.
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -167,9 +168,7 @@ try {
   await files.getByRole('button', { name: /^lighthouse\.glb/ }).click();
   await page.getByText(/Drawn with (?:WebGPU|WebGL 2): 28 draw calls, 10,320 triangles/).waitFor();
   assert.ok((await saved(page.getByRole('button', { name: 'Save lighthouse.glb' }))).text.startsWith('glTF'));
-  await page.getByRole('button', { name: 'Tuner' }).click();
-  await page.getByRole('tab', { name: 'Shader' }).click();
-  await page.getByText(/^Drawn with/).last().waitFor();
+  await checkTuner(page);
 
   // Every module once more in the same visit, with everything still open in it. Leaving one and coming back once made the window blank.
   for (const id of ['ui-check', 'layout-debugger', 'page-builder', 'overflow-scanner', 'bug-reporter', 'network-chaos', 'schema', 'asset-workbench', 'layout-debugger', 'ui-check']) {

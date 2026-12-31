@@ -377,7 +377,8 @@ RepoKit masks recognized secrets in the prompt. Keep sensitive details out of yo
 - Pictures become WebP, AVIF, JPEG, or PNG. **As small as it can be** looks for the lowest quality that still looks the same everywhere.
 - SVG files lose what editors left behind, and their paths get shorter. **Copy as React** gives a component.
 - 3D models show triangles, draw calls, and texture memory, and a budget for a phone or laptop. Their textures shrink, and the geometry stays as it is. Draco, meshopt, and KTX2 models open too.
-- The **Tuner** hands out curves and gradients as CSS, Tailwind, and React, and shaders as TSL, Three.js, and React.
+- In **Tuner**, choose one of 12 easing curves and drag its handles or enter exact control points. Try eight gradient kinds and six palettes, adjust the colour stops, and move the centre or change the repeat count where available. Each of the nine shaders keeps its own colours, size, speed and strength while the workbench stays open.
+- **Copy** or **Export** uses the selected format and current settings. Curves and gradients support CSS, Tailwind JSX and React. Shaders export a Three.js Shading Language (TSL) colour node, a Three.js mesh factory or a React component. Shader code uses Three.js, and the React motion curve uses `motion/react`.
 
 **Limits:** saving changes to code works for React and plain HTML; in Vue and Svelte projects, copy them by hand. In UI Check and Layout Debugger, "wrong" means that something differs from what is around it. That can be on purpose. The limits of the 3D budget are rules of thumb. The live modules were tested in Chrome.
 

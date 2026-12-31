@@ -40,11 +40,12 @@ export default function AssetWorkbenchSuite({ active }) {
           <button type="button" className="rk-dna-button" onClick={() => files.current.click()}><Upload aria-hidden="true" /> Open files</button><button type="button" className="rk-dna-button" onClick={() => folder.current.click()}><FolderOpen aria-hidden="true" /> Open a folder</button>
           <button type="button" className="rk-dna-button" disabled={!done.length} onClick={saveAll}><Archive aria-hidden="true" /> Save all</button>
           <input ref={files} type="file" multiple accept={`${ACCEPT},.bin,.ktx2`} hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} /><input ref={folder} type="file" webkitdirectory="" hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} />
-        </div> : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Move things until they feel right, then copy the code.</span>}
+        </div> : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Adjust a preset, then copy or export the code.</span>}
       </header>
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
-      {view === 'tuner' ? <Tuner /> : (
+      <Tuner shown={view === 'tuner'} active={active} />
+      {view === 'files' && (
         <div className="rk-assets-body">
           <nav aria-label="Files" className="rk-scroll">
             <ul>{assets.map((item) => { const Icon = ICONS[item.kind]; return <li key={item.id}><button type="button" aria-current={item === asset || undefined} title={item.path} onClick={() => { setOpenId(item.id); setPicture(null); }}><Icon aria-hidden="true" /><span><b>{item.name}</b><small>{item.step === 'reading' ? 'opening…' : item.step === 'broken' ? 'can’t be opened' : item.result ? `${sizeText(item.size)} to ${sizeText(item.result.size)}` : sizeText(item.size)}</small></span></button><button type="button" className="rk-ws-icon-btn" aria-label={`Remove ${item.name}`} onClick={() => remove(item.id)}><X aria-hidden="true" /></button></li>; })}</ul>
