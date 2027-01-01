@@ -9,6 +9,7 @@ import { isSkeletonSupported } from '../core/skeleton.js';
 import { formatTokenCount } from '../core/tokenEstimator.js';
 import { useSmartSearch } from '../hooks/useSmartSearch.js';
 import CodePreview from './CodePreview.jsx';
+import DebugError from './DebugError.jsx';
 import SplitWorkspace from './SplitWorkspace.jsx';
 import { AdvancedDisclosure, ModuleHeader } from './WorkspaceUI.jsx';
 import SpringCheck from './SpringCheck.jsx';
@@ -168,6 +169,15 @@ function SmartWorkspace({ analysis }) {
       <div className="min-h-0 flex-1">
         <SplitWorkspace>
           <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+            <div><DebugError analysis={analysis} files={state.files} apply={(draft) => {
+              setTask(draft.task);
+              setHintPaths(draft.paths);
+              setCategory('Bug fixing');
+              setIncludeTests(true);
+              setChecklist('');
+              setHasChecklist(false);
+              setRequest(null);
+            }} /></div>
             <form className="rk-ws-panel space-y-2.5" onSubmit={generate}>
               <label className="rk-handoff-adv-field">
                 <span>Development task</span>

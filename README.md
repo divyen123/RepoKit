@@ -173,6 +173,8 @@ Detection uses static conventions and text patterns. Unusual layouts, unsupporte
 
 ### Smart Context
 
+Choose **Debug from Error** and paste a stack trace. **Find source** looks up the first 30 distinct locations in the open project, including browser, Node and Python traces. Review the nearby lines, imports and related tests. Choose a file for ambiguous matches. **Use as development task** replaces the current task with a debugging prompt you can edit before generating context. The pasted message and log stay out of the prompt. Use original source locations for bundled code.
+
 Open **Smart Context** with a repository loaded. Describe a task, choose a category and dependency depth, and generate recommendations. Recipes fill in generic task settings. Results show matching signals, dependency links, estimated tokens, and source previews. Pin or exclude files to override automatic selection.
 
 The local search worker reuses Repository DNA metadata and builds a lexical index over eligible files. Ranking combines BM25 source matches with path and symbol matches, category signals, and detected structural metadata. Dependency expansion follows known links and related files with a depth limit and duplicate detection. Scores are relative ranking signals, not probabilities.

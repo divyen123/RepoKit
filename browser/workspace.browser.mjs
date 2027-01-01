@@ -259,6 +259,18 @@ try {
   await page.getByLabel('Development task').fill('storage tasks');
   await page.getByRole('button', { name: 'Generate Context' }).click();
   await page.getByRole('tabpanel').getByText(/src\/utils\/storage\.js/).first().waitFor();
+  await page.getByRole('button', { name: 'Debug from Error' }).click();
+  const debug = page.getByRole('dialog', { name: 'Debug from Error' });
+  await debug.getByLabel('Paste a stack trace').fill('TypeError: private message\n    at loadTasks (http://localhost:3000/src/utils/storage.js?t=328:6:10)');
+  await debug.getByRole('button', { name: 'Find source' }).click();
+  await debug.getByText('1 of 1 frames matched').waitFor();
+  await debug.locator('pre').getByText(/localStorage.getItem/).waitFor();
+  await debug.getByRole('button', { name: 'Use as development task' }).click();
+  const debugTask = await page.getByLabel('Development task').inputValue();
+  assert.match(debugTask, /src\/utils\/storage\.js:6:10 near loadTasks/);
+  assert.doesNotMatch(debugTask, /private message|localhost/);
+  await page.getByRole('button', { name: 'Generate Context' }).click();
+  await page.getByText(/Recommended Files \([1-9]/).waitFor();
 
   // 6. AGENTS.md Studio (auto draft + Rendered/Raw preview)
   await nav.getByRole('tab', { name: 'AGENTS.md Studio' }).click();
