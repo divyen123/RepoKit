@@ -4,9 +4,11 @@ import { CURVES, curveAt, curveCode, SHADER_VALUES, SHADERS, shaderCode } from '
 import GradientTuner from './GradientTuner.jsx';
 import { Code, Range } from './TunerControls.jsx';
 import { SURFACES } from '../../core/assets/surfaces.js';
+import { MOTION_PRESETS } from '../../core/assets/motion/timeline.js';
 
 const ShaderStage = lazy(() => import('./ShaderStage.jsx'));
 const SurfaceTuner = lazy(() => import('./SurfaceTuner.jsx'));
+const MotionDesigner = lazy(() => import('./motion/MotionDesigner.jsx'));
 const sources = import.meta.glob('../../shaders/*.js', { eager: true, query: '?raw', import: 'default' });
 const SIDE = 200, LOW = -0.6, HIGH = 1.6;
 const yOf = (value) => (HIGH - value) / (HIGH - LOW) * SIDE * 1.4, round = (value) => Math.round(value * 100) / 100;
@@ -27,8 +29,8 @@ function Coordinate({ label, value, onChange }) {
   );
 }
 
-function Curve() {
-  const [points, setPoints] = useState(CURVES[0][1]), [duration, setDuration] = useState(500), [round_, setRound] = useState(0), sheet = useRef(null), curve = `cubic-bezier(${points.join(', ')})`;
+function Curve({ points, setPoints, useInMotion }) {
+  const [duration, setDuration] = useState(500), [round_, setRound] = useState(0), sheet = useRef(null), curve = `cubic-bezier(${points.join(', ')})`;
   const put = (i, x, y) => setPoints((old) => old.map((value, at) => (at === i * 2 ? round(Math.min(1, Math.max(0, x))) : at === i * 2 + 1 ? round(Math.min(HIGH, Math.max(LOW, y))) : value)));
   const drag = (i) => (event) => { if (!event.buttons) return; const box = sheet.current.getBoundingClientRect(); put(i, (event.clientX - box.left) / box.width, HIGH - (event.clientY - box.top) / box.height * (HIGH - LOW)); };
   const step = (i) => (event) => { const by = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, 0.02], ArrowDown: [0, -0.02] }[event.key]; if (by) { event.preventDefault(); put(i, points[i * 2] + by[0], points[i * 2 + 1] + by[1]); } };
@@ -69,6 +71,7 @@ function Curve() {
           </div>
         </fieldset>
         <Range name="Time" min={100} max={2000} step={50} value={duration} unit=" ms" onChange={setDuration} />
+        <button type="button" className="rk-dna-button" onClick={useInMotion}>Use easing in Motion</button>
         <Code id="curve" list={curveCode({ points, duration })} />
       </aside>
     </>
@@ -116,9 +119,15 @@ function Shader({ active }) {
   );
 }
 
-const TABS = [['curve', 'Curve', Curve], ['gradient', 'Gradient', GradientTuner], ['shader', 'Shader', Shader], ...Object.entries(SURFACES)];
+const TABS = [['curve', 'Curve', Curve], ['gradient', 'Gradient', GradientTuner], ['shader', 'Shader', Shader], ...Object.entries(SURFACES), ['motion', 'Motion']];
 /** Retain edits when switching tools. Only the visible shader needs a renderer. */
-export default function Tuner({ shown, active, tab, select, surface, changeSurface, apply }) {
+export default function Tuner({ shown, active, tab, select, drafts, changeSurface, apply }) {
+  const [points, setPoints] = useState(CURVES[0][1]);
+  const motion = drafts.motion || MOTION_PRESETS[0];
+  function useInMotion() {
+    changeSurface('motion', { ...motion, points });
+    select('motion');
+  }
   return (
     <div className="rk-tuner" hidden={!shown}>
       <div className="rk-fe-tabs" role="tablist" aria-label="Tuner">
@@ -129,9 +138,12 @@ export default function Tuner({ shown, active, tab, select, surface, changeSurfa
       </div>
       {TABS.map(([id, , Tool]) => (
         <div key={id} id={`rk-tuner-panel-${id}`} role="tabpanel" aria-labelledby={`rk-tuner-${id}`} hidden={tab !== id}>
-          {Tool ? <Tool active={active && shown && tab === id} /> : shown && tab === id && (
+          {Tool ? <Tool active={active && shown && tab === id} points={points} setPoints={setPoints} useInMotion={useInMotion} /> : shown && tab === id && (
             <Suspense fallback={<p role="status">Opening tuner…</p>}>
-              <SurfaceTuner kind={id} current={surface} change={changeSurface} apply={apply} />
+              {id === 'motion'
+                ? <MotionDesigner motion={motion} active={active} change={(value) => changeSurface(id, value)}
+                  openCurve={() => select('curve')} apply={apply} />
+                : <SurfaceTuner kind={id} current={drafts[id]} change={(value) => changeSurface(id, value)} apply={apply} />}
             </Suspense>
           )}
         </div>

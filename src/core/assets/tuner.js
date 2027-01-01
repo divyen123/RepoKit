@@ -11,6 +11,7 @@ export const CURVES = [
 
 export function tunerFile(id, format) {
   if (format === 'CSS') return `${id}.css`;
+  if (format === 'HTML') return `${id}.html`;
   const extension = { Tailwind: 'jsx', React: 'jsx', TSL: 'js', 'Three.js': 'js' }[format];
   return `${id}-${format === 'Three.js' ? 'three' : format.toLowerCase()}.${extension}`;
 }

@@ -3,6 +3,7 @@ import { scopeFor, settings, stateLabels } from './design.js';
 import { layout } from './layouts.js';
 import { borderGlow, glassFilter, shadowCss, surfaceFill, surfaceInk } from '../surfaces.js';
 import { borderRules } from '../surfaceCode.js';
+import { motionCss } from '../motion/styles.js';
 
 const pseudo = {
   hover: ':hover:not(:focus-within,:active)',
@@ -51,6 +52,7 @@ function surfaceRules(design, name, key) {
       return pseudo[state] ? [explicit, `[data-state="default"]${pseudo[state]}`] : [explicit];
     });
     const when = states.length === STATES.length ? '' : `:is(${matches.join(', ')})`;
+    if (key === 'motionEffect') return motionCss(effect, '&' + when, `${name}-sequence-${i}`, { component: true, back: 'data-back-' + states[0] });
     const target = '&' + when + (tip ? ' .bubble' : '');
     if (key === 'glassEffect') {
       const filter = glassFilter(effect);
@@ -80,7 +82,7 @@ function stateRules(design, name) {
   return rules.filter(Boolean).join('\n');
 }
 
-export function componentCss(design, name = scopeFor(design), tailwind = false) {
+export function componentCss(design, name = scopeFor(design), tailwind = false, animate = true) {
   const { type, variant } = design;
   const chip = type === 'badge' || type === 'button', basis = chip ? 'inline-flex' : 'grid';
   return `${stateRules(design, name)}
@@ -124,6 +126,7 @@ ${design.base.detail != null ? '& .detail { display: block; font-size: .93em; fo
 ${layout(type, variant, design.base, name)}
 ${surfaceRules(design, name, 'glassEffect')}
 ${surfaceRules(design, name, 'borderEffect')}
+${animate ? surfaceRules(design, name, 'motionEffect') : ''}
 @media (prefers-reduced-motion: reduce) {
   &, & *, & *::before, & *::after { animation: none !important; transition: none !important; }
 }`.replaceAll('&', '.' + name).replace(/\n\n+/g, '\n');

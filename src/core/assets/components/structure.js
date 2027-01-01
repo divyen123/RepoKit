@@ -1,5 +1,5 @@
-import { ICONS } from './catalog.js';
-import { lines, stateLabels, tabEntries } from './design.js';
+import { ICONS, STATES } from './catalog.js';
+import { lines, settings, stateLabels, tabEntries } from './design.js';
 
 // Only the definitions below create elements, attributes and events. Editor content is always a text node or a value.
 const el = (tag, part, children = [], attrs = {}) => ({ tag, part, children: [children].flat().filter((item) => item != null), attrs });
@@ -105,6 +105,14 @@ const builders = {
 
 export function structure(design) {
   const root = builders[design.type](design, caption(design));
+  const seen = new Set();
+  for (const state of STATES) {
+    const motion = settings(design, state).motionEffect;
+    if (motion?.kind === 'flip' && !seen.has(motion)) {
+      root.attrs['data-back-' + state] = motion.back;
+      seen.add(motion);
+    }
+  }
   root.attrs = {
     ...root.attrs, 'data-state': bind('state'), 'aria-busy': bind('busy'), 'aria-disabled': bind('blocked'),
     ...(design.type === 'accordion' && { inert: bind('blocked') }),

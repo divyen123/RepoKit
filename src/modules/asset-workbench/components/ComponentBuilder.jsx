@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { PRESETS, STATES, title, TYPES } from '../../../core/assets/components/catalog.js';
-import { designFor, resetState, updateDesign } from '../../../core/assets/components/design.js';
+import { designFor, resetState, settings, updateDesign } from '../../../core/assets/components/design.js';
 import Properties from './Properties.jsx';
 import Preview from './Preview.jsx';
 import ApplyEffect from './ApplyEffect.jsx';
@@ -66,6 +66,8 @@ function Presets({ selected, drafts, select }) {
 
 function Example({ design, state, running }) {
   const [clicks, setClicks] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const animation = settings(design, state).motionEffect;
   const { base, type } = design;
   const help = {
     button: 'Click to test the action', input: 'Type to test the field', toggle: 'Click the switch to try it',
@@ -76,8 +78,9 @@ function Example({ design, state, running }) {
   return (
     <>
       <div className="rk-cb-surface">
-        <Preview design={design} state={state} onAction={() => setClicks((n) => n + 1)} running={running} />
+        <Preview design={design} state={state} exiting={exiting} onAction={() => setClicks((n) => n + 1)} running={running} />
       </div>
+      {animation?.trigger === 'exit' && <button type="button" className="rk-dna-button" onClick={() => setExiting(!exiting)}>{exiting ? 'Show component' : 'Preview exit'}</button>}
       <small role="status">{['disabled', 'loading'].includes(state) ? 'Interaction locked in this state'
         : clicks ? `${base.action || base.label} · Clicked ${clicks}${clicks === 1 ? ' time' : ' times'}` : help[type]}</small>
     </>

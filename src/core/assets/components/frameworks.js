@@ -1,6 +1,7 @@
 import { STATES } from './catalog.js';
 import { componentName, hasAction } from './design.js';
 import { literal } from './markup.js';
+import { listenerCode, motionTriggers } from '../motion/bindings.js';
 
 function indent(text, count) {
   return text.split('\n').map((line) => line && ' '.repeat(count) + line).join('\n');
@@ -31,6 +32,8 @@ function show(event${ts ? ': SyntheticEvent<HTMLButtonElement>' : ''}) {
 
 function nativeScript(design) {
   const { type, base } = design;
+  const triggers = motionTriggers(design), listeners = listenerCode(triggers);
+  const dismiss = listeners ? 'stopMotion(); root.remove();' : 'root.remove();';
   const code = {
     tabs: `const tabs = root.querySelectorAll('[role="tab"]');
 const panels = root.querySelectorAll('[role="tabpanel"]');
@@ -49,17 +52,21 @@ trigger.addEventListener('keydown', escape);
 trigger.addEventListener('focus', show);
 trigger.addEventListener('pointerenter', show);`,
     toast: `root.querySelector('.dismiss').addEventListener('click', () => {
-  ${base.seconds ? 'clearTimeout(timer);\n  ' : ''}root.remove();
+  ${base.seconds ? 'clearTimeout(timer);\n  ' : ''}${dismiss}
 });`,
   }[type];
   return `const root = document.currentScript.previousElementSibling;${base.seconds ? '\nlet timer;' : ''}
+${listeners ? listeners + '\nconst stopMotion = bindMotion(root);' : ''}
+${triggers.has('exit') ? `document.querySelector('[data-preview-exit]').addEventListener('click', () => {
+  root.dataset.exiting = String(root.dataset.exiting !== 'true');
+});` : ''}
 function updateState() {
   const state = root.dataset.state;
   const blocked = state === 'loading' || state === 'disabled';
   root.setAttribute('aria-disabled', String(blocked));
   root.setAttribute('aria-busy', String(state === 'loading'));${base.seconds ? `
   clearTimeout(timer);
-  if (!blocked) timer = setTimeout(() => root.remove(), ${base.seconds * 1000});` : ''}
+  if (!blocked) timer = setTimeout(() => { ${dismiss} }, ${base.seconds * 1000});` : ''}
   root.querySelectorAll('input, button').forEach(el => { el.disabled = blocked; });${type === 'button' ? '\n  root.disabled = blocked;' : ''}${type === 'accordion' ? '\n  root.inert = blocked;' : ''}${type === 'input' ? "\n  root.querySelector('input').setAttribute('aria-invalid', String(state === 'error'));" : ''}
 }
 updateState();
@@ -84,6 +91,7 @@ ${css}
 </style>
 </head>
 <body>
+${motionTriggers(design).has('exit') ? '<button type="button" data-preview-exit>Toggle exit</button>' : ''}
 ${markup}
 <script>
 (() => {
@@ -100,8 +108,10 @@ const propsFor = ({ base }) => Object.fromEntries(Object.entries({
 
 export function reactFile(design, markup, css, ts) {
   const { type, base } = design, props = propsFor(design);
+  const triggers = motionTriggers(design), listeners = listenerCode(triggers, ts);
   const toast = type === 'toast', tabs = type === 'tabs', tip = type === 'tooltip';
   const imports = [
+    ...(listeners ? ['useCallback'] : []),
     ...(ts && base.fieldName != null ? ['type ChangeEventHandler'] : []),
     ...((tabs || tip) ? ['useId'] : []), ...((tabs || toast) ? ['useState'] : []),
     ...(toast && base.seconds ? ['useEffect'] : []),
@@ -109,12 +119,14 @@ export function reactFile(design, markup, css, ts) {
   ];
   const types = Object.keys(props).map((key) => `  ${key}?: ${key === 'state' ? STATES.map(literal).join(' | ') : 'string'};`);
   const params = Object.entries(props).map(([key, value]) => `${key} = ${literal(value)}`);
+  if (triggers.has('exit')) { params.push('exiting = false'); types.push('  exiting?: boolean;'); }
   if (hasAction(design)) { params.push('onAction'); types.push('  onAction?: () => void;'); }
   if (base.fieldName != null) {
     params.push('onChange');
     types.push('  onChange?: ChangeEventHandler<HTMLInputElement>;');
   }
   const setup = [
+    listeners && `const motionRef = useCallback((node${ts ? ': HTMLElement | null' : ''}) => node ? bindMotion(node) : undefined, []);`,
     "const blocked = state === 'disabled' || state === 'loading';",
     "const busy = state === 'loading';",
     type === 'input' && "const invalid = state === 'error';",
@@ -133,6 +145,7 @@ export function reactFile(design, markup, css, ts) {
     imports.length && `import { ${imports.join(', ')} } from 'react';`,
     ts && `type Props = {\n${types.join('\n')}\n};`,
     handlers(type, ts),
+    listeners,
     `const styles = \`\n${css}\n\`;`,
     `export function ${componentName(design)}({
 ${indent(params.join(',\n'), 2)}
@@ -150,11 +163,18 @@ ${indent(markup, 6)}
 
 export function vueFile(design, markup, css) {
   const { type, base } = design, toast = type === 'toast', tabs = type === 'tabs', tip = type === 'tooltip';
-  const imports = ['computed', ...((tabs || tip) ? ['useId'] : []), ...((tabs || toast) ? ['ref'] : []), ...(toast && base.seconds ? ['watchEffect'] : [])];
+  const triggers = motionTriggers(design), listeners = listenerCode(triggers);
+  const imports = ['computed', ...((tabs || tip) ? ['useId'] : []), ...((tabs || toast || listeners) ? ['ref'] : []), ...((listeners || (toast && base.seconds)) ? ['watchEffect'] : [])];
   const props = Object.entries(propsFor(design)).map(([key, value]) => `  ${key}: { type: String, default: ${literal(value)} },`);
+  if (triggers.has('exit')) props.push('  exiting: Boolean,');
   const setup = [
     `import { ${imports.join(', ')} } from 'vue';`,
     `const props = defineProps({\n${props.join('\n')}\n});`,
+    listeners,
+    listeners && `const motionRef = ref(null);
+watchEffect((cleanup) => {
+  if (motionRef.value) cleanup(bindMotion(motionRef.value));
+});`,
     hasAction(design) && "const emit = defineEmits(['action']);",
     base.fieldName != null && "const emit = defineEmits(['change']);",
     "const blocked = computed(() => ['disabled', 'loading'].includes(props.state));",

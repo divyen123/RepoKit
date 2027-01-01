@@ -3,6 +3,7 @@ import { componentName, hasAction, scopeFor } from './design.js';
 import { componentCss } from './effects.js';
 import { htmlFile, reactFile, vueFile } from './frameworks.js';
 import { markup } from './markup.js';
+import { motionTriggers } from '../motion/bindings.js';
 
 const extensions = { React: '.jsx', TypeScript: '.tsx', Tailwind: '.tailwind.jsx', Vue: '.vue', HTML: '.html', CSS: '.css' };
 export const FORMATS = Object.keys(extensions);
@@ -60,7 +61,7 @@ Set the state prop in React or Vue, or the data-state attribute in HTML, to any 
 ${STATES.join(', ')}
 
 Loading and disabled lock controls. In React and Vue, override the text with the ${props.join(', ')} ${props.length > 1 ? 'props' : 'prop'}.
-${events}`;
+${events}${motionTriggers(design).has('exit') ? '\nFor an exit animation, set exiting to true in React or Vue, or data-exiting="true" in HTML, before removing the element.\n' : ''}`;
   const files = { 'index.html': demo, [name + '.css']: css, 'README.md': readme };
   if (format !== 'HTML' && format !== 'CSS') files[file] = text;
   return { file, text, usage, files };

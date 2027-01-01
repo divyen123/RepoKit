@@ -1,0 +1,169 @@
+.rk-motion-workspace {
+  display: grid;
+  grid-template-rows: minmax(265px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.rk-motion-stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  grid-template-rows: 1fr;
+  background: radial-gradient(#c6cbdc .9px, transparent 1px) center / 20px 20px, #f5f7fc;
+  --motion-ink: #232945;
+  --motion-paper: #f5f7fc;
+}
+.rk-motion-stage[data-dark="true"] {
+  background: radial-gradient(#333744 .9px, transparent 1px) center / 20px 20px, #141620;
+  --motion-ink: #d6daed;
+  --motion-paper: #141620;
+}
+.rk-motion-stage > header, .rk-motion-row, .rk-motion-time header, .rk-motion-points, .rk-motion-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rk-motion-stage > header {
+  position: absolute;
+  z-index: 1;
+  inset: 14px 17px auto;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.rk-motion-stage h3 { font-weight: 650; font-size: .86rem; color: var(--motion-ink); background: var(--motion-paper); }
+.rk-motion-stage header button { pointer-events: auto; }
+.rk-motion-stage > small {
+  position: absolute;
+  justify-self: center;
+  bottom: 14px;
+  pointer-events: none;
+  color: var(--motion-ink);
+  background: var(--motion-paper);
+  border-radius: 6px;
+  font-size: .76rem;
+  padding: 4px 8px;
+  text-align: center;
+}
+.rk-motion-viewport { overflow: hidden; min-width: 0; min-height: 0; height: 100%; }
+.rk-motion-viewport[data-scroll="true"] { overflow-y: auto; overscroll-behavior: contain; }
+.rk-motion-scene, .rk-motion-lead { display: grid; place-items: center; height: 100%; }
+.rk-motion-hit { display: grid; place-items: center; padding: 28px; max-width: 100%; }
+.rk-motion-subject {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  position: relative;
+  border-radius: 16px;
+  color: white;
+  font-weight: 600;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+.rk-motion-subject > span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 23px;
+  background: linear-gradient(118deg, #6548f5, #913ade);
+  border-radius: inherit;
+  box-shadow: 0 12px 25px -9px #4524e673, inset 0 2px 1px #ffffff38;
+}
+.rk-motion-subject svg { width: 1.22em; height: 1.22em; }
+.rk-motion-subject[data-kind="stagger"] > span { padding: clamp(13px, 2.5vw, 25px); }
+.rk-motion-subject[data-kind="stagger"] > span:nth-child(2) { background: linear-gradient(120deg, #d33781, #ed6f5d); box-shadow: 0 12px 24px -10px #db336576; }
+.rk-motion-subject[data-kind="stagger"] > span:nth-child(3) { background: linear-gradient(120deg, #087d86, #0cb58d); box-shadow: 0 12px 24px -10px #08857960; }
+.rk-motion-subject[data-kind="stagger"] svg, .rk-motion-subject[data-kind="flip"] svg { width: 30px; height: 30px; }
+.rk-motion-subject[data-kind="flip"] > span {
+  width: min(255px, 60vw);
+  display: grid;
+  gap: 3px;
+  padding: 22px;
+  background: radial-gradient(ellipse at 115% 20%, #fdacd8, transparent 56%), linear-gradient(135deg,#5944d8,#8d44d2);
+}
+.rk-motion-subject[data-kind="flip"] strong { margin-top: 18px; font-size: 1.25rem; }
+.rk-motion-subject[data-kind="flip"] small { font-size: .78rem; font-weight: 500; }
+.rk-motion-time { padding: 14px 22px 12px; background: var(--bg-card); border-top: 1px solid var(--border-subtle); }
+.rk-motion-time output { font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rk-motion-time output span { color: var(--text-muted); font-weight: 500; }
+.rk-motion-time header button:last-child { margin-left: auto; }
+.rk-motion-time p, .rk-motion-hint { color: var(--text-muted); font-size: .74rem; line-height: 1.5; }
+.rk-motion-tracks {
+  position: relative;
+  margin: 16px 8px 8px;
+  user-select: none;
+  touch-action: none;
+  cursor: crosshair;
+  background: linear-gradient(to right, var(--border-subtle) 1px, transparent 1px) left 0 top 0 / 5% 100%;
+}
+.rk-motion-ruler {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 0 12px;
+  color: var(--text-muted);
+  font-size: .7rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-card);
+}
+.rk-motion-lane { position: relative; height: 36px; background: color-mix(in srgb, var(--bg-panel) 70%, transparent); margin-bottom: 4px; border-radius: 6px; }
+.rk-motion-clip, .rk-motion-echo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+  border: 1px solid var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-card));
+}
+.rk-motion-echo { opacity: .55; border-style: dashed; pointer-events: none; }
+.rk-motion-clip { container-type: inline-size; }
+.rk-motion-move { height: 100%; width: 100%; display: grid; place-items: center; cursor: grab; overflow: hidden; border-radius: inherit; }
+@container (max-width: 150px) { .rk-motion-move span { display: none; } }
+.rk-motion-move:active { cursor: grabbing; }
+.rk-motion-move span { color: var(--accent-text); font-size: .74rem; font-weight: 600; white-space: nowrap; }
+.rk-motion-edge { position: absolute; inset-block: 0; width: min(12px, 30%); cursor: ew-resize; display: grid; place-items: center; }
+.rk-motion-edge::after { content: ""; width: 3px; height: 55%; border-radius: 4px; background: var(--accent); }
+.rk-motion-edge[data-end="start"] { left: 0; }
+.rk-motion-edge[data-end="end"] { right: 0; }
+.rk-motion-cursor { position: absolute; inset-block: 19px 0; width: 2px; pointer-events: none; background: #e34a63; }
+.rk-motion-cursor::before {
+  content: ""; position: absolute; width: 14px; height: 14px; left: -6px; top: -2px; border-radius: 3px;
+  pointer-events: auto; cursor: ew-resize; clip-path: polygon(0 0,100% 0,100% 65%,50% 100%,0 65%); background: #e34a63;
+}
+.rk-motion-keys { position: relative; height: 29px; }
+.rk-motion-diamond { position: absolute; width: 20px; height: 24px; margin-left: -10px; display: grid; place-items: center; cursor: grab; z-index: 1; }
+.rk-motion-diamond::before { content: ""; width: 11px; height: 11px; rotate: 45deg; border: 2px solid var(--accent); background: var(--bg-card); border-radius: 2px; }
+.rk-motion-diamond[data-picked="true"]::before { background: var(--accent); }
+.rk-motion-tracks [role="slider"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rk-motion-options { grid-template-columns: minmax(0, 1fr); }
+.rk-motion-row { justify-content: space-between; }
+.rk-motion-row b { margin-right: auto; }
+.rk-motion-row code { font: .72rem ui-monospace, monospace; color: var(--text-secondary); }
+.rk-motion-settings { border-top: 1px solid var(--border-subtle); padding-top: 13px; display: grid; gap: 10px; min-width: 0; }
+.rk-motion-settings input[type="text"] { display: block; margin-top: 4px; width: 100%; }
+.rk-motion-points { gap: 5px; }
+.rk-motion-points button { min-height: 25px; padding: 4px 8px; font-size: .74rem; }
+.rk-motion-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rk-motion-pair label { font-size: .77rem; color: var(--text-secondary); font-weight: 600; }
+.rk-motion-pair select { display: block; margin-top: 4px; width: 100%; }
+.rk-motion-slider { display: grid; gap: 10px; align-items: center; grid-template-columns: 74px minmax(64px, 1fr) 60px; color: var(--text-secondary); font-size: .77rem; font-weight: 550; }
+.rk-motion-slider input { accent-color: var(--accent); min-width: 0; width: 100%; }
+.rk-motion-slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-motion-check { accent-color: var(--accent); font-size: .78rem; }
+@media (max-width: 1180px) {
+  .rk-motion-presets button { white-space: normal; line-height: 1.2; }
+}
+@media (max-width: 860px) {
+  .rk-motion-workspace { grid-template-rows: 315px auto; overflow: visible; }
+  .rk-motion-time { padding: 10px 13px; }
+}
+@media (max-width: 460px) {
+  .rk-motion-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rk-motion-time header { gap: 5px; }
+  .rk-motion-time header button { font-size: .73rem; padding-inline: 7px; }
+  .rk-motion-time output { font-size: .72rem; }
+  .rk-motion-ruler { font-size: .64rem; }
+}

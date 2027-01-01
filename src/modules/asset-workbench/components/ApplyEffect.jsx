@@ -9,7 +9,7 @@ export default function ApplyEffect({ effect, selected, drafts, state, cancel, s
   const dialog = useRef(null);
   const [preset, setPreset] = useState(selected), [target, setTarget] = useState(state);
   const source = drafts[preset.id] || designFor(preset);
-  const key = effect.kind + 'Effect', name = SURFACES[effect.kind];
+  const key = effect.kind + 'Effect', name = effect.kind === 'motion' ? 'Motion' : SURFACES[effect.kind];
   const [match, setMatch] = useState(null);
   const fill = effect.kind === 'background' || effect.kind === 'glass';
   const current = settings(source, target), existing = current[key];
@@ -42,10 +42,11 @@ export default function ApplyEffect({ effect, selected, drafts, state, cancel, s
         </select>
       </label>
       <div className="rk-cb-try" inert aria-hidden="true">
-        <Preview key={preset.id} design={next} state={target} running={false} scopePrefix="kit-try-" />
+        <Preview key={preset.id + target} design={next} state={target} running={false} scopePrefix="kit-try-" />
       </div>
       {fill && <label className="rk-cb-check"><input type="checkbox" checked={match ?? current.matchText !== false}
         onChange={(e) => setMatch(e.target.checked)} /> Adjust text contrast for this fill</label>}
+      {effect.kind === 'motion' && <p>Try the {effect.value.label} animation in the interactive preview after applying.</p>}
       <p>{existing ? `This replaces the current ${name.toLowerCase()} effect. ` : ''}
         {target === 'default' ? 'Other states inherit this effect unless you override it.' : `Only ${title(target)} will change.`}</p>
       <footer>

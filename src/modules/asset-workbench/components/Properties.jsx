@@ -155,6 +155,14 @@ export default function Properties({ design, state, update, reset, tune }) {
       </section>
       <section>
         <h4>Motion</h4>
+        <button type="button" className="rk-dna-button" aria-label="Open Motion Designer" onClick={() => tune('motion', current.motionEffect)}>
+          <SlidersHorizontal aria-hidden="true" /> {current.motionEffect ? `Edit ${current.motionEffect.label}` : 'Motion Designer'}
+        </button>
+        {(current.motionEffect || design.overrides[state]?.motionEffect === null) && <div className="rk-cb-pair">
+          {current.motionEffect && <button type="button" className="rk-dna-button" onClick={() => update({ motionEffect: null })}>Remove motion</button>}
+          {!shared && design.overrides[state]?.motionEffect !== undefined &&
+            <button type="button" className="rk-dna-button" onClick={() => update({ motionEffect: undefined })}>Inherit motion</button>}
+        </div>}
         <Choice label="Effect" options={MOTIONS} {...field('motion')} />
         <Slider label="Scale" min={65} max={130} unit="%" {...field('scale')} />
         <Slider label="Duration" min={50} max={2500} step={50} unit="ms" {...field('duration')} />

@@ -1,5 +1,6 @@
 import { bindings } from './design.js';
 import { structure } from './structure.js';
+import { motionTriggers } from '../motion/bindings.js';
 
 // Literal text never becomes an expression or a closing script tag in any of the export formats.
 export const literal = (value) => JSON.stringify(value).replace(/[<>&{}]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -56,6 +57,11 @@ export function markup(design, scope, format) {
       if (extra) classes += ' ' + extra;
     }
     const props = Object.entries({ ...(classes ? { [jsx ? 'className' : 'class']: classes } : {}), ...attrs }).map(attribute).filter(Boolean);
+    if (!html && !indent) {
+      const triggers = motionTriggers(design);
+      if (['pointer', 'scroll', 'click'].some((id) => triggers.has(id))) props.push(vue ? 'ref="motionRef"' : 'ref={motionRef}');
+      if (triggers.has('exit')) props.push(vue ? ':data-exiting="exiting"' : 'data-exiting={exiting}');
+    }
     if (vue && !indent && design.type === 'toast') props.push('v-if="!gone"');
     const head = indent + '<' + [tag, ...props].join(' ');
     if (tag === 'input') return head + (jsx || vue ? ' />' : '>');

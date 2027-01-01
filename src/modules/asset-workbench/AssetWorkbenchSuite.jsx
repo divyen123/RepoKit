@@ -58,8 +58,8 @@ export default function AssetWorkbenchSuite({ active }) {
       </header>
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
-      <Tuner shown={view === 'tuner'} active={active} tab={tab} select={setTab} surface={surfaces[tab]}
-        changeSurface={(value) => setSurfaces((all) => ({ ...all, [tab]: value }))}
+      <Tuner shown={view === 'tuner'} active={active} tab={tab} select={setTab} drafts={surfaces}
+        changeSurface={(kind, value) => setSurfaces((all) => ({ ...all, [kind]: value }))}
         apply={(value) => { setVisited(true); setApplying({ kind: tab, value }); }} />
       {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
         <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)}
