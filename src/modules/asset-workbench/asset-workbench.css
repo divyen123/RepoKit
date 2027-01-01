@@ -4,6 +4,10 @@
 [data-theme="dark"] .rk-assets { --squares: repeating-conic-gradient(#2b3236 0 25%, #353d42 0 50%) 0 0 / 18px 18px; }
 .rk-assets .rk-fe-bar .rk-fe-hint { display: inline-flex; align-items: center; gap: 6px; }
 .rk-assets .rk-fe-bar .rk-fe-hint > svg { width: 14px; height: 14px; }
+@media (max-width: 440px) {
+  .rk-assets .rk-fe-bar > .rk-dna-segment { width: 100%; }
+  .rk-assets .rk-fe-bar > .rk-dna-segment button { flex: auto; padding-inline: 5px; font-size: .76rem; }
+}
 .rk-assets-body { display: grid; min-height: 0; flex: 1; grid-template-columns: 224px minmax(0, 1fr) 340px; }
 .rk-assets-body > nav { overflow: auto; padding: 10px 8px; border-right: 1px solid var(--border-subtle); background: var(--bg-card); }
 .rk-assets-body > nav li { display: flex; align-items: center; }

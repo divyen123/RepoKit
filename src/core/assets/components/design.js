@@ -12,11 +12,17 @@ export function designFor(preset) {
 }
 
 export function settings(design, state) {
-  return { ...design.base, ...defaults[state], ...design.overrides[state] };
+  const status = design.tokens && (state === 'error' || state === 'success') && design.tokens[design.mode].color[state];
+  return { ...design.base, ...defaults[state], ...(status && { accent: status, border: status }), ...design.overrides[state] };
 }
 
 export function updateDesign(design, state, patch) {
-  if (state === 'default') return { ...design, base: { ...design.base, ...patch } };
+  if (state === 'default') {
+    // Explicit edits keep precedence, even if a user picks the original preset value.
+    const manual = { ...design.manual };
+    for (const key of Object.keys(patch)) manual[key] = true;
+    return { ...design, base: { ...design.base, ...patch }, manual };
+  }
   // Null disables an inherited effect. Removing the override restores live inheritance.
   const edits = { ...design.overrides[state], ...patch };
   for (const key of Object.keys(edits)) if (edits[key] === undefined) delete edits[key];

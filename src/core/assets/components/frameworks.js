@@ -2,6 +2,7 @@ import { STATES } from './catalog.js';
 import { componentName, hasAction } from './design.js';
 import { literal } from './markup.js';
 import { listenerCode, motionTriggers } from '../motion/bindings.js';
+import { tokenCss } from '../tokens/export.js';
 
 function indent(text, count) {
   return text.split('\n').map((line) => line && ' '.repeat(count) + line).join('\n');
@@ -80,13 +81,13 @@ ${hasAction(design) ? `root.addEventListener('click', event => {
 
 export function htmlFile(design, markup, css) {
   return `<!doctype html>
-<html lang="en">
+<html lang="en"${design.tokens ? ` data-theme="${design.mode}"` : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${componentName(design)}</title>
 <style>
-body { margin: 0; padding: 20px; min-height: 100vh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: #f5f7fb; }
+${design.tokens ? tokenCss(design.tokens) : ''}body { margin: 0; padding: 20px; min-height: 100vh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: ${design.tokens ? `var(--${design.tokens.prefix}-color-page)` : '#f5f7fb'}; }
 ${css}
 </style>
 </head>

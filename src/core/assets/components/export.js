@@ -4,6 +4,7 @@ import { componentCss } from './effects.js';
 import { htmlFile, reactFile, vueFile } from './frameworks.js';
 import { markup } from './markup.js';
 import { motionTriggers } from '../motion/bindings.js';
+import { tokenCss } from '../tokens/export.js';
 
 const extensions = { React: '.jsx', TypeScript: '.tsx', Tailwind: '.tailwind.jsx', Vue: '.vue', HTML: '.html', CSS: '.css' };
 export const FORMATS = Object.keys(extensions);
@@ -31,7 +32,9 @@ export function componentExport(design, format) {
       : reactFile(design, template, format === 'Tailwind' ? componentCss(design, scope, true) : css, format === 'TypeScript');
   }
 
-  const usage = instructions(format, name, file, scope);
+  const tokens = design.tokens && design.tokens.prefix + '-tokens.css';
+  const usage = instructions(format, name, file, scope) + (tokens
+    ? ` The ${design.mode} colours are built in. Use ${tokens} from the ZIP and set data-theme="light" or "dark" on a parent to switch themes.` : '');
   const props = ['label', 'detail', 'action'].filter((prop) => design.base[prop] != null);
   const events = design.base.fieldName != null
     ? '\nSet the name prop for forms. Listen for change in HTML or Vue, or pass onChange to React.\n'
@@ -63,6 +66,7 @@ ${STATES.join(', ')}
 Loading and disabled lock controls. In React and Vue, override the text with the ${props.join(', ')} ${props.length > 1 ? 'props' : 'prop'}.
 ${events}${motionTriggers(design).has('exit') ? '\nFor an exit animation, set exiting to true in React or Vue, or data-exiting="true" in HTML, before removing the element.\n' : ''}`;
   const files = { 'index.html': demo, [name + '.css']: css, 'README.md': readme };
+  if (tokens) files[tokens] = tokenCss(design.tokens);
   if (format !== 'HTML' && format !== 'CSS') files[file] = text;
   return { file, text, usage, files };
 }

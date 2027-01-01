@@ -5,7 +5,7 @@ import { designFor, settings, updateDesign } from '../../../core/assets/componen
 import { SURFACES } from '../../../core/assets/surfaces.js';
 import Preview from './Preview.jsx';
 
-export default function ApplyEffect({ effect, selected, drafts, state, cancel, save }) {
+export default function ApplyEffect({ effect, selected, drafts, state, cancel, save, resolve }) {
   const dialog = useRef(null);
   const [preset, setPreset] = useState(selected), [target, setTarget] = useState(state);
   const source = drafts[preset.id] || designFor(preset);
@@ -42,7 +42,7 @@ export default function ApplyEffect({ effect, selected, drafts, state, cancel, s
         </select>
       </label>
       <div className="rk-cb-try" inert aria-hidden="true">
-        <Preview key={preset.id + target} design={next} state={target} running={false} scopePrefix="kit-try-" />
+        <Preview key={preset.id + target} design={resolve(next)} state={target} running={false} scopePrefix="kit-try-" />
       </div>
       {fill && <label className="rk-cb-check"><input type="checkbox" checked={match ?? current.matchText !== false}
         onChange={(e) => setMatch(e.target.checked)} /> Adjust text contrast for this fill</label>}

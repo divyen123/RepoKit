@@ -4,6 +4,7 @@ import { layout } from './layouts.js';
 import { borderGlow, glassFilter, shadowCss, surfaceFill, surfaceInk } from '../surfaces.js';
 import { borderRules } from '../surfaceCode.js';
 import { motionCss } from '../motion/styles.js';
+import { linkedValues, reference } from '../tokens/bindings.js';
 
 const pseudo = {
   hover: ':hover:not(:focus-within,:active)',
@@ -16,19 +17,26 @@ const frames = {
   Float: '50% { translate: 0 -6px; }',
 };
 
-function variables(b, name) {
+function variables(b, name, linked) {
   const [r, g, blue] = b.accent.slice(1).match(/../g).map((hex) => Number.parseInt(hex, 16));
   const shadow = b.shadow ? `0 ${Math.ceil(b.shadow / 2)}px ${b.shadow * 1.5}px -${Math.ceil(b.shadow / 3)}px color-mix(in srgb, ${b.accent} 34%, transparent)` : 'none';
   const glow = b.motion === 'Glow' && '0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent)';
   const custom = b.shadowEffect && shadowCss(b.shadowEffect);
-  const shadows = [glow, borderGlow(b.borderEffect), custom || (!glow && shadow !== 'none' && shadow)];
-  const fill = b.gradient ? `linear-gradient(${b.angle}deg, ${b.background}, ${b.end})` : b.background;
+  const outline = borderGlow(b.borderEffect);
+  // A zero-depth token resolves to "none", which cannot be combined with a glow.
+  const depth = outline && !b.shadow ? '' : linked.shadow || (shadow !== 'none' && shadow);
+  const shadows = [glow, outline, custom || (!glow && depth)];
+  const start = linked.background || b.background;
+  const fill = b.gradient ? `linear-gradient(${b.angle}deg, ${start}, ${linked.end || b.end})` : start;
+  const overlay = b.glassEffect || b.backgroundEffect;
   return {
-    'cta-ink': (r * 299 + g * 587 + blue * 114) / 1000 > 145 ? '#101525' : '#ffffff',
-    bg: b.glassEffect || b.backgroundEffect ? surfaceFill(b.backgroundEffect, b.glassEffect) : fill,
-    ink: surfaceInk(b), accent: b.accent, line: b.border, border: b.borderWidth + 'px',
-    radius: b.radius + 'px', pad: b.padding + 'px', size: b.fontSize + 'px', weight: b.weight,
-    duration: b.duration + 'ms', opacity: b.opacity / 100,
+    'cta-ink': linked.cta || ((r * 299 + g * 587 + blue * 114) / 1000 > 145 ? '#101525' : '#ffffff'),
+    bg: overlay ? surfaceFill(b.backgroundEffect, b.glassEffect) : fill,
+    ink: overlay ? surfaceInk(b) : linked.foreground || b.foreground,
+    accent: linked.accent || b.accent, line: linked.border || b.border, border: b.borderWidth + 'px',
+    radius: linked.radius || b.radius + 'px', pad: linked.padding || b.padding + 'px',
+    size: linked.fontSize || b.fontSize + 'px', weight: b.weight,
+    duration: linked.duration || b.duration + 'ms', opacity: b.opacity / 100,
     shadow: shadows.filter(Boolean).join(', ') || 'none',
     transform: `translateY(${b.motion === 'Lift' ? -3 : 0}px) scale(${b.scale / 100 * (b.motion === 'Press' ? 0.95 : 1)})`,
     motion: frames[b.motion] ? `${name}-${b.motion} max(300ms, var(--duration)) ease-in-out ${b.motion === 'Shake' ? '1' : 'infinite'}` : 'none',
@@ -63,10 +71,10 @@ function surfaceRules(design, name, key) {
 }
 
 function stateRules(design, name) {
-  const base = variables(design.base, name), labels = stateLabels(design);
+  const base = variables(design.base, name, linkedValues(design, 'default', design.base)), labels = stateLabels(design);
   const animations = new Set();
   const rules = STATES.map((state) => {
-    const b = settings(design, state), values = variables(b, name);
+    const b = settings(design, state), values = variables(b, name, linkedValues(design, state, b));
     if (frames[b.motion]) animations.add(b.motion);
     const selector = state === 'default' ? '&' : `&[data-state="${state}"]` +
       (pseudo[state] ? `,\n&[data-state="default"]${pseudo[state]}` : '');
@@ -101,7 +109,7 @@ ${tailwind ? '' : `  position: relative;
   border: var(--border) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  font: var(--weight) var(--size)/1.4 system-ui, sans-serif;
+  font: var(--weight) var(--size)/1.4 ${design.tokens ? reference(design.tokens, 'font-body', design.tokens.common.font.body) : 'system-ui, sans-serif'};
   text-align: left;
   overflow-wrap: anywhere;
   opacity: var(--opacity);

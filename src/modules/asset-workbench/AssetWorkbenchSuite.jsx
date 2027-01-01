@@ -47,12 +47,13 @@ export default function AssetWorkbenchSuite({ active }) {
           <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')}>Files</button>
           <button type="button" aria-pressed={view === 'tuner'} onClick={() => setView('tuner')}>Tuner</button>
           <button type="button" aria-pressed={view === 'components'} onClick={() => { setView('components'); setVisited(true); }}>Components</button>
+          <button type="button" aria-pressed={view === 'tokens'} onClick={() => { setView('tokens'); setVisited(true); }}>Tokens</button>
         </div>
         {view === 'files' ? <div className="rk-fe-tools">
           <button type="button" className="rk-dna-button" onClick={() => files.current.click()}><Upload aria-hidden="true" /> Open files</button><button type="button" className="rk-dna-button" onClick={() => folder.current.click()}><FolderOpen aria-hidden="true" /> Open a folder</button>
           <button type="button" className="rk-dna-button" disabled={!done.length} onClick={saveAll}><Archive aria-hidden="true" /> Save all</button>
           <input ref={files} type="file" multiple accept={`${ACCEPT},.bin,.ktx2`} hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} /><input ref={folder} type="file" webkitdirectory="" hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} />
-        </div> : view === 'components' ? (
+        </div> : view === 'components' || view === 'tokens' ? (
           <button type="button" className="rk-cta rk-ws-btn" onClick={() => setExporting(true)}><CodeXml aria-hidden="true" /> Code &amp; export</button>
         ) : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Adjust a preset, then copy or export the code.</span>}
       </header>
@@ -63,6 +64,7 @@ export default function AssetWorkbenchSuite({ active }) {
         apply={(value) => { setVisited(true); setApplying({ kind: tab, value }); }} />
       {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
         <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)}
+          tokensShown={view === 'tokens'} showTokens={() => setView('tokens')} showComponents={() => setView('components')}
           tune={tune} applying={applying} finish={(applied) => { setApplying(null); if (applied) setView('components'); }} />
       </Suspense>}
       {view === 'files' && (

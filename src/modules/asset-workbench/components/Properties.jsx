@@ -31,7 +31,7 @@ function Check({ label, value, edit }) {
   return <label className="rk-cb-check"><input type="checkbox" checked={value} onChange={(event) => edit(event.target.checked)} /> {label}</label>;
 }
 
-function Colour({ label, value, edit }) {
+export function Colour({ label, value, edit }) {
   const [draft, setDraft] = useState(null);
   function change(event) {
     const text = event.target.value;
@@ -109,7 +109,7 @@ function Effects({ current, overrides, update, tune }) {
   );
 }
 
-export default function Properties({ design, state, update, reset, tune }) {
+export default function Properties({ design, state, update, reset, tune, link, showTokens }) {
   const { type, base } = design, current = settings(design, state), shared = state === 'default';
   const customFill = current.glassEffect || current.backgroundEffect;
   const field = (key) => ({ value: current[key], edit: (value) => update({ [key]: value }) });
@@ -126,6 +126,18 @@ export default function Properties({ design, state, update, reset, tune }) {
         <Text label={shared ? 'Label' : 'State label'} {...field('label')} />
         {shared && <Content type={type} b={base} field={field} />}
       </section>
+      {shared && <section>
+        <h4>Design tokens</h4>
+        <div className="rk-cb-pair">
+          <select aria-label="Component theme" className="rk-ws-input" value={design.mode || ''} onChange={(e) => link(e.target.value)}>
+            <option value="">Unlinked</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+          <button type="button" className="rk-dna-button" onClick={showTokens}>Edit tokens</button>
+        </div>
+        {design.mode && <small>Linked to {design.tokens.prefix}. Manual edits override tokens.</small>}
+      </section>}
       <Effects current={current} overrides={design.overrides[state]} update={update} tune={tune} />
       <section>
         <h4>Appearance</h4>
@@ -165,7 +177,7 @@ export default function Properties({ design, state, update, reset, tune }) {
         </div>}
         <Choice label="Effect" options={MOTIONS} {...field('motion')} />
         <Slider label="Scale" min={65} max={130} unit="%" {...field('scale')} />
-        <Slider label="Duration" min={50} max={2500} step={50} unit="ms" {...field('duration')} />
+        <Slider label="Duration" min={50} max={2500} step={design.tokens ? 25 : 50} unit="ms" {...field('duration')} />
       </section>
     </aside>
   );

@@ -2,15 +2,18 @@ import {
   BadgeCheck, Bell, ChartNoAxesColumn, ChevronDown, CircleHelp, Columns3, CreditCard, Image,
   ListCollapse, LoaderCircle, Monitor, Moon, MousePointerClick, RotateCcw, Search, Smartphone, Sun, Tablet, TextCursorInput, ToggleRight,
 } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { PRESETS, STATES, title, TYPES } from '../../../core/assets/components/catalog.js';
 import { designFor, resetState, settings, updateDesign } from '../../../core/assets/components/design.js';
+import { generateTokens, THEMES } from '../../../core/assets/tokens/theme.js';
+import { withTokens } from '../../../core/assets/tokens/bindings.js';
 import Properties from './Properties.jsx';
 import Preview from './Preview.jsx';
 import ApplyEffect from './ApplyEffect.jsx';
 import './builder.css';
 
 const ExportDialog = lazy(() => import('./ExportDialog.jsx'));
+const TokenStudio = lazy(() => import('../tokens/TokenStudio.jsx'));
 const icons = [MousePointerClick, Image, TextCursorInput, ToggleRight, LoaderCircle, BadgeCheck, CircleHelp, ChartNoAxesColumn, Columns3, ListCollapse, CreditCard, Bell];
 const devices = [['Desktop', Monitor], ['Tablet', Tablet], ['Mobile', Smartphone]];
 
@@ -44,7 +47,7 @@ function Library({ type, select, drafts }) {
   );
 }
 
-function Presets({ selected, drafts, select }) {
+function Presets({ selected, drafts, select, resolve }) {
   const items = PRESETS.filter((p) => p.type === selected.type);
   return (
     <section className="rk-cb-presets" aria-label="Presets">
@@ -53,7 +56,7 @@ function Presets({ selected, drafts, select }) {
         const edited = drafts[item.id];
         return (
           <div key={item.id} className="rk-cb-sample" data-picked={selected.id === item.id || undefined} data-type={item.type}>
-            <div inert aria-hidden="true"><div><Preview mini state={item.type === 'tooltip' ? 'hover' : 'default'} design={edited || designFor(item)} /></div></div>
+            <div inert aria-hidden="true"><div><Preview mini state={item.type === 'tooltip' ? 'hover' : 'default'} design={resolve(edited || designFor(item))} /></div></div>
             <button type="button" aria-pressed={item.id === selected.id} onClick={() => select(item)}>
               {edited && <i aria-hidden="true" title="Edited" />} {item.name}
             </button>
@@ -110,10 +113,19 @@ function Canvas({ design, state, running, replay, retry }) {
   );
 }
 
-export default function ComponentBuilder({ shown, active, exporting, close, tune, applying, finish }) {
+export default function ComponentBuilder({ shown, active, exporting, close, tune, applying, finish, tokensShown, showTokens, showComponents }) {
   const [selected, setSelected] = useState(PRESETS[0]), [drafts, setDrafts] = useState({}), [last, setLast] = useState({});
   const [state, setState] = useState('default'), [replay, setReplay] = useState(0);
-  const design = drafts[selected.id] || designFor(selected);
+  const [theme, setTheme] = useState(THEMES[0]), [mode, setMode] = useState('light');
+  const [links, setLinks] = useState({});
+  const tokens = useMemo(() => generateTokens(theme), [theme]);
+  const resolve = (draft) => withTokens(draft, tokens, links[draft.id]);
+  const source = drafts[selected.id] || designFor(selected);
+  const design = resolve(source);
+  function link(value, all = false) {
+    if (all) setLinks(value ? Object.fromEntries(PRESETS.map((item) => [item.id, value])) : {});
+    else setLinks((current) => ({ ...current, [selected.id]: value }));
+  }
   function select(preset, nextState = 'default') {
     setSelected(preset);
     setState(nextState);
@@ -130,12 +142,17 @@ export default function ComponentBuilder({ shown, active, exporting, close, tune
   }
   function reset() {
     if (state === 'default') setDrafts({ ...drafts, [selected.id]: undefined });
-    else setDrafts({ ...drafts, [selected.id]: resetState(design, state) });
+    else setDrafts({ ...drafts, [selected.id]: resetState(source, state) });
     setReplay(replay + 1);
   }
   return <>
+    {tokensShown && <Suspense fallback={<span role="status">Opening design tokens…</span>}>
+      <TokenStudio theme={theme} setTheme={setTheme} mode={mode} setMode={setMode} tokens={tokens}
+        source={source} select={select} links={links} link={link} open={showComponents} />
+      {active && exporting && <ExportDialog tokens={tokens} onClose={close} />}
+    </Suspense>}
     {applying && active && <ApplyEffect effect={applying} selected={selected} drafts={drafts} state={state}
-      cancel={() => finish(false)} save={apply} />}
+      cancel={() => finish(false)} save={apply} resolve={resolve} />}
     <div className="rk-cb" hidden={!shown}>
       <Library type={selected.type} select={select} drafts={last} />
       <div className="rk-cb-main">
@@ -146,9 +163,10 @@ export default function ComponentBuilder({ shown, active, exporting, close, tune
               onClick={() => setState(id)}>{title(id)}</button>
           ))}
         </div>
-        <Presets selected={selected} select={select} drafts={drafts} />
+        <Presets selected={selected} select={select} drafts={drafts} resolve={resolve} />
       </div>
-      <Properties key={`${design.id} ${state}`} design={design} state={state} update={update} reset={reset} tune={tune} />
+      <Properties key={`${design.id} ${state}`} design={design} state={state} update={update} reset={reset} tune={tune}
+        link={link} showTokens={() => { if (design.mode) setMode(design.mode); showTokens(); }} />
       {active && shown && exporting && <Suspense fallback={<span role="status">Preparing export…</span>}><ExportDialog design={design} onClose={close} /></Suspense>}
     </div>
   </>;
