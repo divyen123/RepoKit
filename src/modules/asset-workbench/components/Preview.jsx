@@ -27,10 +27,10 @@ function navigate(event) {
 
 const trigger = (event) => event.currentTarget.parentElement;
 
-export default function Preview({ design, state = 'default', mini = false, onAction, running = true }) {
+export default function Preview({ design, state = 'default', mini = false, onAction, running = true, scopePrefix = 'kit-preview-' }) {
   const id = useId(), [index, setIndex] = useState(0), [gone, setGone] = useState(false);
   const { type, base } = design;
-  const scope = mini ? `kit-mini-${design.id}` : 'kit-preview-' + design.id;
+  const scope = (mini ? 'kit-mini-' : scopePrefix) + design.id;
   const count = type === 'tabs' ? tabEntries(base.items).length : 1;
   const values = bindings(design, state, id, Math.min(index, count - 1));
   const events = {

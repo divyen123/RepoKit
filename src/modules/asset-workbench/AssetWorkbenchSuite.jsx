@@ -27,6 +27,12 @@ async function filesOf(dataTransfer) {
 /** Optimise files, tune visual effects and build interactive UI components in the browser. */
 export default function AssetWorkbenchSuite({ active }) {
   const [visited, setVisited] = useState(false), [exporting, setExporting] = useState(false);
+  const [tab, setTab] = useState('curve'), [surfaces, setSurfaces] = useState({}), [applying, setApplying] = useState(null);
+  function tune(kind, value) {
+    if (value) setSurfaces((all) => ({ ...all, [kind]: value }));
+    setTab(kind);
+    setView('tuner');
+  }
   const { assets, note, add, remove, change, shrink } = useAssets(), [view, setView] = useState('files'), [openId, setOpenId] = useState(null), [picture, setPicture] = useState(null), [isOver, setIsOver] = useState(false), [isExample, setIsExample] = useState(true), started = useRef(false), isOwn = useRef(false), files = useRef(null), folder = useRef(null);
   const take = useCallback(async (list) => { const id = await add(list); if (id) { setOpenId(id); setPicture(null); } }, [add]);
   useEffect(() => { if (!active || started.current) return; started.current = true; import('../../data/assetExamples.js').then(async ({ assetExamples }) => { const examples = await assetExamples(); if (!isOwn.current) await take(examples); }); }, [active, take]);
@@ -52,9 +58,12 @@ export default function AssetWorkbenchSuite({ active }) {
       </header>
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
-      <Tuner shown={view === 'tuner'} active={active} />
+      <Tuner shown={view === 'tuner'} active={active} tab={tab} select={setTab} surface={surfaces[tab]}
+        changeSurface={(value) => setSurfaces((all) => ({ ...all, [tab]: value }))}
+        apply={(value) => { setVisited(true); setApplying({ kind: tab, value }); }} />
       {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
-        <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)} />
+        <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)}
+          tune={tune} applying={applying} finish={(applied) => { setApplying(null); if (applied) setView('components'); }} />
       </Suspense>}
       {view === 'files' && (
         <div className="rk-assets-body">

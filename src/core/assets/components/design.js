@@ -17,7 +17,11 @@ export function settings(design, state) {
 
 export function updateDesign(design, state, patch) {
   if (state === 'default') return { ...design, base: { ...design.base, ...patch } };
-  return { ...design, overrides: { ...design.overrides, [state]: { ...design.overrides[state], ...patch } } };
+  // Null disables an inherited effect. Removing the override restores live inheritance.
+  const edits = { ...design.overrides[state], ...patch };
+  for (const key of Object.keys(edits)) if (edits[key] === undefined) delete edits[key];
+  if (!Object.keys(edits).length) return resetState(design, state);
+  return { ...design, overrides: { ...design.overrides, [state]: edits } };
 }
 
 export function resetState(design, state) {

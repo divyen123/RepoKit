@@ -104,7 +104,11 @@
 
 /* Tuner */
 .rk-tuner { display: flex; min-height: 0; flex: 1; flex-direction: column; }
-.rk-tuner > .rk-fe-tabs { padding-inline: 14px; }
+.rk-tuner > .rk-fe-tabs { padding-inline: 14px; flex-wrap: wrap; }
+@media (max-width: 620px) {
+  .rk-tuner > .rk-fe-tabs { padding-inline: 6px; justify-content: center; }
+  .rk-tuner > .rk-fe-tabs button { flex: 1 0 23%; justify-content: center; padding: 7px 2px; font-size: .75rem; }
+}
 .rk-tuner > [role="tabpanel"] { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 440px; }
 .rk-tuner-show { position: relative; display: grid; min-width: 0; min-height: 0; padding: 24px; overflow: auto; background: var(--bg-base); align-content: center; justify-items: center; gap: 18px; }
 .rk-tuner-show[data-full] { padding: 0; overflow: hidden; align-content: stretch; justify-items: stretch; }

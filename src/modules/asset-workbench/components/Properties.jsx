@@ -1,7 +1,8 @@
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { ICONS, MOTIONS, title } from '../../../core/assets/components/catalog.js';
 import { settings } from '../../../core/assets/components/design.js';
+import { SURFACES, surfaceInk } from '../../../core/assets/surfaces.js';
 
 function Text({ label, value, edit, multiline = false, help }) {
   const Element = multiline ? 'textarea' : 'input';
@@ -84,8 +85,33 @@ function Content({ type, b, field }) {
   );
 }
 
-export default function Properties({ design, state, update, reset }) {
+function Effects({ current, overrides, update, tune }) {
+  return (
+    <section>
+      <h4>Visual effects</h4>
+      <div className="rk-cb-tools">
+        {Object.entries(SURFACES).map(([kind, name]) => {
+          const key = kind + 'Effect', value = current[key];
+          const custom = overrides && Object.hasOwn(overrides, key);
+          return (
+            <div key={kind} data-on={!!value}>
+              <button type="button" onClick={() => tune(kind, value)} aria-label={`Tune ${name}`}>
+                <SlidersHorizontal aria-hidden="true" />{name}
+              </button>
+              {value && <button type="button" title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => update({ [key]: null })}><X /></button>}
+              {custom && <button type="button" aria-label={`Inherit ${name}`} title="Use Default" onClick={() => update({ [key]: undefined })}><RotateCcw /></button>}
+            </div>
+          );
+        })}
+      </div>
+      {(current.glassEffect || current.backgroundEffect) && <small>Remove the fill effects to edit the base background.</small>}
+    </section>
+  );
+}
+
+export default function Properties({ design, state, update, reset, tune }) {
   const { type, base } = design, current = settings(design, state), shared = state === 'default';
+  const customFill = current.glassEffect || current.backgroundEffect;
   const field = (key) => ({ value: current[key], edit: (value) => update({ [key]: value }) });
   return (
     <aside className="rk-cb-props rk-scroll" aria-label="Component properties">
@@ -100,23 +126,26 @@ export default function Properties({ design, state, update, reset }) {
         <Text label={shared ? 'Label' : 'State label'} {...field('label')} />
         {shared && <Content type={type} b={base} field={field} />}
       </section>
+      <Effects current={current} overrides={design.overrides[state]} update={update} tune={tune} />
       <section>
         <h4>Appearance</h4>
         <div className="rk-cb-pair">
-          <Colour label="Background" {...field('background')} />
-          <Colour label="Text" {...field('foreground')} />
+          {!customFill && <Colour label="Background" {...field('background')} />}
+          <Colour label="Text" value={surfaceInk(current)}
+            edit={(foreground) => update({ foreground, ...(customFill && { matchText: false }) })} />
           <Colour label="Accent" {...field('accent')} />
-          <Colour label="Border" {...field('border')} />
+          {!current.borderEffect && <Colour label="Border" {...field('border')} />}
         </div>
-        <Check label="Gradient fill" {...field('gradient')} />
-        {current.gradient && <>
+        {customFill ? <Check label="Adjust text contrast for this fill" value={current.matchText !== false} edit={(matchText) => update({ matchText })} />
+          : <Check label="Gradient fill" {...field('gradient')} />}
+        {!customFill && current.gradient && <>
           <Colour label="End colour" {...field('end')} />
           <Slider label="Angle" max={360} unit="°" {...field('angle')} />
         </>}
-        <Slider label="Radius" max={50} {...field('radius')} />
+        {!current.borderEffect && <Slider label="Radius" max={50} {...field('radius')} />}
         <Slider label="Padding" min={2} max={36} {...field('padding')} />
-        <Slider label="Border width" max={6} {...field('borderWidth')} />
-        <Slider label="Shadow" max={36} {...field('shadow')} />
+        {!current.borderEffect && <Slider label="Border width" max={6} {...field('borderWidth')} />}
+        {!current.shadowEffect && <Slider label="Shadow" max={36} {...field('shadow')} />}
         <Slider label="Opacity" min={10} max={100} unit="%" {...field('opacity')} />
       </section>
       <section>

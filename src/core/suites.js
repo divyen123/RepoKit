@@ -149,7 +149,7 @@ export const SUITES = [
     tone: 'explore',
     icon: 'assets',
     description:
-      'Build and export interactive UI components. Tune curves, gradients and shaders, or make pictures, SVG files and 3D models lighter with a side-by-side preview.',
+      'Build and export interactive UI components. Tune shadows, glass, borders, backgrounds, curves, gradients and shaders. Compare and optimise pictures, SVG files and 3D models.'
   },
 ];
 

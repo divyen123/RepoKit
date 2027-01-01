@@ -3,8 +3,10 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { CURVES, curveAt, curveCode, SHADER_VALUES, SHADERS, shaderCode } from '../../core/assets/tuner.js';
 import GradientTuner from './GradientTuner.jsx';
 import { Code, Range } from './TunerControls.jsx';
+import { SURFACES } from '../../core/assets/surfaces.js';
 
 const ShaderStage = lazy(() => import('./ShaderStage.jsx'));
+const SurfaceTuner = lazy(() => import('./SurfaceTuner.jsx'));
 const sources = import.meta.glob('../../shaders/*.js', { eager: true, query: '?raw', import: 'default' });
 const SIDE = 200, LOW = -0.6, HIGH = 1.6;
 const yOf = (value) => (HIGH - value) / (HIGH - LOW) * SIDE * 1.4, round = (value) => Math.round(value * 100) / 100;
@@ -114,21 +116,24 @@ function Shader({ active }) {
   );
 }
 
-const TABS = [['curve', 'Curve', Curve], ['gradient', 'Gradient', GradientTuner], ['shader', 'Shader', Shader]];
+const TABS = [['curve', 'Curve', Curve], ['gradient', 'Gradient', GradientTuner], ['shader', 'Shader', Shader], ...Object.entries(SURFACES)];
 /** Retain edits when switching tools. Only the visible shader needs a renderer. */
-export default function Tuner({ shown, active }) {
-  const [tab, setTab] = useState('curve');
+export default function Tuner({ shown, active, tab, select, surface, changeSurface, apply }) {
   return (
     <div className="rk-tuner" hidden={!shown}>
       <div className="rk-fe-tabs" role="tablist" aria-label="Tuner">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" id={`rk-tuner-${id}`} aria-selected={id === tab}
-            aria-controls={`rk-tuner-panel-${id}`} onClick={() => setTab(id)}>{label}</button>
+            aria-controls={`rk-tuner-panel-${id}`} onClick={() => select(id)}>{label}</button>
         ))}
       </div>
       {TABS.map(([id, , Tool]) => (
         <div key={id} id={`rk-tuner-panel-${id}`} role="tabpanel" aria-labelledby={`rk-tuner-${id}`} hidden={tab !== id}>
-          <Tool active={active && shown && tab === id} />
+          {Tool ? <Tool active={active && shown && tab === id} /> : shown && tab === id && (
+            <Suspense fallback={<p role="status">Opening tuner…</p>}>
+              <SurfaceTuner kind={id} current={surface} change={changeSurface} apply={apply} />
+            </Suspense>
+          )}
         </div>
       ))}
     </div>

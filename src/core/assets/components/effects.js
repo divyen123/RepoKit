@@ -1,6 +1,8 @@
 import { STATES } from './catalog.js';
 import { scopeFor, settings, stateLabels } from './design.js';
 import { layout } from './layouts.js';
+import { borderGlow, glassFilter, shadowCss, surfaceFill, surfaceInk } from '../surfaces.js';
+import { borderRules } from '../surfaceCode.js';
 
 const pseudo = {
   hover: ':hover:not(:focus-within,:active)',
@@ -16,17 +18,46 @@ const frames = {
 function variables(b, name) {
   const [r, g, blue] = b.accent.slice(1).match(/../g).map((hex) => Number.parseInt(hex, 16));
   const shadow = b.shadow ? `0 ${Math.ceil(b.shadow / 2)}px ${b.shadow * 1.5}px -${Math.ceil(b.shadow / 3)}px color-mix(in srgb, ${b.accent} 34%, transparent)` : 'none';
-  const glow = b.motion === 'Glow';
+  const glow = b.motion === 'Glow' && '0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent)';
+  const custom = b.shadowEffect && shadowCss(b.shadowEffect);
+  const shadows = [glow, borderGlow(b.borderEffect), custom || (!glow && shadow !== 'none' && shadow)];
+  const fill = b.gradient ? `linear-gradient(${b.angle}deg, ${b.background}, ${b.end})` : b.background;
   return {
     'cta-ink': (r * 299 + g * 587 + blue * 114) / 1000 > 145 ? '#101525' : '#ffffff',
-    bg: b.gradient ? `linear-gradient(${b.angle}deg, ${b.background}, ${b.end})` : b.background,
-    ink: b.foreground, accent: b.accent, line: b.border, border: b.borderWidth + 'px',
+    bg: b.glassEffect || b.backgroundEffect ? surfaceFill(b.backgroundEffect, b.glassEffect) : fill,
+    ink: surfaceInk(b), accent: b.accent, line: b.border, border: b.borderWidth + 'px',
     radius: b.radius + 'px', pad: b.padding + 'px', size: b.fontSize + 'px', weight: b.weight,
     duration: b.duration + 'ms', opacity: b.opacity / 100,
-    shadow: glow ? '0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent)' : shadow,
+    shadow: shadows.filter(Boolean).join(', ') || 'none',
     transform: `translateY(${b.motion === 'Lift' ? -3 : 0}px) scale(${b.scale / 100 * (b.motion === 'Press' ? 0.95 : 1)})`,
     motion: frames[b.motion] ? `${name}-${b.motion} max(300ms, var(--duration)) ease-in-out ${b.motion === 'Shake' ? '1' : 'infinite'}` : 'none',
   };
+}
+
+// Share a rule across states that inherit an effect. An explicit null opts a state out.
+function surfaceRules(design, name, key) {
+  const groups = new Map();
+  for (const state of STATES) {
+    const effect = settings(design, state)[key];
+    if (!effect) continue;
+    if (!groups.has(effect)) groups.set(effect, []);
+    groups.get(effect).push(state);
+  }
+  const tip = design.type === 'tooltip';
+  return [...groups].map(([effect, states], i) => {
+    const matches = states.flatMap((state) => {
+      if (state === 'default') return ['[data-state="default"]:not(:hover,:focus-within,:active)'];
+      const explicit = `[data-state="${state}"]`;
+      return pseudo[state] ? [explicit, `[data-state="default"]${pseudo[state]}`] : [explicit];
+    });
+    const when = states.length === STATES.length ? '' : `:is(${matches.join(', ')})`;
+    const target = '&' + when + (tip ? ' .bubble' : '');
+    if (key === 'glassEffect') {
+      const filter = glassFilter(effect);
+      return `${target} { -webkit-backdrop-filter: ${filter}; backdrop-filter: ${filter}; }`;
+    }
+    return borderRules(target, effect, `${name}-${i}`, { positioned: true, component: true });
+  }).join('\n');
 }
 
 function stateRules(design, name) {
@@ -91,6 +122,8 @@ ${tailwind ? '' : `  position: relative;
 @keyframes ${name}-spin { to { rotate: 360deg; } }
 ${design.base.detail != null ? '& .detail { display: block; font-size: .93em; font-weight: 400; opacity: .8; }' : ''}
 ${layout(type, variant, design.base, name)}
+${surfaceRules(design, name, 'glassEffect')}
+${surfaceRules(design, name, 'borderEffect')}
 @media (prefers-reduced-motion: reduce) {
   &, & *, & *::before, & *::after { animation: none !important; transition: none !important; }
 }`.replaceAll('&', '.' + name).replace(/\n\n+/g, '\n');

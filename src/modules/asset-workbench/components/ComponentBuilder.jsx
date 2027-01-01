@@ -7,6 +7,7 @@ import { PRESETS, STATES, title, TYPES } from '../../../core/assets/components/c
 import { designFor, resetState, updateDesign } from '../../../core/assets/components/design.js';
 import Properties from './Properties.jsx';
 import Preview from './Preview.jsx';
+import ApplyEffect from './ApplyEffect.jsx';
 import './builder.css';
 
 const ExportDialog = lazy(() => import('./ExportDialog.jsx'));
@@ -106,14 +107,20 @@ function Canvas({ design, state, running, replay, retry }) {
   );
 }
 
-export default function ComponentBuilder({ shown, active, exporting, close }) {
+export default function ComponentBuilder({ shown, active, exporting, close, tune, applying, finish }) {
   const [selected, setSelected] = useState(PRESETS[0]), [drafts, setDrafts] = useState({}), [last, setLast] = useState({});
   const [state, setState] = useState('default'), [replay, setReplay] = useState(0);
   const design = drafts[selected.id] || designFor(selected);
-  function select(preset) {
+  function select(preset, nextState = 'default') {
     setSelected(preset);
-    setState('default');
+    setState(nextState);
     setLast({ ...last, [preset.type]: preset.id });
+  }
+  function apply(preset, nextState, draft) {
+    setDrafts((all) => ({ ...all, [preset.id]: draft }));
+    select(preset, nextState);
+    setReplay((n) => n + 1);
+    finish(true);
   }
   function update(patch) {
     setDrafts((all) => ({ ...all, [selected.id]: updateDesign(all[selected.id] || designFor(selected), state, patch) }));
@@ -123,7 +130,9 @@ export default function ComponentBuilder({ shown, active, exporting, close }) {
     else setDrafts({ ...drafts, [selected.id]: resetState(design, state) });
     setReplay(replay + 1);
   }
-  return (
+  return <>
+    {applying && active && <ApplyEffect effect={applying} selected={selected} drafts={drafts} state={state}
+      cancel={() => finish(false)} save={apply} />}
     <div className="rk-cb" hidden={!shown}>
       <Library type={selected.type} select={select} drafts={last} />
       <div className="rk-cb-main">
@@ -136,8 +145,8 @@ export default function ComponentBuilder({ shown, active, exporting, close }) {
         </div>
         <Presets selected={selected} select={select} drafts={drafts} />
       </div>
-      <Properties key={`${design.id} ${state}`} design={design} state={state} update={update} reset={reset} />
+      <Properties key={`${design.id} ${state}`} design={design} state={state} update={update} reset={reset} tune={tune} />
       {active && shown && exporting && <Suspense fallback={<span role="status">Preparing export…</span>}><ExportDialog design={design} onClose={close} /></Suspense>}
     </div>
-  );
+  </>;
 }
