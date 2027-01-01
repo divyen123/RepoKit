@@ -9,6 +9,8 @@ import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { byId, reveal } from '../../page/frame.js';
 import { stretchTexts } from '../../page/measure.js';
 import { workbenchText } from '../../page/workbenchText.js';
+import { inspectAccessibility } from '../../page/accessibility.js';
+import Accessibility from './Accessibility.jsx';
 import ChangeList from '../frontend/ChangeList.jsx';
 import DataLink from '../frontend/DataLink.jsx';
 import PageBar from '../frontend/PageBar.jsx';
@@ -32,20 +34,28 @@ export default function UiCheckSuite({ active }) {
   const { wrong, right } = useMemo(() => (now ? judge(now.measured, limits) : { wrong: [], right: [] }), [now, limits]);
   const others = useMemo(() => onOtherScreens(scan, doc, width, wrong), [scan, doc, width, wrong]);
   const [contrast, setContrast] = useState([]);
+  const [review, setReview] = useState(null);
+  const inspecting = tab === 'access';
   const items = useMemo(() => [...contrast, ...wrong, ...others].filter(({ id }) => !ignored.some((item) => item.id === id)), [contrast, wrong, others, ignored]);
   const stretches = useMemo(() => (scan ? brokenStretches(scan) : []), [scan]);
   const marks = useMemo(() => {
+    if (inspecting && review) {
+      const stops = review.order.map(({ id }, i) => ({ id, note: String(i + 1), tone: id === opened ? 'pick' : 'hover' }));
+      if (opened && !stops.some(({ id }) => id === opened)) stops.push({ id: opened, tone: 'pick' });
+      return stops;
+    }
     if (tab === 'style' && picked) return [{ id: picked, tone: 'pick' }];
     if (tab !== 'wrong') return [];
     const current = items.find(({ id }) => id === opened);
     return current ? marksFor(current) : items.filter(({ group }) => group !== 'screens').flatMap((item) => (item.places || [item.ids]).flat().map((id) => ({ id, tone: 'quiet' })));
-  }, [tab, picked, opened, items]);
+  }, [tab, picked, opened, items, inspecting, review]);
   const after = useCallback((frame) => stretchTexts(frame, longer), [longer]);
   const ready = useCallback((frame) => {
     setDoc(frame);
     if (page.source === 'workbench') setContrast(workbenchText(frame));
+    if (inspecting) setReview({ ...inspectAccessibility(frame), width });
     redraw();
-  }, [page.source, setDoc]);
+  }, [page.source, setDoc, inspecting, width]);
 
   function pick(id) { setPicked(id); setTab(id ? 'style' : 'wrong'); setOpened(null); }
   function open(item) {
@@ -53,7 +63,7 @@ export default function UiCheckSuite({ active }) {
     if (item?.width) setWidth(item.width);
     if (item && doc) requestAnimationFrame(() => reveal(byId(doc, item.ids[0])));
   }
-  const tabs = [['wrong', 'Wrong', items.length], ['right', 'Right', right.length], ...(picked ? [['style', 'Style']] : []), ['changes', 'Changes', changes.length]];
+  const tabs = [['wrong', 'Wrong', items.length], ['right', 'Right', right.length], ['access', 'Accessibility'], ...(picked ? [['style', 'Style']] : []), ['changes', 'Changes', changes.length]];
   const text = now?.measured.texts.find(({ id }) => id === picked);
 
   return (
@@ -69,6 +79,8 @@ export default function UiCheckSuite({ active }) {
           <div id="rk-check-panel" role="tabpanel" aria-labelledby={`rk-check-${tab}`} className="rk-scroll" aria-busy={isBusy || isTurning || undefined}>
             {tab === 'wrong' && <Wrong items={items} openId={opened} doc={doc} isBusy={isBusy} onOpen={open} onEdit={pick} onChange={(list) => { list.forEach(addChange); setOpened(null); }} onIgnore={(item) => { setIgnored([...ignored, item]); setOpened(null); }} />}
             {tab === 'right' && <Right items={right} ignored={ignored} onRestore={(item) => setIgnored(ignored.filter(({ id }) => id !== item.id))} />}
+            {inspecting && <Accessibility review={review} selected={opened} edit={pick}
+              select={(id) => { setOpened(id); if (doc) reveal(byId(doc, id)); }} />}
             {tab === 'style' && picked && doc && <StylePanel key={picked} doc={doc} id={picked} onPick={pick} limit={text?.limit ? `${text.limit} letters fit` : ''} extra={text && <DataLink text={text} limit={limits[picked]} />} />}
             {tab === 'changes' && <ChangeList />}
           </div>

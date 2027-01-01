@@ -172,7 +172,9 @@ try {
   });
   await open();
   const scripted = '<h1>Static note</h1><script>parent.postMessage("ran-import","*");document.querySelector("h1").textContent="Changed"</script><link rel="stylesheet" href="https://example.invalid/x.css"><img src="https://example.invalid/x.png" onerror="parent.postMessage(\'ran-import\',\'*\')">';
-  await dialog.getByLabel('Files or a .zip').setInputFiles({ name: 'scripted.html', mimeType: 'text/html', buffer: Buffer.from(scripted) });
+  const controls = '<label for="find">Search</label><input id="find"><button tabindex="1">Start</button><button aria-label="Close"></button>' +
+    '<button disabled>Skip</button><div role="button"></div><p style="background:#fff;color:#eee">Low contrast</p>';
+  await dialog.getByLabel('Files or a .zip').setInputFiles({ name: 'scripted.html', mimeType: 'text/html', buffer: Buffer.from(scripted + controls) });
   await dialog.getByRole('button', { name: 'Preview without scripts' }).waitFor();
   assert.equal(await page.locator('iframe[sandbox~="allow-scripts"][aria-hidden="true"]').count(), 0);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -181,6 +183,25 @@ try {
   await until(({ title }) => title === 'Static note', 'the script-free preview opens');
   assert.equal(await page.evaluate(() => window.scriptRan), false);
   assert.equal(await page.getByRole('button', { name: 'Use the page' }).count(), 0);
+  await go('ui-check');
+  await found.getByRole('tab', { name: 'Accessibility' }).click();
+  const audit = found.getByRole('region', { name: 'Accessibility inspector' });
+  await audit.getByText('Tab order (3)').waitFor();
+  await audit.getByRole('button', { name: 'Next stop' }).click();
+  await audit.getByText('Stop 1 · Start').waitFor();
+  await page.locator('.rk-check:visible .rk-marks [data-tone="pick"] em').filter({ hasText: /^1$/ }).waitFor();
+  await audit.getByRole('button', { name: 'Next stop' }).click();
+  await audit.getByText('Stop 2 · Search').waitFor();
+  await audit.getByRole('button', { name: /Issues/ }).click();
+  await audit.getByText('Control has no accessible name').waitFor();
+  await audit.getByText('Check keyboard access').waitFor();
+  await audit.getByText('Low text contrast').waitFor();
+  await audit.getByText('Positive tabindex changes the focus order').click();
+  await audit.getByRole('button', { name: 'Inspect styles' }).click();
+  await found.getByRole('tab', { name: 'Style', selected: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.scriptRan), false);
+  await go('layout-debugger');
+  await page.locator('.rk-why:visible').waitFor();
   // React 19's installed production renderer is larger than the import limit.
   // This example uses real hooks and the packages installed by npm ci, without a network request.
   const installed = new JSZip(), require = createRequire(import.meta.url);

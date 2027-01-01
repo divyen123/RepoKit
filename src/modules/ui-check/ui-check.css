@@ -1,4 +1,12 @@
 /* UI Check: the lists of wrong and right. */
+/* Keep the inspector reachable when the selected element also has a Style tab. */
+.rk-check .rk-fe-tabs { flex-wrap: wrap; }
+.rk-check-access { display: grid; gap: 12px; font-size: .8rem; overflow-wrap: anywhere; }
+.rk-check-access h3 { font-weight: 650; }
+.rk-check-access p, .rk-check-access li span { color: var(--text-secondary); line-height: 1.5; }
+.rk-check-access .rk-dna-segment { justify-self: start; }
+.rk-check-access li button { padding: 9px; border-top: 1px solid var(--border-subtle); display: grid; width: 100%; text-align: left; gap: 3px; }
+.rk-check-access li button:hover, .rk-check-access li button[aria-pressed=true] { color: var(--accent-text); background: var(--bg-panel); }
 .rk-check-longer { display: inline-flex; align-items: center; gap: 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
 .rk-check-longer input { width: 92px; accent-color: var(--accent); }
 .rk-check-longer output { min-width: 2.2em; font-variant-numeric: tabular-nums; color: var(--text-primary); }

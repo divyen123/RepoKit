@@ -326,6 +326,8 @@ Network Chaos, Bug Reporter, and the live view of Overflow Scanner show your run
 
 ### UI Check
 
+**Accessibility** numbers the predicted Tab order of the page copy. Step through controls with **Next stop** or choose a finding to highlight its element. **Issues** includes missing names and image descriptions, keyboard access, upward jumps, positive tabindex and estimated low text contrast. Recheck after changing the width or styles. Verify dynamic focus, custom widgets and screen reader behaviour separately in your running app.
+
 - **Wrong** lists what is off, and measures it on the page with thin red lines. **Right** lists what is consistent.
 - Click a finding for its fixes, or click any part of the page to change its size, spacing, colours, corners, and words. The lists answer as you go.
 - If other parts share a style, RepoKit asks whether to change only this one or all of them.
