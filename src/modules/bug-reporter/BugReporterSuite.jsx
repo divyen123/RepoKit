@@ -11,6 +11,7 @@ import AppBar from '../frontend/AppBar.jsx';
 import AppFrame from '../frontend/AppFrame.jsx';
 import HelperDialog from '../frontend/HelperDialog.jsx';
 import TestGenerator from './TestGenerator.jsx';
+import Verification from './Verification.jsx';
 import { useRecording } from './useRecording.js';
 import './bug-reporter.css';
 
@@ -82,6 +83,8 @@ export default function BugReporterSuite({ active, focus }) {
                 <button type="button" className="rk-dna-button" onClick={() => setGenerating(true)}>
                   <FileCode aria-hidden="true" /> Generate test {report.recording && `· ${report.recording.actions.length} action${report.recording.actions.length === 1 ? '' : 's'}`}
                 </button>
+                <Verification report={report} onUpdate={(patch) => setReports((items) => items.map((item) => item.id === openId
+                  ? { ...item, verification: { ...item.verification, ...patch } } : item))} />
                 <p className="rk-fe-code">{report.file ? <code>{report.file}{report.line ? `:${report.line}` : ''}</code> : 'Its file is not known. Apps built for users have no file names, so use the app while you develop it.'}</p>
                 <button type="button" className="rk-dna-button" onClick={state.repoName ? findFiles : onOpenFolder}>
                   {state.repoName ? 'Find files in Smart Context' : 'Open a project to find files'}

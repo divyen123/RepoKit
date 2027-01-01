@@ -10,12 +10,14 @@ export default function TestGenerator({ report, scenario, onClose }) {
     const expected = cleanNote(report.details.expected || '');
     return {
       title: 'Regression test', path: report.recording?.path || startPath(report.page.url),
-      actions: report.recording?.actions || [], target: report.testSelector || '',
+      actions: report.recording?.actions || [], target: report.testSelector || '', checkpoints: [],
       assertion: 'text', expected: expected.includes('[hidden]') ? '' : expected, scenario,
     };
   });
   const [source, setSource] = useState(null), [status, setStatus] = useState('');
   const { actions, assertion } = config;
+  const checks = config.checkpoints;
+  const update = (checkpoints) => { setConfig({ ...config, checkpoints }); setStatus(''); };
   const issue = testIssue(config);
   const code = source ?? (issue ? '' : playwrightTest(config));
   const field = (name) => ({ value: config[name], onChange: (e) => { setConfig({ ...config, [name]: e.target.value }); setStatus(''); } });
@@ -39,6 +41,29 @@ export default function TestGenerator({ report, scenario, onClose }) {
           onChange={(e) => setConfig({ ...config, scenario: e.target.checked ? scenario : null })} /> Include {scenario.method} {scenario.path} from Network Chaos</label>}
       </fieldset>
       <p>{actions.length ? `${actions.length} recorded action${actions.length === 1 ? '' : 's'}.` : 'No actions recorded. This test opens the page and checks the result.'} {actions.some((a) => ['fill', 'selectOption'].includes(a.method)) && 'Supply test values in the numbered REPOKIT_INPUT environment variables.'}</p>
+      {checks.map((check, i) => {
+        function bind(name) {
+          return { value: check[name], onChange: (e) => update(checks.map((item) => item !== check ? item :
+            { ...item, [name]: name === 'after' ? Number(e.target.value) : e.target.value })) };
+        }
+        return <fieldset key={i} disabled={source !== null}>
+          <label>Check {i + 1} after<select className="rk-ws-input" {...bind('after')}>
+            <option value={0}>Navigation</option>
+            {actions.map(({ selector, method }, j) => <option key={j} value={j + 1}>{j + 1} · {method} · {selector}</option>)}
+          </select></label>
+          <label>Condition {i + 1}<select className="rk-ws-input" {...bind('assertion')}>
+            <option value="text">Page shows exact text</option>
+            <option value="contains">Element contains text</option>
+            <option value="visible">Element is visible</option>
+            <option value="hidden">Element is hidden</option>
+          </select></label>
+          {check.assertion !== 'text' && <label>Selector {i + 1}<input className="rk-ws-input" {...bind('target')} /></label>}
+          {['text', 'contains'].includes(check.assertion) && <label>Text {i + 1}<input className="rk-ws-input" {...bind('expected')} /></label>}
+          <button type="button" className="rk-dna-button" onClick={() => update(checks.filter((item) => item !== check))}>Remove check {i + 1}</button>
+        </fieldset>;
+      })}
+      <button type="button" className="rk-dna-button" disabled={source !== null || checks.length >= 12}
+        onClick={() => update([...checks, { assertion: 'text', after: actions.length, expected: '', target: config.target }])}>Add checkpoint</button>
       {issue ? <p role="status">{issue}</p> : <>
         <label>Editable test<textarea rows={13} aria-label="Playwright code" spellCheck={false} autoComplete="off" value={code}
           onChange={(e) => { setSource(e.target.value); setStatus(''); }} /></label>

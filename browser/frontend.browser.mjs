@@ -31,7 +31,7 @@ async function drag(name, to) {
   return { said: said.trim(), isWarning: isWarning > 0 };
 }
 const partsOf = () => page.evaluate(() => [...[...document.querySelectorAll('.rk-desk-sheet > iframe')].find((one) => one.offsetParent).contentDocument.querySelectorAll('main > *')].map((part) => [...part.children].map(({ localName }) => localName).join(' ')));
-const saved = async (button) => { const [file] = await Promise.all([page.waitForEvent('download'), button.click()]); return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'latin1') }; };
+const saved = async (button, encoding = 'latin1') => { const [file] = await Promise.all([page.waitForEvent('download'), button.click()]); return { name: file.suggestedFilename(), text: await readFile(await file.path(), encoding) }; };
 
 try {
   await page.goto(`${url}/#/ui-check`);
@@ -287,12 +287,16 @@ try {
   await testDialog.getByRole('checkbox', { name: /Include GET/ }).uncheck();
   await testDialog.getByRole('combobox', { name: 'Check' }).selectOption('contains');
   await testDialog.getByLabel('Expected text').fill('Payment failed');
+  await testDialog.getByRole('button', { name: 'Add checkpoint' }).click();
+  await testDialog.getByLabel('Check 1 after').selectOption('0');
+  await testDialog.getByLabel('Text 1', { exact: true }).fill('Checkout started');
   const checked = await spec.inputValue();
+  assert.match(checked, /Check 1 after navigation[\s\S]*Checkout started[\s\S]*Action 1/);
   assert.doesNotMatch(checked, /page\.route|scenario/);
   assert.match(checked, /toContainText\("Payment failed"\)/);
   const adjusted = checked.replace('Regression test', 'Checkout failure');
   await spec.fill(adjusted);
-  const exported = await saved(testDialog.getByRole('button', { name: 'Download test' }));
+  const exported = await saved(testDialog.getByRole('button', { name: 'Download test' }), 'utf8');
   assert.equal(exported.name, 'regression.spec.js');
   assert.equal(exported.text.replaceAll('\r', ''), adjusted);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
@@ -301,6 +305,24 @@ try {
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', ''), adjusted);
   await testDialog.getByRole('button', { name: 'Close test' }).click();
   await actual.fill('The last digits overflow.');
+  await reports.getByRole('button', { name: /Verify fix/ }).click();
+  const verify = page.getByRole('dialog', { name: 'Verify fix' });
+  const runJson = (status) => JSON.stringify({ suites: [{ title: 'Checkout', specs: [{ title: 'Submit order', tests: [{ projectName: 'Chrome', results: [{
+    status, steps: status === 'failed' ? [{ title: 'Final check', error: { message: 'Expected: saved\nReceived: discarded' } }] : [],
+  }] }] }] }] });
+  await verify.getByLabel('Before results file').setInputFiles({ name: 'before.json', mimeType: 'application/json', buffer: Buffer.from(runJson('failed')) });
+  await verify.getByLabel('Before test').selectOption('0');
+  await verify.getByText('Failed step 1 · Final check').waitFor();
+  await verify.getByText('Actual · discarded').waitFor();
+  await verify.getByLabel('Fix applied').check();
+  await verify.getByText('Fixed · awaiting test').waitFor();
+  await verify.getByLabel('After results', { exact: true }).fill(runJson('passed'));
+  await verify.getByLabel('After test').selectOption('0');
+  await verify.getByText('Verified', { exact: true }).waitFor();
+  const verificationFile = await saved(verify.getByRole('button', { name: 'Export verification' }), 'utf8');
+  assert.equal(JSON.parse(verificationFile.text).status, 'Verified');
+  assert.doesNotMatch(verificationFile.text, /discarded|saved|data:image/);
+  await verify.getByRole('button', { name: 'Close verification' }).click();
   await reports.getByRole('checkbox', { name: /Requests/ }).uncheck();
   const edited = await preview.innerText();
   assert.match(edited, /Steps to reproduce\n1\. Open \/stay\?token=\[hidden\]\n2\. Check the total\n\nExpected behavior\nThe price fits\.\n\nActual behavior\nThe last digits overflow\./);
@@ -320,6 +342,7 @@ try {
   assert.doesNotMatch(await spec.inputValue(), /#pin|REPOKIT_INPUT_|#pay/);
   await testDialog.getByRole('button', { name: 'Close test' }).click();
   await tabs.getByRole('button', { name: '1' }).click();
+  await reports.getByRole('button', { name: 'Verify fix · Verified' }).waitFor();
   assert.equal(await preview.innerText(), edited);
   await reports.getByRole('button', { name: 'Delete this report' }).click();
   assert.equal(await actual.inputValue(), 'No booking number.');

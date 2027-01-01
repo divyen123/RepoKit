@@ -413,6 +413,8 @@ Choose **Start scenario** and use the app. Each matching fetch or async XMLHttpR
 
 ### Bug Reporter
 
+In **Generate test**, add checkpoints after navigation or any recorded action. Exported Playwright tests use named steps for each action and check. **Verify fix** compares two Playwright JSON reports for a selected test and project. Paste or upload each report (up to 500 KB). Review the failing step, expected and received values when available, retries and optional screenshots side by side. Mark a reproduced issue as fixed while waiting for a retest. Only a failure followed by a clean pass is verified. The exported summary contains test names, outcomes, step positions and timings. Review names before sharing. Imported reports stay with the bug in this tab. Additional screenshots clear when you switch reports.
+
 Choose **Start recording** before reproducing a bug in a development app. **Point at a bug** stops recording and attaches up to 50 actions to that report. Clicks, text edits, checkboxes, single selections, Enter, Escape and Tab are supported. Typed and selected values are omitted. Recording needs the updated RepoKit helper and stays in this tab.
 
 Enter **Expected behavior** and choose **Generate test**. Check the starting path and choose exact page text, element text, visibility or absence. Review the editable code before copying or downloading `regression.spec.js`. Set Playwright’s `baseURL` to your test app and supply numbered `REPOKIT_INPUT_1`, `REPOKIT_INPUT_2` environment variables for test values. Verify generated selectors and dynamic paths. The test runs against a real app and can write data.
