@@ -6,6 +6,8 @@ import { useCauses } from '../../hooks/useCauses.js';
 import { useLiveDoc } from '../../hooks/useLiveDoc.js';
 import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { byId, nameOf, reveal } from '../../page/frame.js';
+import { containersFor, previewContainer } from '../../page/containers.js';
+import ContainerInspector from './ContainerInspector.jsx';
 import ChangeList from '../frontend/ChangeList.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
@@ -29,6 +31,7 @@ function Wires({ boxes, cause }) {
 export default function LayoutDebuggerSuite({ active, focus }) {
   const openSuite = useOpenSuite();
   const [finding, setFinding] = useState(null);
+  const [probe, setProbe] = useState(null), [reading, setReading] = useState(null);
   const { page, changes, addChange } = usePage();
   const [place, setPlace] = useState({ page, width: clampWidth(page.width) }), [doc, setDoc] = useLiveDoc(active), [tab, setTab] = useState('found'), [picked, setPicked] = useState(null), [opened, setOpened] = useState(null), [isBig, setIsBig] = useState(false);
   if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('found'); setPicked(null); setOpened(null); setFinding(null); }
@@ -36,21 +39,27 @@ export default function LayoutDebuggerSuite({ active, focus }) {
     setFinding(focus); setPlace({ page, width: focus.width }); setIsBig(false);
     setPicked(focus.part); setOpened(null); setTab('part');
   }
-  const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []);
+  const { width } = place, setWidth = useCallback((next) => { setProbe(null); setPlace((old) => ({ ...old, width: next })); }, []);
   const { view, isTurning } = useScreenCopy(page, width, active), { causes, part, isBusy, fightFor } = useCauses({ page: view, changes, width, picked, isOn: active });
   const list = tab === 'part' ? part?.causes : tab === 'found' ? causes : null, cause = list?.find(({ id }) => id === opened);
+  if (probe && tab !== 'container') setProbe(null);
+  const choices = useMemo(() => tab === 'container' ? containersFor(doc, picked) : [], [doc, picked, tab]);
+  const testId = choices.find((item) => item.id === probe?.id)?.id || choices[0]?.id;
+  const testWidth = testId && probe?.id === testId && probe.page === page.key ? probe.width : null;
+  const resize = useCallback((frame) => testId && width ? previewContainer(frame, testId, testWidth, setReading) : undefined, [testId, testWidth, width]);
   const marks = useMemo(() => {
+    if (testId) return [{ id: testId, tone: 'pick' }];
     if (cause) return [...cause.chain.filter(({ id, role }) => role || id !== cause.target).map(({ id, role, call, note }) => ({ id, tone: TONES[role] || 'around', note: role === 'culprit' || role === 'rival' ? `${call} ${note}` : '' })), ...(cause.places || []).filter((id) => id !== cause.target).map((id) => ({ id, tone: 'pick' }))];
     return tab === 'part' && picked ? [{ id: picked, tone: 'pick' }] : tab === 'found' ? (causes || []).map(({ target }) => ({ id: target, tone: 'quiet' })) : [];
-  }, [cause, tab, picked, causes]);
+  }, [cause, tab, picked, causes, testId]);
 
-  const pick = (id) => { setPicked(id); setOpened(null); setTab(id ? 'part' : 'found'); };
+  const pick = (id) => { setPicked(id); setOpened(null); setProbe(null); if (tab !== 'container') setTab(id ? 'part' : 'found'); };
   function open(next) {
     setOpened(next?.id ?? null);
     if (next?.width) setWidth(next.width);
     if (next && doc) requestAnimationFrame(() => reveal(byId(doc, next.target)));
   }
-  const use = (fix) => { fix.forEach(addChange); setOpened(null); }, tabs = [['found', 'Doesn’t work', causes?.length], ...(picked ? [['part', 'This part']] : []), ['changes', 'Changes', changes.length]];
+  const use = (fix) => { fix.forEach(addChange); setOpened(null); }, tabs = [['found', 'Doesn’t work', causes?.length], ...(picked ? [['part', 'This part']] : []), ['container', 'Container'], ['changes', 'Changes', changes.length]];
   const el = picked && byId(doc, picked), rows = (items) => <ul className="rk-why-list">{items.map((item) => <Cause key={item.id} cause={item} isOpen={item.id === opened} onOpen={open} onPick={pick} onUse={use} />)}</ul>;
   return (
     <div className="rk-fe-module rk-why">
@@ -59,7 +68,7 @@ export default function LayoutDebuggerSuite({ active, focus }) {
       </PageBar>
       <PageNotice />
       <div className="rk-fe-body" data-big={isBig || undefined}>
-        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
+        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick} after={tab === 'container' ? resize : undefined}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
         <aside aria-label="Reasons">
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>
           <div id="rk-why-panel" role="tabpanel" aria-labelledby={`rk-why-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>
@@ -69,6 +78,8 @@ export default function LayoutDebuggerSuite({ active, focus }) {
             </>)}
             {tab === 'part' && picked === finding?.part && <p className="rk-fe-hint">Overflow Scanner found this at {finding.width}px. {finding.text}</p>}
             {tab === 'part' && (el && part ? <><h3 className="rk-why-name">{nameOf(el)}</h3>{part.causes.length ? rows(part.causes) : <p className="rk-fe-hint">No additional layout conflicts found. Inspect the CSS rules below.</p>}<RuleFight key={`${picked} ${changes.length}`} properties={part.properties} fightFor={fightFor} onUse={use} /></> : <p className="rk-fe-hint" role="status">Looking…</p>)}
+            {tab === 'container' && <ContainerInspector key={testId + '/' + width} doc={doc} choices={choices} id={testId} reading={reading}
+              onSelect={(id) => setProbe({ page: page.key, id, width: null })} onWidth={(value) => setProbe({ page: page.key, id: testId, width: value })} />}
             {tab === 'changes' && <ChangeList />}
           </div>
         </aside>

@@ -364,6 +364,8 @@ Select a text part and enter a **React data field** such as `title`. The words o
 
 ### Layout Debugger
 
+Choose **Container** to resize one box in the page copy. Click a part to include it and its ancestors in the list. Inspect horizontal overflow and width conditions for CSS size containers. These conditions describe the box, independently of which descendant selectors match. **Find overflow widths** samples every 40px from 120 to 1,200px and refines detected transitions to adjacent pixels. Narrow ranges can be missed. Reset the width or leave the tab to restore the copy.
+
 Layout Debugger tests horizontal overflow in Flexbox and Grid containers at the selected width. It checks whether changing a minimum width, shrink factor, text wrapping, row wrapping or fixed columns actually makes the content fit. Select an item to inspect its sizing and see whether it stretches to fill a row or grid cell. The preview shows the measurements before and after the change on a copy of the page.
 
 Click a part that misbehaves. RepoKit draws the chain of boxes around it and marks the one that causes the problem: the box that stops `sticky`, the layer that traps a `z-index`, the rule, `@layer`, or Tailwind class that wins, or the edge an anchored box runs into. Each fix is tried on a copy first and shown as a before and after change.

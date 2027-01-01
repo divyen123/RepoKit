@@ -47,3 +47,12 @@
 .rk-why .rk-marks > i[data-tone="rival"] { --tone: var(--rival); outline: 1.5px solid var(--tone); background: color-mix(in srgb, var(--tone) 8%, transparent); }
 .rk-why .rk-marks > i[data-tone="wrong"] { background: none; }
 .rk-why .rk-marks > i[data-tone="wrong"] em { bottom: auto; top: 0; }
+.rk-container-test { display: grid; gap: 12px; font-size: .82rem; line-height: 1.55; overflow-wrap: anywhere; }
+.rk-container-test > * { min-width: 0; }
+.rk-container-test :is(h3,h4) { font-weight: 650; }
+.rk-container-test label, .rk-container-test ul { display: grid; gap: 6px; grid-template-columns: minmax(0,1fr); }
+.rk-container-test :is(select,input) { width: 100%; min-width: 0; }
+.rk-container-test div { display: flex; gap: 6px; flex-wrap: wrap; }
+.rk-container-test p { color: var(--text-secondary); }
+.rk-container-test p[role="status"] { color: var(--ok-text); }
+.rk-container-test p[data-over] { color: var(--err-text); }

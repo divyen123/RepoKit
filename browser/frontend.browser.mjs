@@ -105,6 +105,32 @@ try {
   for (let i = 0; i < count; i++) { await reasons.nth(i).locator('button').first().click(); await page.waitForTimeout(80); assert.ok(await shown('.rk-desk-sheet > iframe').count(), `the page stays when reason ${i + 1} is opened`); }
   await reasons.first().locator('button').first().click();
   await panel('Reasons').getByRole('button', { name: 'Use this fix' }).first().click();
+  const layoutCopy = shown('.rk-desk-sheet > iframe');
+  await layoutCopy.evaluate((frame) => {
+    const doc = frame.contentDocument;
+    const style = doc.createElement('style');
+    style.id = 'container-rules';
+    style.textContent = '#probe-box{container: card / inline-size; width:500px; padding:0} #probe-box div{width:357px; height:8px} @container card (min-width: 400px){#probe-box div{height:20px}}';
+    const box = doc.createElement('section');
+    box.id = 'probe-box'; box.dataset.rk = 'container-demo';
+    box.append(doc.createElement('div'));
+    doc.head.append(style); doc.body.prepend(box);
+  });
+  const inspector = panel('Reasons').getByRole('region', { name: 'Container query inspector' });
+  await panel('Reasons').getByRole('tab', { name: 'Container' }).click();
+  await inspector.getByRole('combobox', { name: 'Container box' }).selectOption('container-demo');
+  await inspector.getByText('Matches', { exact: true }).waitFor();
+  await inspector.getByRole('slider').press('Home');
+  await inspector.getByText('Inactive', { exact: true }).waitFor();
+  await inspector.getByText(/horizontal overflow\./).waitFor();
+  await inspector.getByRole('button', { name: 'Find overflow widths' }).click();
+  await inspector.getByRole('button', { name: 'Fits at 357px' }).click();
+  await inspector.getByText(/No horizontal overflow/).waitFor();
+  await panel('Reasons').getByRole('tab', { name: /Changes/ }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('.rk-desk-sheet iframe')].find((f) => f.offsetParent)?.contentDocument.getElementById('probe-box')?.style.width === '');
+  await layoutCopy.evaluate((frame) => {
+    for (const id of ['probe-box', 'container-rules']) frame.contentDocument.getElementById(id).remove();
+  });
 
   await go('overflow-scanner');
   const misfits = panel('What does not fit');
