@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, it, mock } from 'node:test';
 import { buildServer } from '../src/app.js';
 import {
-  auditLogs, dbConnections, envSecrets, evalCache, llmApiKeys, projectMemberships, promptTemplates, schemaColumnNotes, schemaDiagrams, users,
+  auditLogs, dbConnections, envSecrets, evalCache, evalRuns, llmApiKeys, projectMemberships, promptTemplates, schemaColumnNotes, schemaDiagrams, users,
 } from '../src/db/schema.js';
 import { appendAuditLog } from '../src/lib/audit.js';
 import { encryptValue, generateDek, verifyAuditChain, wrapDek } from '../src/lib/crypto.js';
@@ -209,6 +209,50 @@ describe('live evals', () => {
     ).json().run.results[0];
     return { db, run, request, call };
   }
+
+  it('requires permission, known pricing and enough allowance before a trial', async (t) => {
+    const body = { promptId, provider: 'openai', model: 'gpt-6-luna', variables: {}, budgetMicros: 1000 };
+    const viewer = await setup(t, { role: 'viewer' });
+    assert.equal((await viewer.call('POST', '/evals/sample', body)).statusCode, 403);
+    const { call, request } = await setupEval(t, body.provider, body.model, []);
+    for (const override of [{ budgetMicros: 1 }, { budgetMicros: -1 }, { model: 'unknown' }, { model: 'claude-sonnet-5-6', budgetMicros: 100000 }]) {
+      assert.equal((await call('POST', '/evals/sample', { ...body, ...override })).statusCode, 400);
+    }
+    assert.equal(request.mock.callCount(), 0);
+  });
+
+  it('requests fresh capped samples, skips stored runs and cache, and fails closed on missing usage', async (t) => {
+    const provider = 'openai', model = 'gpt-6-luna';
+    const reply = (content) => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 5, completion_tokens: 8 } });
+    const { db, call, request } = await setupEval(t, provider, model, [reply('first'), reply('second'), { choices: [] }]);
+    const sample = () => call('POST', '/evals/sample', { promptId, provider, model, variables: {}, budgetMicros: 1000 });
+    for (const answer of ['first', 'second']) {
+      const result = (await sample()).json().sample;
+      assert.equal(result.text, answer);
+      assert.equal(result.costMicros, 5);
+    }
+    assert.equal((await sample()).statusCode, 502);
+    assert.equal(request.mock.callCount(), 3);
+    assert.equal(JSON.parse(request.mock.calls[0].arguments[1].body).max_completion_tokens, 1024);
+    assert.equal(db.rows(evalCache).length, 0);
+    assert.equal(db.rows(evalRuns).length, 0);
+    assert.equal(db.rows(auditLogs).filter((row) => row.action === 'eval:sample').length, 3);
+    assert.doesNotMatch(JSON.stringify(db.rows(auditLogs)), /first|second|fake-key|Be brief/);
+  });
+
+  it('limits Claude and Gemini trials and includes thinking in Google usage', async (t) => {
+    const provider = 'anthropic', model = 'claude-sonnet-5-6';
+    const claude = await setupEval(t, provider, model, [{ content: [{ text: 'result' }], usage: { input_tokens: 5, output_tokens: 6 } }]);
+    const body = { promptId, provider, model, variables: {}, budgetMicros: 20000 };
+    assert.equal((await claude.call('POST', '/evals/sample', body)).json().sample.costMicros, 70);
+    assert.equal(JSON.parse(claude.request.mock.calls[0].arguments[1].body).max_tokens, 1024);
+    claude.request.mock.restore();
+    const google = await setupEval(t, 'google', 'gemini-3.5-flash-lite', [{ candidates: [{ content: { parts: [{ text: 'result' }] } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10, thoughtsTokenCount: 2 } }]);
+    const response = await google.call('POST', '/evals/sample', { ...body, provider: 'google', model: 'gemini-3.5-flash-lite' });
+    assert.equal(response.json().sample.costMicros, 33);
+    assert.equal(JSON.parse(google.request.mock.calls[0].arguments[1].body).generationConfig.maxOutputTokens, 1024);
+  });
 
   it('never caches an empty answer', async (t) => {
     const thinking = { type: 'thinking', thinking: '' };

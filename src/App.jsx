@@ -681,6 +681,7 @@ function WorkspaceShell() {
           <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
             <SuitePanel name="LLM Prompt Manager" active={inSuiteShell && activeSuite === 'prompts'}>
               <PromptEvalSuite
+                active={inSuiteShell && activeSuite === 'prompts'}
                 subView={promptSubView}
                 onChangeSubView={setPromptSubView}
                 onStatsChange={setPromptStats}

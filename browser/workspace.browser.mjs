@@ -474,12 +474,23 @@ try {
   const account = await browser.newContext({ viewport: { width: 1520, height: 920 }, reducedMotion: 'reduce' }), sentNotes = [], evaluations = [];
   const liveSchema = { tables: [{ id: 'public.acme_clients', schema: 'public', name: 'acme_clients', columns: [{ name: 'email', type: 'text' }] }], relations: [] };
   let isDown = true;
-  await account.route(({ pathname }) => pathname.startsWith('/api/'), (route) => {
+  const samples = [];
+  let finishTrial;
+  const pendingTrial = new Promise((resolve) => { finishTrial = resolve; });
+  await account.route(({ pathname }) => pathname.startsWith('/api/'), async (route) => {
     const request = route.request(), { pathname } = new URL(request.url());
     if (isDown && !request.url().endsWith('/api/health')) return route.fulfill({ status: 500, json: { error: 'Something went wrong on the server. Try again.' } });
     if (request.method() === 'PUT') sentNotes.push([pathname, request.postDataJSON().note]);
     if (request.method() === 'POST' && pathname.endsWith('/prompts')) {
-      return route.fulfill({ json: { prompt: { ...request.postDataJSON(), id: 'selected' } } });
+      const body = request.postDataJSON();
+      return route.fulfill({ json: { prompt: { ...body, id: body.slug === 'v1' ? 'older' : 'selected' } } });
+    }
+    if (pathname.endsWith('/evals/sample')) {
+      const body = request.postDataJSON();
+      samples.push(body);
+      if (samples.length === 5) await pendingTrial;
+      const text = body.promptId === 'older' ? 'invalid json' : JSON.stringify({ category: 'billing', priority: 'high', summary: 'Fresh response ' + samples.length });
+      return route.fulfill({ json: { sample: { text, costMicros: 15, latencyMs: 52 } } });
     }
     if (pathname.endsWith('/evals/run')) {
       const body = request.postDataJSON();
@@ -547,8 +558,42 @@ try {
   await matrix.getByRole('button', { name: 'Edit case' }).click();
   await matrix.getByLabel('Recorded answer', { exact: true }).fill('invalid json');
   await matrix.getByText(/Regressed/).waitFor();
+  await signedIn.getByRole('button', { name: 'Save Version' }).click();
+  await signedIn.getByText(/Saved "v1/).waitFor();
   await signedIn.getByRole('combobox', { name: 'Prompt version' }).click();
   await signedIn.getByRole('option', { name: /Strict JSON Schema/ }).click();
+  await signedIn.getByRole('button', { name: 'Test reliability' }).click();
+  const trials = signedIn.getByRole('dialog', { name: 'Prompt reliability' });
+  await trials.getByLabel('Trials per version').selectOption('2');
+  for (const id of ['v2', 'v1']) await trials.getByLabel(id + ' · Trial 2').fill(await trials.getByLabel(id + ' · Trial 1').inputValue());
+  await trials.getByRole('button', { name: 'Check answers' }).click();
+  await trials.getByText('Pass rate +100 pp · Agreement 0 pp', { exact: false }).waitFor();
+  assert.equal(samples.length, 0);
+  await trials.getByLabel('Source').selectOption('live');
+  const startTrials = trials.getByRole('button', { name: 'Run live trials' });
+  await trials.getByLabel('Spending limit').fill('0.0001');
+  await trials.getByText(/exceeds the spending limit/).waitFor();
+  assert.ok(await startTrials.isDisabled());
+  await trials.getByLabel('Spending limit').fill('0.10');
+  await startTrials.click();
+  await trials.getByText(/Pass rate \+100 pp · Agreement -50 pp/).waitFor();
+  assert.deepEqual(samples.map((s) => s.promptId), ['selected', 'older', 'selected', 'older']);
+  assert.ok(samples.every((s) => s.budgetMicros > 0 && !('expected' in s)));
+  await signedIn.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await trials.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const [metrics] = await Promise.all([signedIn.waitForEvent('download'), trials.getByRole('button', { name: 'Export metrics' }).click()]);
+  const exported = await readFile(await metrics.path(), 'utf8');
+  assert.deepEqual(JSON.parse(exported).stats.map(({ agreement }) => agreement), [50, 100]);
+  assert.doesNotMatch(exported, /Fresh response|invalid json|Test invoice duplicate|Classify this ticket/);
+  assert.equal(JSON.parse(exported).costMicros, 60);
+  await startTrials.click();
+  await trials.getByRole('button', { name: 'Stop after this trial' }).click();
+  finishTrial();
+  await trials.getByText('Partial results').waitFor();
+  assert.equal(samples.length, 5);
+  await trials.getByRole('button', { name: 'Close reliability' }).click();
+  await signedIn.setViewportSize({ width: 1520, height: 920 });
+  await matrix.getByText(/Live · 42 tokens/).waitFor();
   await signedIn.getByRole('textbox', { name: 'System Prompt', exact: true }).fill('Different system instruction');
   await runEval.click();
   await signedIn.getByText(/Save this exact prompt/).waitFor();

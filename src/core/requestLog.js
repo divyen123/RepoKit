@@ -44,7 +44,7 @@ const ROUTES = [
 /** What one request does, in plain words. `beyond` is where the server passes it on to. */
 export function describeRequest(method, path, body) {
   const url = path.split('?')[0];
-  if (method === 'POST' && /\/evals\/run$/.test(url)) {
+  if (method === 'POST' && /\/evals\/(run|sample)$/.test(url)) {
     const beyond = PROVIDERS[body?.provider] || 'a model provider';
     return { text: `${count(body?.cases?.length || 1, 'prompt')} sent to ${beyond}`, sends: true, beyond };
   }

@@ -5,6 +5,7 @@ import { appendAuditLog } from '../lib/audit.js';
 import { requireAuth, requireProjectRole } from '../lib/authPlugin.js';
 import { decryptValue, encryptValue, sha256Hex } from '../lib/crypto.js';
 import { evaluateJsonSchema, schemaProblem } from '../../../../src/core/jsonSchema.js';
+import { OUTPUT_LIMIT, quoteSample, sampleCost } from '../../../../src/core/sampleCost.js';
 
 const keySchema = z.object({
   provider: z.enum(['openai', 'anthropic', 'google']),
@@ -38,6 +39,11 @@ const evalRunSchema = z.object({
     variables: z.record(z.any()).default({}),
     expected: z.string().default(''),
   })).min(1).max(50),
+});
+
+const sampleSchema = evalRunSchema.pick({ promptId: true, provider: true, model: true }).extend({
+  variables: z.record(z.string().max(64_000)),
+  budgetMicros: z.number().int().positive().max(1_000_000),
 });
 
 export const PRICING_PER_1M = {
@@ -118,7 +124,7 @@ export function readAnswer(parts = []) {
     .join('');
 }
 
-async function callProviderModel({ provider, model, apiKey, systemPrompt, userPrompt }) {
+async function callProviderModel({ provider, model, apiKey, systemPrompt, userPrompt, outputLimit }) {
   const started = Date.now();
   if (provider === 'openai') {
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -126,6 +132,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
+        max_completion_tokens: outputLimit,
         messages: [
           ...(systemPrompt ? [{ role: 'developer', content: systemPrompt }] : []),
           { role: 'user', content: userPrompt },
@@ -136,6 +143,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
     const data = await res.json();
     return {
       text: data.choices?.[0]?.message?.content || '',
+      usageReported: data.usage?.completion_tokens != null,
       inputTokens: data.usage?.prompt_tokens || 0,
       outputTokens: data.usage?.completion_tokens || 0,
       latencyMs: Date.now() - started,
@@ -151,7 +159,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
       },
       body: JSON.stringify({
         model,
-        max_tokens: 4096, // has to cover the model's thinking as well as its answer
+        max_tokens: outputLimit ?? 4096, // has to cover the model's thinking as well as its answer
         system: systemPrompt || undefined,
         messages: [{ role: 'user', content: userPrompt }],
       }),
@@ -160,6 +168,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
     const data = await res.json();
     return {
       text: readAnswer(data.content),
+      usageReported: data.usage?.output_tokens != null,
       inputTokens: data.usage?.input_tokens || 0,
       outputTokens: data.usage?.output_tokens || 0,
       latencyMs: Date.now() - started,
@@ -171,6 +180,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+      generationConfig: outputLimit ? { maxOutputTokens: outputLimit } : undefined,
       contents: [{ parts: [{ text: userPrompt }] }],
     }),
   });
@@ -178,6 +188,7 @@ async function callProviderModel({ provider, model, apiKey, systemPrompt, userPr
   const data = await res.json();
   return {
     text: readAnswer(data.candidates?.[0]?.content?.parts),
+    usageReported: data.usageMetadata?.candidatesTokenCount != null || data.usageMetadata?.thoughtsTokenCount != null,
     inputTokens: data.usageMetadata?.promptTokenCount || 0,
     // Google reports thinking separately but bills it as output.
     outputTokens: (data.usageMetadata?.candidatesTokenCount || 0) + (data.usageMetadata?.thoughtsTokenCount || 0),
@@ -354,15 +365,18 @@ export async function registerPromptRoutes(app, { db, config, providerCall = cal
     return { ok: true, deleted };
   });
 
-  app.post('/api/projects/:projectId/evals/run', async (request, reply) => {
+  app.post('/api/projects/:projectId/evals/sample', (request, reply) => evaluate(request, reply, true));
+  app.post('/api/projects/:projectId/evals/run', (request, reply) => evaluate(request, reply, false));
+
+  async function evaluate(request, reply, sampling) {
     const user = await requireAuth(db, request, reply);
     if (!user) return;
     const access = await requireProjectRole(db, config.masterKek, user, request.params.projectId, 'eval:run', {}, reply);
     if (!access) return;
-    const parsed = evalRunSchema.safeParse(request.body);
+    const parsed = (sampling ? sampleSchema : evalRunSchema).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid eval run payload.' });
     // Checked before any model is called, so a schema that cannot be used costs nothing.
-    const problem = parsed.data.evaluator.type === 'json_schema' ? schemaProblem(parsed.data.evaluator.schema) : '';
+    const problem = parsed.data.evaluator?.type === 'json_schema' ? schemaProblem(parsed.data.evaluator.schema) : '';
     if (problem) return reply.code(400).send({ error: problem });
 
     const [prompt] = await db
@@ -380,6 +394,27 @@ export async function registerPromptRoutes(app, { db, config, providerCall = cal
     if (!storedKey) return reply.code(400).send({ error: `No encrypted API key stored for provider "${parsed.data.provider}".` });
 
     const apiKey = decryptValue(storedKey, access.dek, llmKeyAad(access.project.id, parsed.data.provider));
+    if (sampling) {
+      const { provider, model, variables, budgetMicros } = parsed.data;
+      const quote = quoteSample(prompt, model, variables);
+      if (quote.problem || quote.model.provider !== provider || quote.reserve > budgetMicros) {
+        return reply.code(400).send({ error: 'Check the model, prompt inputs and spending limit.' });
+      }
+      // Every sample is fresh. Keep responses out of the cache and saved matrix runs.
+      await appendAuditLog(db, { projectId: access.project.id, actorId: user.userId, action: 'eval:sample',
+        resourceId: prompt.id, ipAddress: request.ip, userAgent: request.headers['user-agent'] });
+      try {
+        const { text, inputTokens, outputTokens, latencyMs, usageReported } = await providerCall({
+          provider, model, apiKey, systemPrompt: quote.systemPrompt, userPrompt: quote.userPrompt, outputLimit: OUTPUT_LIMIT,
+        });
+        if (usageReported === false || !Number.isSafeInteger(inputTokens) || inputTokens <= 0 || !Number.isSafeInteger(outputTokens) || outputTokens < 0) {
+          return reply.code(502).send({ error: 'Provider usage missing.' });
+        }
+        return { sample: { text, latencyMs, costMicros: sampleCost(quote.model, inputTokens, outputTokens) } };
+      } catch {
+        return reply.code(502).send({ error: 'The model did not return a usable response.' });
+      }
+    }
     const pricing = PRICING_PER_1M[parsed.data.model] || { input: 1.0, output: 3.0 };
 
     const results = await runWithConcurrency(parsed.data.cases, parsed.data.concurrency, async (testCase, idx) => {
@@ -476,5 +511,5 @@ export async function registerPromptRoutes(app, { db, config, providerCall = cal
     });
 
     return reply.code(201).send({ run: savedRun });
-  });
+  }
 }

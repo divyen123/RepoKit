@@ -17,6 +17,7 @@ import { readSchema } from '../../core/jsonSchema.js';
 import { mentionsPin } from '../../core/pin.js';
 import { applyLiveResults, liveCases, matchingPrompt, promptRecord } from '../../core/promptCases.js';
 import CaseMatrix from './CaseMatrix.jsx';
+import Reliability from './Reliability.jsx';
 import {
   evaluateVersionModel,
   extractPromptVariables,
@@ -45,7 +46,7 @@ export default function PromptEvalSuite(props) {
   return <PromptWorkspace {...props} key={scope.revision} />;
 }
 
-function PromptWorkspace({ subView = 'eval', onChangeSubView, onStatsChange, onShowImpact, onCheckResult, dbSchema = null, repoFiles = null, repoName = '' }) {
+function PromptWorkspace({ active, subView = 'eval', onChangeSubView, onStatsChange, onShowImpact, onCheckResult, dbSchema = null, repoFiles = null, repoName = '' }) {
   const { isConnected, activeProject } = useSaas();
   const { pin } = useFollow();
   const [versions, setVersions] = useState(SAMPLE_PROMPT_WORKSPACE.versions);
@@ -202,11 +203,7 @@ function PromptWorkspace({ subView = 'eval', onChangeSubView, onStatsChange, onS
       setRunnerNote(`Live eval not started. ${submitted.problem}`);
       return;
     }
-    const provider = compareModelId.startsWith('claude')
-      ? 'anthropic'
-      : compareModelId.startsWith('gemini')
-        ? 'google'
-        : 'openai';
+    const provider = MODEL_CATALOG.find(({ id }) => id === compareModelId).provider;
     let schemaObj;
     if (evaluator.type === 'json_schema') {
       if (schemaProblem) {
@@ -289,6 +286,8 @@ function PromptWorkspace({ subView = 'eval', onChangeSubView, onStatsChange, onS
           <Workflow className="h-3.5 w-3.5" aria-hidden="true" /> See What Uses It
         </button>
         <PinButton target={promptTarget}>Follow</PinButton>
+        {active && <Reliability key={projectId} busy={runningLive} project={isLoaded ? projectId : null} saved={savedPrompts}
+          version={activeVersion} baseline={prevVersion} modelId={compareModelId} cases={cases} evaluator={evaluator} />}
         <button
           type="button"
           disabled={savingPrompt || !isConnected}

@@ -2,9 +2,9 @@ import { evaluateJsonSchema } from './jsonSchema.js';
 import { estimateTokens } from './tokenEstimator.js';
 
 export const MODEL_CATALOG = [
-  { id: 'gpt-6-luna', label: 'GPT-6 Luna', inputPer1M: 0.1, outputPer1M: 0.5 },
-  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', inputPer1M: 2.0, outputPer1M: 10.0 },
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', inputPer1M: 0.3, outputPer1M: 2.5 },
+  { id: 'gpt-6-luna', provider: 'openai', label: 'GPT-6 Luna', inputPer1M: 0.1, outputPer1M: 0.5 },
+  { id: 'claude-sonnet-5-6', provider: 'anthropic', label: 'Claude Sonnet 5.6', inputPer1M: 2.0, outputPer1M: 10.0 },
+  { id: 'gemini-3.5-flash-lite', provider: 'google', label: 'Gemini 3.5 Flash-Lite', inputPer1M: 0.3, outputPer1M: 2.5 },
 ];
 
 export const SAMPLE_PROMPT_WORKSPACE = {

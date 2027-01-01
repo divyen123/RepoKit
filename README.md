@@ -239,6 +239,10 @@ Use **Compare with version** to see both answers and their estimated cost differ
 
 **Run Live Eval** requires an exact saved prompt and sends all listed cases (up to 50) to the selected project. Model calls may incur costs. Live responses update the matrix. Local case edits and pasted answers stay in memory and clear when you reload or leave the project.
 
+**Test reliability** repeats one case 2–10 times per version. Choose the baseline in the matrix. Paste independent answers for a local comparison or select **Live provider** with the exact versions saved. The pass rate uses the current evaluator. Agreement measures how often the most frequent nonempty answer appears after trimming outer whitespace. Exports include metrics and trial outcomes without prompts, inputs or responses.
+
+Live trials alternate versions and send only the referenced variables for each saved prompt. They bypass the evaluation cache and leave saved runs and matrix answers unchanged. The spending limit applies to one test at RepoKit catalog rates. The full estimate reserves one input token per UTF-8 byte plus 256 for message framing and up to 1,024 output tokens per call. Provider pricing and reported usage can differ. Stopping prevents further calls while the current one may still be billed.
+
 ## Team .env
 
 **Validation rules** checks the final matrix values for required keys, types, allowed public labels and dependencies. An optional key triggers dependencies only when set. Rules can cover all environments or one named environment. They stay in memory until you replace the matrix. The encrypted vault is separate.
