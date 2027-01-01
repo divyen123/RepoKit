@@ -26,6 +26,7 @@ import {
 } from '../../core/envMatrix.js';
 import VaultPanel from './VaultPanel.jsx';
 import EnvValidation from './EnvValidation.jsx';
+import EnvResolution from './EnvResolution.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All keys' },
@@ -233,6 +234,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
 
           <div className="flex flex-wrap items-center gap-2">
             <EnvValidation key={source} matrix={matrix} />
+            <EnvResolution key={'resolution-' + source} groups={envFiles} compare={!!repoFiles && !isDemo} />
             {repoEnvPaths.length > 0 && (
               <button type="button" onClick={handleImportFromRepo} className="rk-dna-button inline-flex h-8 items-center gap-1.5">
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import from Hub ({repoEnvPaths.length})

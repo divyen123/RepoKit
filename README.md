@@ -249,6 +249,8 @@ Live trials alternate versions and send only the referenced variables for each s
 
 ## Team .env
 
+Open **Resolution inspector** to compare development, build and production with [Vite](https://vite.dev/guide/env-and-mode), [Next.js](https://nextjs.org/docs/app/guides/environment-variables) or [Node.js](https://nodejs.org/api/cli.html#--env-filefile). Select one folder, choose the Vite build mode or supply Node flags in order, and expand overrides to see file names and line numbers. The inspector uses the default client prefixes, flags sensitive names, and compares keys with static references across the open project. Missing and unused keys are review suggestions. Process variables, interpolation, custom loaders and deployment overrides are outside the preview. The local report contains key names and locations only, with usage counts and flags.
+
 **Validation rules** checks the final matrix values for required keys, types, allowed public labels and dependencies. An optional key triggers dependencies only when set. Rules can cover all environments or one named environment. They stay in memory until you replace the matrix. The encrypted vault is separate.
 
 Choose **Export CI validator**, load the variables in your CI runner and run `node validate-env.mjs production`, replacing `production` with a listed environment. The script returns 0 on success, 1 for failed checks and 2 for missing or unconfigured environments. It exports rules, public allowed lists and environment names. Avoid entering secrets in the rule editor.
