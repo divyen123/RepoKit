@@ -1,0 +1,80 @@
+.rk-scene-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  background: radial-gradient(#9ba3c53b .8px, transparent 1px) center / 18px 18px, var(--bg-base);
+  overflow: hidden;
+}
+.rk-scene-host {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.rk-scene-host[data-inset="true"] { padding: 40px clamp(16px, 5%, 50px); }
+.rk-scene-stage > header {
+  position: absolute;
+  inset: 14px 16px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.rk-scene-stage header button { pointer-events: auto; background: var(--bg-card); }
+.rk-scene-stage header span, .rk-scene-stage > small {
+  color: #f4f6ff;
+  background: #0b0b1cc9;
+  border: 1px solid #ccccff21;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.rk-scene-stage > small { position: absolute; bottom: 14px; left: 50%; translate: -50% 0; width: max-content; max-width: 92%; text-align: center; }
+.rk-scene-bar, .rk-scene-colours, .rk-scene-colours label, .rk-scene-check, .rk-scene-text {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.rk-scene-bar, .rk-scene-colours { justify-content: space-between; }
+.rk-scene-text .rk-ws-input { flex: 1; width: 0; min-width: 100px; }
+.rk-scene-grid, .rk-scene-quality { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rk-scene-grid .rk-dna-button { justify-content: start; gap: 8px; padding: 5px 7px; min-height: 37px; font-size: .78rem; white-space: normal; text-align: left; }
+.rk-scene-grid i {
+  width: 29px;
+  height: 23px;
+  flex: none;
+  border-radius: 4px;
+  background: radial-gradient(circle at 65% 0, var(--c), transparent 65%), linear-gradient(135deg, var(--b), var(--a));
+}
+.rk-scene-grid [data-art="liquid"] { background: linear-gradient(155deg, var(--b), var(--a) 35%, var(--b) 50%, var(--c), var(--b) 80%); }
+.rk-scene-grid [data-art="orb"] { background: radial-gradient(circle, var(--a), var(--b) 31%, var(--c) 44%, var(--a) 53%); }
+.rk-scene-grid [data-art="spotlight"] { background: radial-gradient(circle at 38% 40%, var(--c), var(--b) 15%, var(--a) 52%); }
+.rk-scene-grid [data-art="hologram"] { background: repeating-radial-gradient(ellipse at 86% 8%, var(--b), var(--c) 4px, var(--a) 12px); }
+.rk-scene-grid [data-art="water"] { background: repeating-radial-gradient(ellipse at 28% 30%, var(--a), var(--b) 3px, var(--c) 5px); }
+.rk-scene-grid [data-art="particles"] { background: radial-gradient(var(--c) .7px, transparent 1px) 0 0 / 7px 6px, radial-gradient(var(--b) 1px, transparent 1.3px) 2px 1px / 9px 7px, var(--a); }
+.rk-scene-grid [data-art="product"] { background: linear-gradient(90deg, var(--b), var(--c), var(--b) 78%) center / 10px 17px no-repeat, var(--a); }
+.rk-scene-grid [data-art="noise"] { background: repeating-conic-gradient(var(--c), var(--b), var(--a)) 0 0 / 3px 3px; }
+.rk-scene-grid [data-art="geometry"] { background: conic-gradient(from 45deg, var(--a), var(--b) 25%, var(--c) 25% 50%, var(--b) 50% 75%, var(--a) 75%); }
+.rk-scene-options .rk-scene-settings { display: grid; gap: 11px; border-top: 1px solid var(--border-subtle); padding-top: 13px; }
+.rk-scene-options .rk-scene-settings legend { margin: 0; padding-right: 6px; }
+.rk-scene-slider { display: grid; gap: 6px; align-items: center; grid-template-columns: 93px minmax(50px, 1fr) 45px; font-size: .78rem; color: var(--text-secondary); }
+.rk-scene-slider input { min-width: 0; width: 100%; }
+.rk-scene-slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-scene-options input { accent-color: var(--accent); }
+.rk-scene-quality label { display: grid; gap: 6px; min-width: 0; }
+.rk-scene-quality select { min-width: 0; width: 100%; }
+.rk-scene-export { min-width: 0; }
+.rk-scene-export p { color: var(--text-secondary); margin: 10px 0; }
+@media (max-width: 860px) {
+  .rk-scene-stage { height: clamp(320px, 47vh, 480px); }
+}
+@media (max-width: 390px) {
+  .rk-scene-grid .rk-dna-button { gap: 4px; font-size: .72rem; padding-inline: 4px; }
+  .rk-scene-grid i { width: 22px; }
+}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { checkTuner } from './tunerChecks.mjs';
+import { checkScenes } from './sceneChecks.mjs';
 import { checkComponents } from './componentChecks.mjs';
 import { checkSurfaces } from './surfaceChecks.mjs';
 import { checkMotion } from './motionChecks.mjs';
@@ -172,6 +173,7 @@ try {
   await page.getByText(/Drawn with (?:WebGPU|WebGL 2): 28 draw calls, 10,320 triangles/).waitFor();
   assert.ok((await saved(page.getByRole('button', { name: 'Save lighthouse.glb' }))).text.startsWith('glTF'));
   await checkTuner(page);
+  await checkScenes(page);
   await checkComponents(page);
   await checkSurfaces(page);
   await checkMotion(page);

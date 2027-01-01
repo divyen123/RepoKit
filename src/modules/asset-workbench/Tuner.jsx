@@ -7,6 +7,7 @@ import { SURFACES } from '../../core/assets/surfaces.js';
 import { MOTION_PRESETS } from '../../core/assets/motion/timeline.js';
 
 const ShaderStage = lazy(() => import('./ShaderStage.jsx'));
+const SceneTuner = lazy(() => import('./scenes/SceneTuner.jsx'));
 const SurfaceTuner = lazy(() => import('./SurfaceTuner.jsx'));
 const MotionDesigner = lazy(() => import('./motion/MotionDesigner.jsx'));
 const sources = import.meta.glob('../../shaders/*.js', { eager: true, query: '?raw', import: 'default' });
@@ -80,15 +81,29 @@ function Curve({ points, setPoints, useInMotion }) {
 
 function Shader({ active }) {
   const [id, setId] = useState('flow');
+  const [interactive, setInteractive] = useState(false);
+  const [scenes, setScenes] = useState({ drafts: {} });
   const [all, setAll] = useState(() => Object.fromEntries(SHADERS.map((shader) => [shader.id, shader.values])));
   const preset = SHADERS.find((item) => item.id === id), shader = { ...preset, values: all[id] };
   const set = (next) => setAll((previous) => ({ ...previous, [id]: { ...previous[id], ...next } }));
+  const library = (
+    <div className="rk-dna-segment" role="group" aria-label="Shader library">
+      <button type="button" aria-pressed={!interactive} onClick={() => setInteractive(false)}>Shaders</button>
+      <button type="button" aria-pressed={interactive} onClick={() => setInteractive(true)}>Interactive &amp; 3D</button>
+    </div>
+  );
+  if (interactive) return (
+    <Suspense fallback={<p role="status">Opening scenes…</p>}>
+      <SceneTuner active={active} scenes={scenes} change={setScenes}>{library}</SceneTuner>
+    </Suspense>
+  );
   return (
     <>
       <div className="rk-tuner-show" data-full>
         {active && <Suspense fallback={<p className="rk-fe-hint" role="status">Opening the 3D view…</p>}><ShaderStage shader={shader} /></Suspense>}
       </div>
       <aside>
+        {library}
         <fieldset>
           <legend>Shader</legend>
           <div className="rk-tuner-chips rk-shader-choices">
