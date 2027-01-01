@@ -1,6 +1,7 @@
-import { Archive, Box, CodeXml, FolderOpen, Image, PenTool, SlidersHorizontal, Upload, X } from 'lucide-react';
+import { Archive, BookmarkPlus, Box, CodeXml, FolderOpen, Image, PenTool, Plus, Upload, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ACCEPT, newName, savedText, sizeText } from '../../core/assets/kinds.js';
+import { defaultTools, openTool } from '../../core/assets/library/tuner.js';
 import { downloadBlob } from '../../core/download.js';
 import { useAssets } from '../../hooks/useAssets.js';
 import AssetPanel from './AssetPanel.jsx';
@@ -27,12 +28,23 @@ async function filesOf(dataTransfer) {
 /** Optimise files, tune visual effects and build interactive UI components in the browser. */
 export default function AssetWorkbenchSuite({ active }) {
   const [visited, setVisited] = useState(false), [exporting, setExporting] = useState(false);
-  const [tab, setTab] = useState('curve'), [surfaces, setSurfaces] = useState({}), [applying, setApplying] = useState(null);
+  const [tools, setTools] = useState(defaultTools), [applying, setApplying] = useState(null);
+  const [saving, setSaving] = useState(false), [saved, setSaved] = useState('');
+  const changeTools = (patch) => setTools((all) => ({ ...all, ...patch }));
+  function visit(next) {
+    setVisited(true);
+    setSaved('');
+    setView(next);
+  }
   function tune(kind, value) {
-    if (value) setSurfaces((all) => ({ ...all, [kind]: value }));
-    setTab(kind);
+    changeTools({ tab: kind, ...(value && { [kind]: value }) });
     setView('tuner');
   }
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(''), 4000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const { assets, note, add, remove, change, shrink } = useAssets(), [view, setView] = useState('files'), [openId, setOpenId] = useState(null), [picture, setPicture] = useState(null), [isOver, setIsOver] = useState(false), [isExample, setIsExample] = useState(true), started = useRef(false), isOwn = useRef(false), files = useRef(null), folder = useRef(null);
   const take = useCallback(async (list) => { const id = await add(list); if (id) { setOpenId(id); setPicture(null); } }, [add]);
   useEffect(() => { if (!active || started.current) return; started.current = true; import('../../data/assetExamples.js').then(async ({ assetExamples }) => { const examples = await assetExamples(); if (!isOwn.current) await take(examples); }); }, [active, take]);
@@ -46,25 +58,32 @@ export default function AssetWorkbenchSuite({ active }) {
         <div className="rk-dna-segment" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')}>Files</button>
           <button type="button" aria-pressed={view === 'tuner'} onClick={() => setView('tuner')}>Tuner</button>
-          <button type="button" aria-pressed={view === 'components'} onClick={() => { setView('components'); setVisited(true); }}>Components</button>
-          <button type="button" aria-pressed={view === 'tokens'} onClick={() => { setView('tokens'); setVisited(true); }}>Tokens</button>
+          <button type="button" aria-pressed={view === 'components'} onClick={() => visit('components')}>Components</button>
+          <button type="button" aria-pressed={view === 'tokens'} onClick={() => visit('tokens')}>Tokens</button>
+          <button type="button" aria-pressed={view === 'library'} onClick={() => visit('library')}>My Library</button>
         </div>
         {view === 'files' ? <div className="rk-fe-tools">
           <button type="button" className="rk-dna-button" onClick={() => files.current.click()}><Upload aria-hidden="true" /> Open files</button><button type="button" className="rk-dna-button" onClick={() => folder.current.click()}><FolderOpen aria-hidden="true" /> Open a folder</button>
           <button type="button" className="rk-dna-button" disabled={!done.length} onClick={saveAll}><Archive aria-hidden="true" /> Save all</button>
           <input ref={files} type="file" multiple accept={`${ACCEPT},.bin,.ktx2`} hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} /><input ref={folder} type="file" webkitdirectory="" hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} />
-        </div> : view === 'components' || view === 'tokens' ? (
-          <button type="button" className="rk-cta rk-ws-btn" onClick={() => setExporting(true)}><CodeXml aria-hidden="true" /> Code &amp; export</button>
-        ) : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Adjust a preset, then copy or export the code.</span>}
+        </div> : view === 'library' ? (
+          <button type="button" className="rk-dna-button" onClick={() => visit('components')}><Plus aria-hidden="true" /> Browse components</button>
+        ) : <div className="rk-fe-tools">
+          {saved && <span className="rk-fe-hint" role="status">Saved {saved}</span>}
+          <button type="button" className="rk-dna-button" onClick={() => { setVisited(true); setSaving(true); }}>
+            <BookmarkPlus aria-hidden="true" /> Save to library
+          </button>
+          {view !== 'tuner' && <button type="button" className="rk-cta rk-ws-btn" onClick={() => setExporting(true)}><CodeXml aria-hidden="true" /> Code &amp; export</button>}
+        </div>}
       </header>
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
-      <Tuner shown={view === 'tuner'} active={active} tab={tab} select={setTab} drafts={surfaces}
-        changeSurface={(kind, value) => setSurfaces((all) => ({ ...all, [kind]: value }))}
-        apply={(value) => { setVisited(true); setApplying({ kind: tab, value }); }} />
+      <Tuner shown={view === 'tuner'} active={active} tools={tools} change={changeTools}
+        apply={(value) => { setVisited(true); setApplying({ kind: tools.tab, value }); }} />
       {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
-        <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)}
-          tokensShown={view === 'tokens'} showTokens={() => setView('tokens')} showComponents={() => setView('components')}
+        <ComponentBuilder view={view} visit={visit} active={active} exporting={exporting} close={() => setExporting(false)}
+          saving={saving} closeSave={(name) => { setSaving(false); setSaved(name || ''); }}
+          tools={tools} restoreTool={(item) => setTools((all) => openTool(all, item))}
           tune={tune} applying={applying} finish={(applied) => { setApplying(null); if (applied) setView('components'); }} />
       </Suspense>}
       {view === 'files' && (

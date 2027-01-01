@@ -1,6 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { DEFAULT_GRADIENT, GRADIENT_KINDS, GRADIENTS, gradientCode, gradientCss, PALETTES, paletteStops, SPACES } from '../../core/assets/tuner.js';
+import { GRADIENT_KINDS, GRADIENTS, gradientCode, gradientCss, PALETTES, paletteStops, SPACES } from '../../core/assets/tuner.js';
 import { Code, Range } from './TunerControls.jsx';
 
 function Stops({ stops, onChange }) {
@@ -31,11 +30,10 @@ function Stops({ stops, onChange }) {
   );
 }
 
-export default function GradientTuner() {
-  const [gradient, setGradient] = useState(DEFAULT_GRADIENT);
+export default function GradientTuner({ tools: { gradient }, change }) {
   const { kind, angle, space, stops, x, y, repeats } = gradient;
   const { shape, repeat } = GRADIENT_KINDS[kind];
-  const set = (patch) => setGradient((old) => ({ ...old, ...patch }));
+  const set = (patch) => change({ gradient: { ...gradient, ...patch } });
   return (
     <>
       <div className="rk-tuner-show" data-full><div className="rk-gradient" style={{ background: gradientCss(gradient) }} /></div>

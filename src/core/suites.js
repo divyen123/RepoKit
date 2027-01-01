@@ -149,7 +149,7 @@ export const SUITES = [
     tone: 'explore',
     icon: 'assets',
     description:
-      'Build and export UI components, design tokens, light and dark themes, interactive shaders and 3D scenes. Design motion on a timeline. Tune shadows, glass, borders, backgrounds, curves and gradients. Compare and optimise pictures, SVG files and 3D models.'
+        'Build and export UI components, design tokens, light and dark themes, interactive shaders and 3D scenes. Save presets and collections in My Library. Design motion on a timeline. Tune shadows, glass, borders, backgrounds, curves and gradients. Compare and optimise pictures, SVG files and 3D models.'
   },
 ];
 

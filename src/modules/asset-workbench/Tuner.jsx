@@ -30,9 +30,11 @@ function Coordinate({ label, value, onChange }) {
   );
 }
 
-function Curve({ points, setPoints, useInMotion }) {
-  const [duration, setDuration] = useState(500), [round_, setRound] = useState(0), sheet = useRef(null), curve = `cubic-bezier(${points.join(', ')})`;
-  const put = (i, x, y) => setPoints((old) => old.map((value, at) => (at === i * 2 ? round(Math.min(1, Math.max(0, x))) : at === i * 2 + 1 ? round(Math.min(HIGH, Math.max(LOW, y))) : value)));
+function Curve({ tools, change, useInMotion }) {
+  const { points, duration } = tools.curve;
+  const setPoints = (points) => change({ curve: { points, duration } });
+  const [round_, setRound] = useState(0), sheet = useRef(null), curve = `cubic-bezier(${points.join(', ')})`;
+  const put = (i, x, y) => setPoints(points.map((value, at) => (at === i * 2 ? round(Math.min(1, Math.max(0, x))) : at === i * 2 + 1 ? round(Math.min(HIGH, Math.max(LOW, y))) : value)));
   const drag = (i) => (event) => { if (!event.buttons) return; const box = sheet.current.getBoundingClientRect(); put(i, (event.clientX - box.left) / box.width, HIGH - (event.clientY - box.top) / box.height * (HIGH - LOW)); };
   const step = (i) => (event) => { const by = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, 0.02], ArrowDown: [0, -0.02] }[event.key]; if (by) { event.preventDefault(); put(i, points[i * 2] + by[0], points[i * 2 + 1] + by[1]); } };
   return (
@@ -71,7 +73,7 @@ function Curve({ points, setPoints, useInMotion }) {
             ))}
           </div>
         </fieldset>
-        <Range name="Time" min={100} max={2000} step={50} value={duration} unit=" ms" onChange={setDuration} />
+        <Range name="Time" min={100} max={2000} step={50} value={duration} unit=" ms" onChange={(duration) => change({ curve: { points, duration } })} />
         <button type="button" className="rk-dna-button" onClick={useInMotion}>Use easing in Motion</button>
         <Code id="curve" list={curveCode({ points, duration })} />
       </aside>
@@ -79,22 +81,19 @@ function Curve({ points, setPoints, useInMotion }) {
   );
 }
 
-function Shader({ active }) {
-  const [id, setId] = useState('flow');
-  const [interactive, setInteractive] = useState(false);
-  const [scenes, setScenes] = useState({ drafts: {} });
-  const [all, setAll] = useState(() => Object.fromEntries(SHADERS.map((shader) => [shader.id, shader.values])));
-  const preset = SHADERS.find((item) => item.id === id), shader = { ...preset, values: all[id] };
-  const set = (next) => setAll((previous) => ({ ...previous, [id]: { ...previous[id], ...next } }));
+function Shader({ active, tools, change }) {
+  const { interactive, scene, shader: { id = SHADERS[0].id, drafts } } = tools;
+  const preset = SHADERS.find((item) => item.id === id), shader = drafts[id] || preset;
+  const set = (next) => change({ shader: { id, drafts: { ...drafts, [id]: { ...preset, values: { ...shader.values, ...next } } } } });
   const library = (
     <div className="rk-dna-segment" role="group" aria-label="Shader library">
-      <button type="button" aria-pressed={!interactive} onClick={() => setInteractive(false)}>Shaders</button>
-      <button type="button" aria-pressed={interactive} onClick={() => setInteractive(true)}>Interactive &amp; 3D</button>
+      <button type="button" aria-pressed={!interactive} onClick={() => change({ interactive: false })}>Shaders</button>
+      <button type="button" aria-pressed={interactive} onClick={() => change({ interactive: true })}>Interactive &amp; 3D</button>
     </div>
   );
   if (interactive) return (
     <Suspense fallback={<p role="status">Opening scenes…</p>}>
-      <SceneTuner active={active} scenes={scenes} change={setScenes}>{library}</SceneTuner>
+      <SceneTuner active={active} scenes={scene} change={(scene) => change({ scene })}>{library}</SceneTuner>
     </Suspense>
   );
   return (
@@ -108,8 +107,8 @@ function Shader({ active }) {
           <legend>Shader</legend>
           <div className="rk-tuner-chips rk-shader-choices">
             {SHADERS.map((item) => (
-              <button key={item.id} type="button" className="rk-dna-button" aria-pressed={item.id === id} onClick={() => setId(item.id)}>
-                <i data-effect={item.id} aria-hidden="true" style={{ '--low': all[item.id].low, '--high': all[item.id].high }} />
+              <button key={item.id} type="button" className="rk-dna-button" aria-pressed={item.id === id} onClick={() => change({ shader: { id: item.id, drafts } })}>
+                <i data-effect={item.id} aria-hidden="true" style={{ '--low': (drafts[item.id] || item).values.low, '--high': (drafts[item.id] || item).values.high }} />
                 {item.label}
               </button>
             ))}
@@ -136,12 +135,11 @@ function Shader({ active }) {
 
 const TABS = [['curve', 'Curve', Curve], ['gradient', 'Gradient', GradientTuner], ['shader', 'Shader', Shader], ...Object.entries(SURFACES), ['motion', 'Motion']];
 /** Retain edits when switching tools. Only the visible shader needs a renderer. */
-export default function Tuner({ shown, active, tab, select, drafts, changeSurface, apply }) {
-  const [points, setPoints] = useState(CURVES[0][1]);
-  const motion = drafts.motion || MOTION_PRESETS[0];
+export default function Tuner({ shown, active, tools, change, apply }) {
+  const { tab, motion = MOTION_PRESETS[0] } = tools;
+  const select = (tab) => change({ tab });
   function useInMotion() {
-    changeSurface('motion', { ...motion, points });
-    select('motion');
+    change({ motion: { ...motion, points: tools.curve.points }, tab: 'motion' });
   }
   return (
     <div className="rk-tuner" hidden={!shown}>
@@ -153,12 +151,12 @@ export default function Tuner({ shown, active, tab, select, drafts, changeSurfac
       </div>
       {TABS.map(([id, , Tool]) => (
         <div key={id} id={`rk-tuner-panel-${id}`} role="tabpanel" aria-labelledby={`rk-tuner-${id}`} hidden={tab !== id}>
-          {Tool ? <Tool active={active && shown && tab === id} points={points} setPoints={setPoints} useInMotion={useInMotion} /> : shown && tab === id && (
+          {Tool ? <Tool active={active && shown && tab === id} tools={tools} change={change} useInMotion={useInMotion} /> : shown && tab === id && (
             <Suspense fallback={<p role="status">Opening tuner…</p>}>
               {id === 'motion'
-                ? <MotionDesigner motion={motion} active={active} change={(value) => changeSurface(id, value)}
+                ? <MotionDesigner motion={motion} active={active} change={(value) => change({ motion: value })}
                   openCurve={() => select('curve')} apply={apply} />
-                : <SurfaceTuner kind={id} current={drafts[id]} change={(value) => changeSurface(id, value)} apply={apply} />}
+                : <SurfaceTuner kind={id} current={tools[id]} change={(value) => change({ [id]: value })} apply={apply} />}
             </Suspense>
           )}
         </div>

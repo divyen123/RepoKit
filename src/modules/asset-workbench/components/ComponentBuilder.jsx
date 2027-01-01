@@ -7,6 +7,7 @@ import { PRESETS, STATES, title, TYPES } from '../../../core/assets/components/c
 import { designFor, resetState, settings, updateDesign } from '../../../core/assets/components/design.js';
 import { generateTokens, THEMES } from '../../../core/assets/tokens/theme.js';
 import { withTokens } from '../../../core/assets/tokens/bindings.js';
+import { slot } from '../../../core/assets/library/items.js';
 import Properties from './Properties.jsx';
 import Preview from './Preview.jsx';
 import ApplyEffect from './ApplyEffect.jsx';
@@ -14,6 +15,7 @@ import './builder.css';
 
 const ExportDialog = lazy(() => import('./ExportDialog.jsx'));
 const TokenStudio = lazy(() => import('../tokens/TokenStudio.jsx'));
+const MyLibrary = lazy(() => import('../library/MyLibrary.jsx'));
 const icons = [MousePointerClick, Image, TextCursorInput, ToggleRight, LoaderCircle, BadgeCheck, CircleHelp, ChartNoAxesColumn, Columns3, ListCollapse, CreditCard, Bell];
 const devices = [['Desktop', Monitor], ['Tablet', Tablet], ['Mobile', Smartphone]];
 
@@ -113,7 +115,10 @@ function Canvas({ design, state, running, replay, retry }) {
   );
 }
 
-export default function ComponentBuilder({ shown, active, exporting, close, tune, applying, finish, tokensShown, showTokens, showComponents }) {
+export default function ComponentBuilder({ view, visit, active, exporting, close, tune, applying, finish, tools, restoreTool, saving, closeSave }) {
+  const shown = view === 'components', tokensShown = view === 'tokens';
+  const showComponents = () => visit('components');
+  const [origins, setOrigins] = useState({});
   const [selected, setSelected] = useState(PRESETS[0]), [drafts, setDrafts] = useState({}), [last, setLast] = useState({});
   const [state, setState] = useState('default'), [replay, setReplay] = useState(0);
   const [theme, setTheme] = useState(THEMES[0]), [mode, setMode] = useState('light');
@@ -141,11 +146,38 @@ export default function ComponentBuilder({ shown, active, exporting, close, tune
     setDrafts((all) => ({ ...all, [selected.id]: updateDesign(all[selected.id] || designFor(selected), state, patch) }));
   }
   function reset() {
-    if (state === 'default') setDrafts({ ...drafts, [selected.id]: undefined });
-    else setDrafts({ ...drafts, [selected.id]: resetState(source, state) });
+    if (state === 'default') {
+      setDrafts({ ...drafts, [selected.id]: undefined });
+      setOrigins((all) => ({ ...all, [selected.id]: null }));
+    } else setDrafts({ ...drafts, [selected.id]: resetState(source, state) });
     setReplay(replay + 1);
   }
+  function remember(item) {
+    setOrigins((all) => ({ ...all, [slot(item)]: { id: item.id, revision: item.revision } }));
+  }
+  function restore(item) {
+    remember(item);
+    const { kind, value } = item;
+    if (value.theme) {
+      setTheme(value.theme);
+      setMode(value.mode);
+      if (kind === 'component') setOrigins((all) => ({ ...all, tokens: null }));
+    }
+    if (kind === 'component') {
+      const { id } = value.design;
+      setDrafts((all) => ({ ...all, [id]: value.design }));
+      setLinks((all) => ({ ...all, [id]: value.mode || null }));
+      select(PRESETS.find((preset) => preset.id === id), value.state);
+      setReplay((n) => n + 1);
+      showComponents();
+    } else if (kind === 'tokens') visit('tokens');
+    else { restoreTool(item); visit('tuner'); }
+  }
   return <>
+    {(view === 'library' || (active && saving)) && <Suspense fallback={<span role="status">Opening library…</span>}>
+      <MyLibrary view={view} visit={visit} active={active} restore={restore} origins={origins} remember={remember} closeSave={closeSave}
+        editor={{ source, state, drafts, links, theme, mode, tools }} />
+    </Suspense>}
     {tokensShown && <Suspense fallback={<span role="status">Opening design tokens…</span>}>
       <TokenStudio theme={theme} setTheme={setTheme} mode={mode} setMode={setMode} tokens={tokens}
         source={source} select={select} links={links} link={link} open={showComponents} />
@@ -166,7 +198,7 @@ export default function ComponentBuilder({ shown, active, exporting, close, tune
         <Presets selected={selected} select={select} drafts={drafts} resolve={resolve} />
       </div>
       <Properties key={`${design.id} ${state}`} design={design} state={state} update={update} reset={reset} tune={tune}
-        link={link} showTokens={() => { if (design.mode) setMode(design.mode); showTokens(); }} />
+        link={link} showTokens={() => { if (design.mode) setMode(design.mode); visit('tokens'); }} />
       {active && shown && exporting && <Suspense fallback={<span role="status">Preparing export…</span>}><ExportDialog design={design} onClose={close} /></Suspense>}
     </div>
   </>;
