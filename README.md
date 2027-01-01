@@ -312,6 +312,8 @@ Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, H
 
 ## Migration Rehearsal
 
+**Data checks** builds read-only PostgreSQL queries for supported changes to existing tables. Check required fields, length limits, conversions, simple unique keys and single-column foreign keys. Conversion queries use PostgreSQL 16+ input validation. Paste a local JSON sample like `{"users":[{"id":1,"name":null}]}` using pre-migration names and include referenced tables when checking relationships. Only the first 10 affected rows per check are previewed. Missing sample fields are counted separately. Defaults, backfills, custom conversions, collations, partial indexes and composite relationships need manual review. No queries are executed and sample values stay out of the SQL download.
+
 Choose **Deployment compatibility** to compare the old and new app against the schema before and after a migration. Review the suggested names and edit each release’s actual requirements. Enter one `table.column` per line, `table.*` for table existence, or `INSERT orders(customer_id, total)` to check required columns. Simple identifiers and optional schema prefixes are supported. The four checks suggest an order or a staged rollout. They cannot prove data, triggers, permissions or application behaviour. Export the results before closing.
 
 Open a project, then choose **Migration Rehearsal** to play its SQL migrations like a film. Each step changes the table diagram, and the screens beside it show whether their code still fits. Without a project, an example bicycle workshop is shown.

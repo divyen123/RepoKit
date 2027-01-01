@@ -12,6 +12,7 @@ import Details from './Details.jsx';
 import Dock from './Dock.jsx';
 import RollbackDialog from './RollbackDialog.jsx';
 import DeploymentDialog from './DeploymentDialog.jsx';
+import DataChecks from './DataChecks.jsx';
 import ScreensPanel from './ScreensPanel.jsx';
 import ScriptPanel from './ScriptPanel.jsx';
 import Stage from './Stage.jsx';
@@ -87,6 +88,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
   const [draft, setDraft] = useState(initialDraft);
   const [rollback, setRollback] = useState(null);
   const [deployment, setDeployment] = useState(null);
+  const [checking, setChecking] = useState(null);
   const [by, setBy] = useState('step');
   const [stops, setStops] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -199,6 +201,8 @@ export default function Rehearsal({ active, migrations, code, files, name, title
       <header className="rk-module-header">
         <p className="rk-rehearsal-summary" role="status" data-tone={broken.length ? 'stop' : undefined}>{summary}</p>
         <div className="rk-rehearsal-actions">
+          <button type="button" className="rk-dna-button" disabled={draft !== played || !film.scenes.length}
+            onClick={() => { go(position); setChecking(cut.scene < 0 ? film.scenes.length - 1 : cut.scene); }}>Data checks</button>
           {sources}
           <button type="button" className="rk-dna-button" disabled={draft !== played || !film.scenes.length}
             onClick={() => { go(position); setDeployment(cut.scene < 0 ? film.scenes.length - 1 : cut.scene); }}>Deployment compatibility</button>
@@ -216,6 +220,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
       {notice}
       {active && rollback !== null && <RollbackDialog film={film} initial={rollback} onClose={() => setRollback(null)} />}
       {active && deployment !== null && <DeploymentDialog film={film} initial={deployment} usage={usage} onClose={() => setDeployment(null)} />}
+      {active && checking !== null && <DataChecks film={film} initial={checking} onClose={() => setChecking(null)} />}
       <div ref={body} className="rk-rehearsal-body" data-view={view} onPointerMove={(event) => { mouse.current = `${event.clientX} ${event.clientY}`; }}>
         <Stage stage={stage} places={places} near={near} selected={picked?.uid} chosen={chosen} onSelect={select} onHover={hover}>
           {position ? <Caption key={cut.at} changes={stage.changes} mark={mark} isBlank={isBlank && cut.at === last} />
