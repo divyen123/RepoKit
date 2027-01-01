@@ -334,6 +334,21 @@ try {
   assert.doesNotMatch(await readFile(await lineReport.path(), 'utf8'), /added-private|missed-line/);
   await coverage.getByRole('button', { name: 'Trace file impact' }).click();
   await coverage.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'API contracts', exact: true }).click();
+  const contracts = page.getByRole('dialog', { name: 'API contracts' });
+  const spec = (type) => JSON.stringify({ openapi: '3.1.0', paths: { '/orders': { get: { responses: {
+    200: { content: { 'application/json': { schema: { type: 'object', properties: { total: { type, example: 'private-example' } } } } } },
+  } } } } });
+  await contracts.getByLabel('Before API file').setInputFiles(envFile('orders.json', spec('number')));
+  await contracts.getByLabel('After API', { exact: true }).fill(spec('string'));
+  await contracts.getByRole('button', { name: 'Compare APIs' }).click();
+  await contracts.getByText('number → string').waitFor();
+  await contracts.getByRole('region', { name: 'Project endpoints' }).waitFor();
+  const [apiReport] = await Promise.all([page.waitForEvent('download'), contracts.getByRole('button', { name: 'Export API report' }).click()]);
+  const apiText = await readFile(await apiReport.path(), 'utf8');
+  assert.equal(JSON.parse(apiText).changes.length, 1);
+  assert.doesNotMatch(apiText, /private-example/);
+  await contracts.getByRole('button', { name: 'Close contracts' }).click();
   await page.getByRole('button', { name: 'Generate Fix Context' }).waitFor();
 
   // 4. AI Readiness (auto runs audit when opened)

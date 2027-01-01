@@ -8,6 +8,7 @@ import ImpactDataSelector from './ImpactDataSelector.jsx';
 import ImpactResults from './ImpactResults.jsx';
 import ImpactTargetSelector from './ImpactTargetSelector.jsx';
 import CoverageExplorer from './CoverageExplorer.jsx';
+import ApiContracts from './ApiContracts.jsx';
 import { ModuleHeader } from './WorkspaceUI.jsx';
 
 const initialOptions = () => ({
@@ -85,6 +86,7 @@ export default function ChangeImpactAnalyzer() {
         description="Pick a file, database column, env key, or prompt to see every file and screen that depends on it."
         actions={(
           <>
+          <ApiContracts ready={analysis?.status === 'ready'} onTrace={(path) => { setKind('file'); setPicked(null); handleSelectSingle(path); }} />
           <CoverageExplorer repository={state.files} paths={analysis?.status === 'ready' ? analysis.result.files : null}
             onTrace={(path) => { setKind('file'); setPicked(null); handleSelectSingle(path); }} />
           <div className="rk-dna-segment" role="group" aria-label="What to trace">

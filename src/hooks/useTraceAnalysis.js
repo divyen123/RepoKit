@@ -67,6 +67,6 @@ export function useTraceAnalysis(analysis, files) {
   return useMemo(() => {
     const current = (entry) => (entry && sameImpactSource(entry.source, analysis, files) ? entry : null);
     return { scan: current(scan), impact: current(answers.impact), pin: current(answers.pin), configuration: current(answers.configuration),
-      outage: current(outage), open, trace, readOutage };
+      endpoints: current(answers.endpoints)?.result, outage: current(outage), open, trace, readOutage };
   }, [scan, answers, outage, analysis, files, open, trace, readOutage]);
 }

@@ -156,6 +156,10 @@ The verification checklist includes affected tests, detected public exports, and
 
 Use **Change Impact → Test coverage** to paste or import a unified Git diff and an LCOV or Istanbul `coverage-final.json` report for the same revision. Both inputs stay in memory, up to 500 KB each. Missed lines have zero executions. Lines with no measurement are listed as unknown and excluded from the percentage. The explorer uses Istanbul statement starts and the largest count per line. Paths must match exactly or have a unique suffix matching the full diff path. **Trace file impact** opens a matching project file. The JSON export omits the source text.
 
+#### API contracts
+
+Open **Change Impact → API contracts** for an inventory of discovered handlers, callers and screens. Select a source location to trace the file. Compare two OpenAPI 3.0 or 3.1 JSON specifications (500 KB each) to flag removed operations, parameter changes, newly required inputs and changes to JSON response fields. The comparison follows local references and nested arrays. Review composed schemas, constraints, dynamic URLs and external clients separately. A matching route identifies a possible consumer, without proving it reads that field. Export the report before closing the dialog. Specifications stay in memory.
+
 #### Columns, env keys, and prompts
 
 Switch **Change Impact** from **Files** to **Columns**, **Env keys**, or **Prompts** to follow one of them through code, API routes, and imports to the screens that depend on it. Each file is listed with the line that links it. The same map opens from the other suites: the **See what uses** icon beside a key in Team .env or a column in Visual Database Schema, and **See What Uses It** in LLM Prompt Manager. If no project is open, RepoKit asks for one first.
