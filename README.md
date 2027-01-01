@@ -152,6 +152,10 @@ Symbol mode narrows direct imports using recorded imported names. Namespace and 
 
 The verification checklist includes affected tests, detected public exports, and suggested validation commands from package manifests. Commands are never run. **Generate Safe Modification Context** opens a file review before transferring selected files and the checklist to Smart Context. Review the generated preview before copying or downloading it. Markdown and JSON impact reports are also available. Results and selections remain in memory.
 
+#### Test coverage
+
+Use **Change Impact → Test coverage** to paste or import a unified Git diff and an LCOV or Istanbul `coverage-final.json` report for the same revision. Both inputs stay in memory, up to 500 KB each. Missed lines have zero executions. Lines with no measurement are listed as unknown and excluded from the percentage. The explorer uses Istanbul statement starts and the largest count per line. Paths must match exactly or have a unique suffix matching the full diff path. **Trace file impact** opens a matching project file. The JSON export omits the source text.
+
 #### Columns, env keys, and prompts
 
 Switch **Change Impact** from **Files** to **Columns**, **Env keys**, or **Prompts** to follow one of them through code, API routes, and imports to the screens that depend on it. Each file is listed with the line that links it. The same map opens from the other suites: the **See what uses** icon beside a key in Team .env or a column in Visual Database Schema, and **See What Uses It** in LLM Prompt Manager. If no project is open, RepoKit asks for one first.

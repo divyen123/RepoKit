@@ -7,6 +7,7 @@ import { useImpactAnalysis } from '../hooks/useImpactAnalysis.js';
 import ImpactDataSelector from './ImpactDataSelector.jsx';
 import ImpactResults from './ImpactResults.jsx';
 import ImpactTargetSelector from './ImpactTargetSelector.jsx';
+import CoverageExplorer from './CoverageExplorer.jsx';
 import { ModuleHeader } from './WorkspaceUI.jsx';
 
 const initialOptions = () => ({
@@ -83,6 +84,9 @@ export default function ChangeImpactAnalyzer() {
         title="Change Impact"
         description="Pick a file, database column, env key, or prompt to see every file and screen that depends on it."
         actions={(
+          <>
+          <CoverageExplorer repository={state.files} paths={analysis?.status === 'ready' ? analysis.result.files : null}
+            onTrace={(path) => { setKind('file'); setPicked(null); handleSelectSingle(path); }} />
           <div className="rk-dna-segment" role="group" aria-label="What to trace">
             {KINDS.map((item) => {
               const count = scan?.targets?.filter((t) => t.kind === item.id).length;
@@ -93,6 +97,7 @@ export default function ChangeImpactAnalyzer() {
               );
             })}
           </div>
+          </>
         )}
       />
       <div className="rk-module-body rk-scroll rk-impact">

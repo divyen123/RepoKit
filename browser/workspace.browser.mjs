@@ -265,6 +265,21 @@ try {
   await page.getByRole('button', { name: /src\/utils\/storage\.js/ }).click();
   await page.getByRole('button', { name: 'Generate Fix Context' }).waitFor();
   assert.match(await page.getByRole('tabpanel').innerText(), /potential impact/i);
+  await page.getByRole('button', { name: 'Test coverage', exact: true }).click();
+  const coverage = page.getByRole('dialog', { name: 'Test coverage explorer' });
+  await coverage.getByLabel('Git diff file').setInputFiles(envFile('patch.diff', '--- a/src/utils/storage.js\n+++ b/src/utils/storage.js\n@@ -1 +1,3 @@\n old\n+added-private\n+missed-line'));
+  await coverage.getByLabel('Coverage report', { exact: true }).fill('SF:/work/src/utils/storage.js\nDA:2,3\nDA:3,0\nend_of_record');
+  await coverage.getByRole('button', { name: 'Check changed lines' }).click();
+  await coverage.getByText('50% of measured additions covered').waitFor();
+  await coverage.getByRole('button', { name: '1 missed' }).click();
+  const changedLines = coverage.getByRole('region', { name: 'Changed line coverage' });
+  assert.match(await changedLines.innerText(), /missed-line/);
+  assert.doesNotMatch(await changedLines.innerText(), /added-private/);
+  const [lineReport] = await Promise.all([page.waitForEvent('download'), coverage.getByRole('button', { name: 'Export line report' }).click()]);
+  assert.doesNotMatch(await readFile(await lineReport.path(), 'utf8'), /added-private|missed-line/);
+  await coverage.getByRole('button', { name: 'Trace file impact' }).click();
+  await coverage.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Generate Fix Context' }).waitFor();
 
   // 4. AI Readiness (auto runs audit when opened)
   await nav.getByRole('tab', { name: 'AI Readiness' }).click();
