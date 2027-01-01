@@ -39,3 +39,5 @@
 .rk-scan-compare > button { text-align: left; justify-self: start; }
 .rk-scan-compare > button:hover { color: var(--accent-text); }
 .rk-scan-compare code { display: block; margin-top: 2px; overflow-wrap: anywhere; font-size: .72rem; }
+.rk-scan-locale { display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; flex-wrap: wrap; }
+.rk-scan-locale select { max-width: min(210px, 72vw); }

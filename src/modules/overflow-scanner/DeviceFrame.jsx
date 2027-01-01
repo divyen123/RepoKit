@@ -3,13 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { syncChanges } from '../../page/changes.js';
 import { byId, frameHtml, idOf, prepare, scrollerOf, scrollShare } from '../../page/frame.js';
+import { localizeCopy } from '../../page/localization.js';
 
 const KEYS = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.85, PageUp: -0.85, Home: -1e6, End: 1e6 };
 
 /** The page on one screen. Scrolling and clicking are told to the others. `marks` are [{ id, text, tone }]. An `isAway` screen can't be seen, but is still measured. */
-export default function DeviceFrame({ screen, page, changes, scale, marks, isBig, isAway, onBig, onReady, onScroll, onPick }) {
+export default function DeviceFrame({ screen, page, sample, changes, scale, marks, isBig, isAway, onBig, onReady, onScroll, onPick }) {
   const { view, isTurning } = useScreenCopy(page, screen.width), frame = useRef(null), [doc, setDoc] = useState(null), [boxes, setBoxes] = useState([]), [thumb, setThumb] = useState(null), html = useMemo(() => frameHtml(view.html, view.source === 'folder'), [view.html, view.source]);
-  const load = () => { const next = frame.current.contentDocument; if (!next?.body) return; prepare(next); setDoc(next); };
+  const load = () => { const next = frame.current.contentDocument; if (!next?.body) return; prepare(next); localizeCopy(next, sample); setDoc(next); };
   useEffect(() => { if (doc?.defaultView && !isTurning) { syncChanges(doc, changes); onReady(screen.id, doc, changes); } }, [doc, changes, screen.id, isTurning, onReady]);
   const measure = useCallback(() => { if (!doc?.defaultView) return; setThumb(doc.defaultView.innerWidth === doc.documentElement.clientWidth && scrollShare(doc.scrollingElement)); setBoxes(marks.flatMap((mark) => { const box = byId(doc, mark.id)?.getBoundingClientRect(); return box?.width ? [{ ...mark, left: Math.max(0, box.left) * scale, top: box.top * scale, width: (Math.min(box.right, screen.width) - Math.max(0, box.left)) * scale, height: box.height * scale }] : []; })); }, [doc, marks, scale, screen.width]);
   useLayoutEffect(() => {

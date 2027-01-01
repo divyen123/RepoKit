@@ -362,6 +362,8 @@ Click a part that misbehaves. RepoKit draws the chain of boxes around it and mar
 
 ### Overflow Scanner
 
+Pin a scan and choose **Localization** on a copied page. Try longer translations, Arabic right-to-left layout, long usernames on short labels, or strings without breaks. The synthetic samples are for layout testing. Each switch rebuilds and measures the four preview copies. Compare with the pin, save a picture or copy selectors. **Restore original** brings back the original text and any existing edits. Samples never change your source or the running app.
+
 - Scrolling and picking on one screen happens on all four. With the helper, so do clicks and typing in your running app.
 - It marks what sticks out of the page, cut-off words, bars that overlap, and buttons too small for a finger, with their selectors. **Save picture** puts all screens in one marked picture.
 - **Pin scan** on a page or a running app, then apply a fix or choose **Check again** in the live view. Review new, resolved and existing findings per selector, issue type and screen. Moving a box alone doesn't create a new issue. Changing a selector can count as a resolution and a new finding.

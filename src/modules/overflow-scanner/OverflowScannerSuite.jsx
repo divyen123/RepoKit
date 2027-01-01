@@ -20,6 +20,8 @@ import PageNotice from '../frontend/PageNotice.jsx';
 import CommandLine from './CommandLine.jsx';
 import DeviceFrame from './DeviceFrame.jsx';
 import LiveScreens from './LiveScreens.jsx';
+import { ORIGINAL, sampleName } from '../../core/page/localization.js';
+import Localization from './Localization.jsx';
 import ScanComparison from './ScanComparison.jsx';
 import '../ui-check/ui-check.css';
 import './overflow-scanner.css';
@@ -50,10 +52,15 @@ function CopiedScreens({ active, focus, onLive }) {
   const openSuite = useOpenSuite();
   const [last, setLast] = useState(focus);
   const { page, changes, addChange } = usePage(), room = useRef(null), docs = useRef({});
+  const [sample, setSample] = useState(ORIGINAL);
+  const testing = sample.mode !== 'original', label = sampleName(sample);
   const [big, setBig] = useState(null), [scans, setScans] = useState({}), [opened, setOpened] = useState(null), [picked, setPicked] = useState(null), [tab, setTab] = useState('found'), [fixes, setFixes] = useState({}), [status, setStatus] = useState(''), [shown, setShown] = useState(page);
   if (shown !== page || last !== focus) {
     setLast(focus); setBig(null); setShown(page); setOpened(null); setPicked(null); setTab('found'); setStatus('');
-    if (shown !== page) { setScans({}); setFixes({}); }
+    if (shown !== page) { setScans({}); setFixes({}); setSample(ORIGINAL); }
+  }
+  function testSample(next) {
+    setSample(next); setScans({}); setFixes({}); setOpened(null); setPicked(null); setTab('found'); setStatus('');
   }
   const size = usePreviewSize(room);
 
@@ -75,7 +82,7 @@ function CopiedScreens({ active, focus, onLive }) {
 
   // A fix is tried on all screens. That takes a moment, so only for the one that is open.
   useEffect(() => {
-    if (!active || !current || fixes[current.key] !== undefined || !isDone) return undefined;
+    if (testing || !active || !current || fixes[current.key] !== undefined || !isDone) return undefined;
     const timer = setTimeout(() => {
       const screens = DEVICES.map(({ id }) => ({ id, doc: docs.current[id], isTouch: isTouch(id) }));
       // A screen that is still loading calls `ready` when it is done, and that brings us back here.
@@ -84,7 +91,7 @@ function CopiedScreens({ active, focus, onLive }) {
       setFixes((old) => ({ ...old, [current.key]: fix }));
     }, 30);
     return () => clearTimeout(timer);
-  }, [active, current, fixes, isDone]);
+  }, [active, current, fixes, isDone, testing]);
 
   function follow(id, under) { const place = placeOf(docs.current[id], under); for (const [other, doc] of Object.entries(docs.current)) if (other !== id && doc.defaultView) goToPlace(doc, place); }
   function open(item) {
@@ -93,16 +100,17 @@ function CopiedScreens({ active, focus, onLive }) {
   }
   async function picture() {
     setStatus('Drawing all screens…');
-    try { const blob = await drawGrid(DEVICES.map((screen) => ({ ...screen, doc: docs.current[screen.id] })), items, `${page.title}, ${items.length} place${items.length === 1 ? '' : 's'} to fix`); downloadBlob('screens.png', blob); setStatus('Saved as screens.png.'); } catch (error) { setStatus(error.message); }
+    try { const blob = await drawGrid(DEVICES.map((screen) => ({ ...screen, doc: docs.current[screen.id] })), items, `${testing ? label + ' · ' : ''}${page.title}, ${items.length} place${items.length === 1 ? '' : 's'} to fix`); downloadBlob('screens.png', blob); setStatus('Saved as screens.png.'); } catch (error) { setStatus(error.message); }
   }
 
   const tabs = [['found', 'Doesn’t fit', items.length], ['changes', 'Changes', changes.length]];
   return (
     <div className="rk-fe-module rk-scan">
       <PageBar>
+        <Localization sample={sample} onChange={testSample} />
         {page.source !== 'workbench' && <button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button>}
         <button type="button" className="rk-dna-button" disabled={!isDone} onClick={picture}><Camera aria-hidden="true" /> Save picture</button>
-        <button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button>
+        <button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard((testing ? label + '\n' : '') + reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button>
       </PageBar>
       <PageNotice />
       <div className="rk-fe-body">
@@ -110,7 +118,7 @@ function CopiedScreens({ active, focus, onLive }) {
           {active && pack && DEVICES.map((screen) => (
             <Fragment key={screen.id}>
               {pack.rows.length > 1 && screen === pack.rows[1][0] && <i className="rk-scan-break" />}
-              <DeviceFrame key={page.key} screen={screen} page={page} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} isAway={Boolean(big) && big !== screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />
+              <DeviceFrame key={page.key + label} screen={screen} page={page} sample={sample} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} isAway={Boolean(big) && big !== screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />
             </Fragment>
           ))}
         </div>
@@ -118,6 +126,7 @@ function CopiedScreens({ active, focus, onLive }) {
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-scan-${id}`} aria-selected={tab === id} aria-controls="rk-scan-panel" onClick={() => setTab(id)}>{label}<span data-tone={id === 'found' ? 'wrong' : id}>{count}</span></button>)}</div>
           <div id="rk-scan-panel" role="tabpanel" aria-labelledby={`rk-scan-${tab}`} className="rk-scroll">
             <p className="rk-fe-status" role="status">{status}</p>
+            {testing && <p className="rk-fe-hint">{label} · Synthetic text on page copies only. {sample.mode === 'username' && 'Short labels stand in for usernames. '}Switch to original text to review and apply fixes. <button type="button" className="rk-dna-button" onClick={() => testSample(ORIGINAL)}>Restore original</button></p>}
             <ScanComparison key={page.key} items={items} ready={isDone} hidden={tab !== 'found'} onShow={open} />
             {tab === 'changes' ? <ChangeList /> : (
               <>
@@ -135,11 +144,12 @@ function CopiedScreens({ active, focus, onLive }) {
                             <thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th></tr></thead>
                             <tbody>{item.screens.map(({ id, label, box }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td></tr>)}</tbody>
                           </table>
-                          <button type="button" className="rk-dna-button" onClick={() => openSuite('layout-debugger', {
+                          {!testing && <><button type="button" className="rk-dna-button" onClick={() => openSuite('layout-debugger', {
                             kind: 'overflow', pageKey: page.key, part: item.part, text: item.screens[0].text,
                             width: DEVICES.find((device) => device.id === item.screens[0].id).width,
                           })}>Explain in Layout Debugger</button>
                           {fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />}
+                          </>}
                         </div>}
                       </li>
                     ))}</ul></section>
