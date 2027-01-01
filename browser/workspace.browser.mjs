@@ -139,6 +139,23 @@ try {
   await page.setViewportSize({ width: 1520, height: 920 });
   await page.getByRole('switch', { name: 'Resend' }).click();
   await page.getByRole('status').filter({ hasText: 'Everything is on.' }).waitFor();
+  await page.getByRole('button', { name: 'Missing configuration' }).click();
+  const config = page.getByRole('dialog', { name: 'Missing configuration' });
+  await config.getByLabel('DATABASE_URL', { exact: true }).check();
+  await config.getByText('GET /api/orders', { exact: true }).waitFor();
+  assert.match(await config.getByRole('region', { name: 'Configuration screens' }).innerText(), /Reviews · Hides the failure/);
+  await config.getByLabel('RESEND_API_KEY', { exact: true }).check();
+  await config.getByLabel('Service for RESEND_API_KEY').selectOption({ label: 'Trace references only' });
+  await config.getByText(/No service linked/).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await config.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const [impactFile] = await Promise.all([page.waitForEvent('download'), config.getByRole('button', { name: 'Export impact' }).click()]);
+  const missingReport = JSON.parse(await readFile(await impactFile.path(), 'utf8'));
+  assert.deepEqual(missingReport.keys.map((item) => item.services), [['PostgreSQL'], []]);
+  await config.getByRole('button', { name: 'Add failures to map' }).click();
+  await outage.filter({ hasText: 'With PostgreSQL off, 3 screens hide it and 2 tell the user.' }).waitFor();
+  await page.getByRole('button', { name: 'Turn everything on' }).click();
+  await page.setViewportSize({ width: 1520, height: 920 });
 
   // Migration Rehearsal with its example workshop: the keys, a stop where a screen breaks, a change in the diagram, the fix list
   await switcher.click();

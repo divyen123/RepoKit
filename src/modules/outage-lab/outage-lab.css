@@ -192,3 +192,21 @@ button.rk-outage-place:hover { color: var(--accent-text); text-decoration-color:
 .rk-outage-case[data-state="hides"] .rk-code-lines > span[data-marked="true"] { background: var(--err-bg); }
 .rk-outage-case[data-state="shows"] .rk-code-lines > span[data-marked="true"] { background: var(--ok-bg); }
 .rk-outage-case[data-state="unsure"] .rk-code-lines > span[data-marked="true"] { background: var(--warn-bg); }
+
+.rk-config[open] { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; text-align: left; font-size: .84rem; }
+.rk-config header, .rk-config footer, .rk-config-key label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.rk-config h2 { font-size: 1.05rem; font-weight: 600; }
+.rk-config p { color: var(--text-secondary); }
+.rk-config :is(h3, b, .rk-config-key label) { font-weight: 600; }
+.rk-config-keys { display: flex; flex-wrap: wrap; gap: 6px; max-height: 20vh; overflow: auto; }
+.rk-config-keys label { display: flex; align-items: center; gap: 6px; padding: 6px 10px; cursor: pointer; }
+.rk-config-keys label, .rk-config-results section { border: 1px solid var(--border-subtle); border-radius: 8px; }
+.rk-config-keys label:has(:checked) { background: var(--accent-soft); border-color: var(--accent-border); }
+.rk-config-key { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.rk-config .rk-ws-input { max-width: 100%; min-width: 0; }
+.rk-config-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%),1fr)); gap: 10px; }
+.rk-config-results section { padding: 12px; }
+.rk-config-results p { margin-top: 7px; }
+.rk-config [data-verdict="hides"] { color: var(--err-text); }
+.rk-config [data-verdict="shows"] { color: var(--ok-text); }
+.rk-config footer { justify-content: flex-end; }

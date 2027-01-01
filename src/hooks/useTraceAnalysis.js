@@ -35,7 +35,8 @@ export function useTraceAnalysis(analysis, files) {
         if (data.type === 'outage') setOutage({ source, map: data.map, done: data.done, total: data.total, error: data.error });
         if (data.type === 'result') {
           const slot = Object.keys(asked.current.slots).find((name) => asked.current.slots[name].id === data.id);
-          if (slot) setAnswers((old) => ({ ...old, [slot]: { source, ...asked.current.slots[slot], result: data.result } }));
+          const request = asked.current.slots[slot];
+          if (request) setAnswers((old) => ({ ...old, [slot]: { source, ...request, result: data.result } }));
         }
         if (data.type === 'error') fail(data.message);
       };
@@ -65,6 +66,7 @@ export function useTraceAnalysis(analysis, files) {
 
   return useMemo(() => {
     const current = (entry) => (entry && sameImpactSource(entry.source, analysis, files) ? entry : null);
-    return { scan: current(scan), impact: current(answers.impact), pin: current(answers.pin), outage: current(outage), open, trace, readOutage };
+    return { scan: current(scan), impact: current(answers.impact), pin: current(answers.pin), configuration: current(answers.configuration),
+      outage: current(outage), open, trace, readOutage };
   }, [scan, answers, outage, analysis, files, open, trace, readOutage]);
 }

@@ -11,11 +11,12 @@ import { useTraceAnalysis } from '../../hooks/useTraceAnalysis.js';
 import OutageMap from './OutageMap.jsx';
 import OutagePanel from './OutagePanel.jsx';
 import Recovery from './Recovery.jsx';
+import Configuration from './Configuration.jsx';
 import './outage-lab.css';
 
 const STEP = 420; // milliseconds that a failure takes along one line, as in outage-lab.css
 
-function Lab({ map, files, name, firstOff = [], notice, onOpenFile }) {
+function Lab({ map, analysis, files, name, firstOff = [], notice, onOpenFile }) {
   const [switched, setSwitched] = useState(firstOff);
   const [picked, setPicked] = useState(null);
   const [open, setOpen] = useState([]);
@@ -72,6 +73,7 @@ function Lab({ map, files, name, firstOff = [], notice, onOpenFile }) {
           {off.length ? summarize(map, off, state) : 'Everything is on. Switch off a part to see which screens tell the user and which ones hide it.'}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
+          <Configuration map={map} analysis={analysis} onApply={(ids) => change([...new Set([...off, ...ids])])} />
           {off.length > 0 && <button type="button" className="rk-dna-button" onClick={() => change([])}><Power aria-hidden="true" /> Turn everything on</button>}
           {off.length > 0 && view === 'map' && <button type="button" className="rk-dna-button" aria-pressed={onlyBroken} onClick={() => setOnlyBroken((is) => !is)}><Filter aria-hidden="true" /> Only what breaks</button>}
           {state.counts.hides > 0 && <button type="button" className="rk-cta rk-ws-btn" onClick={copy}>{isCopied ? <Check aria-hidden="true" /> : <ClipboardList aria-hidden="true" />} {isCopied ? 'Copied' : 'Copy fix list'}</button>}
@@ -103,7 +105,8 @@ export default function OutageLabSuite({ active, repoFiles, repoName, onOpenProj
   const [wantsExample, setWantsExample] = useState(false);
   const isExample = !repoFiles || wantsExample;
   const project = useSharedTrace(), example = useTraceAnalysis(isExample ? EXAMPLE_ANALYSIS : null, EXAMPLE_FILES);
-  const { outage, scan, readOutage } = isExample ? example : project;
+  const analysis = isExample ? example : project;
+  const { outage, scan, readOutage } = analysis;
   useEffect(() => { if (active) readOutage(); }, [active, readOutage]);
 
   const { map } = outage || {}, error = outage?.error || (!map && scan?.error);
@@ -115,7 +118,7 @@ export default function OutageLabSuite({ active, repoFiles, repoName, onOpenProj
   }
   if (!map.parts.some((part) => part.isLinked)) {
     return (
-      <Message title="Nothing to switch off in this project" actions={openExample}>
+      <Message title="Nothing to switch off in this project" actions={<><Configuration map={map} analysis={analysis} />{openExample}</>}>
         No database, outside service or API route was found that a screen depends on. Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, Hono, Koa, Next.js and SvelteKit.
       </Message>
     );
@@ -123,7 +126,7 @@ export default function OutageLabSuite({ active, repoFiles, repoName, onOpenProj
   const database = map.parts.find((part) => part.kind === 'database' && part.name === 'PostgreSQL');
   return (
     <Lab key={isExample ? 'example' : repoName} map={map} files={isExample ? EXAMPLE_FILES : repoFiles} name={isExample ? EXAMPLE_NAME : repoName}
-      firstOff={isExample && database ? [database.id] : []} onOpenFile={isExample ? null : onOpenFile}
+      analysis={analysis} firstOff={isExample && database ? [database.id] : []} onOpenFile={isExample ? null : onOpenFile}
       notice={isExample && (
         <div className="rk-outage-notice">
           <p>This is an example shop. {repoFiles ? 'Your own project is still open.' : 'Open a project to map your own app. Nothing leaves your browser.'}</p>

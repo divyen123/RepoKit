@@ -286,6 +286,8 @@ The RepoKit server needs network access to MongoDB. Remote connections require v
 
 ## Outage Lab
 
+Open **Missing configuration** to simulate one or more absent environment keys. Review the use sites, adjust the matched service or choose **Trace references only**. The preview starts with every service on and marks unconfirmed paths for review. **Add failures to map** combines the matched switches with existing outages. Export a JSON report containing names and locations without key values. Static tracing can miss dynamic references, defaults and startup checks.
+
 Open a project, then choose **Outage Lab** to see what the app depends on: its databases, the outside services it calls, its API routes, and its screens. Switch a part off, and the failure travels along the map to every screen that needs it. Without a project, an example shop is shown.
 
 - **Red** screens hide the failure. They look empty, old, or as if everything had worked. **Green** screens tell the user. **Yellow** ones could not be followed, so check them by hand.
