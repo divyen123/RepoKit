@@ -296,6 +296,8 @@ The RepoKit server needs network access to MongoDB. Remote connections require v
 
 ## Outage Lab
 
+**Slow services** simulates eight sequential requests to a route using one dependency, starting independently of the outage switches. Set per-attempt delay and timeout, retries, retry pause, intermittent failures and the screen deadline. A timeout wins ties. The server may keep retrying after the screen gives up. The fallback label comes from static analysis of the service failure path. **Review in Network Chaos** transfers an editable approximation of the eight browser responses. Review the method and exact path, especially for dynamic routes. Steps cap the added delay at 10 seconds, approximate timeouts with offline responses and pass successful or fallback responses through to the development server.
+
 Open **Missing configuration** to simulate one or more absent environment keys. Review the use sites, adjust the matched service or choose **Trace references only**. The preview starts with every service on and marks unconfirmed paths for review. **Add failures to map** combines the matched switches with existing outages. Export a JSON report containing names and locations without key values. Static tracing can miss dynamic references, defaults and startup checks.
 
 Open a project, then choose **Outage Lab** to see what the app depends on: its databases, the outside services it calls, its API routes, and its screens. Switch a part off, and the failure travels along the map to every screen that needs it. Without a project, an example shop is shown.
@@ -308,7 +310,7 @@ Open a project, then choose **Outage Lab** to see what the app depends on: its d
 
 Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, Hono, Koa, Next.js, and SvelteKit. It recognizes databases and services by their npm packages and by the addresses that requests go to.
 
-**Limits:** the code is read, never run. Requests in Vue and Svelte files are shown as not sure, and GraphQL, tRPC, and NestJS controllers are not followed. Green means that the code sets a message, not that the message is clear. Slow services and missing env keys are not covered.
+**Limits:** the code is read, never run. Requests in Vue and Svelte files are shown as not sure, and GraphQL, tRPC, and NestJS controllers are not followed. Green means the code sets a message. Service timings are assumptions.
 
 ## Migration Rehearsal
 

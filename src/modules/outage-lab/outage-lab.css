@@ -210,3 +210,12 @@ button.rk-outage-place:hover { color: var(--accent-text); text-decoration-color:
 .rk-config [data-verdict="hides"] { color: var(--err-text); }
 .rk-config [data-verdict="shows"] { color: var(--ok-text); }
 .rk-config footer { justify-content: flex-end; }
+.rk-slow label { display: grid; gap: 4px; min-width: 0; }
+.rk-slow-inputs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(225px,100%),1fr)); gap: 10px; }
+.rk-slow-runs summary { cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 5px 0; font-variant-numeric: tabular-nums; }
+.rk-slow-runs summary::before { content: '+'; }
+.rk-slow-runs [open] summary::before { content: '−'; }
+.rk-slow-runs summary span:first-child { width: min(65%, 245px); }
+.rk-slow-runs summary span:last-child { flex: 1; position: relative; height: 8px; background: var(--border-subtle); }
+.rk-slow-runs :is(i, em) { position: absolute; height: 100%; background: currentColor; border-radius: 3px; }
+.rk-slow-runs em { height: 16px; top: -4px; width: 2px; }

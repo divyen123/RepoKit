@@ -53,7 +53,7 @@ export default function NetworkChaosSuite({ active, focus }) {
   return (
     <div className="rk-fe-module rk-chaos">
       <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}>
-        <ScenarioBuilder pull={pull} levers={levers} ready={app.step === 'here'} supported={supported} example={!address} start={setRun} />
+        <ScenarioBuilder pull={pull} levers={levers} ready={app.step === 'here'} supported={supported} example={!address} start={setRun} incoming={focus?.kind === 'slow' ? focus.plan : null} />
         <ResponseEditor home={address ? new URL(address).origin : 'https://harbor.example'} requests={requests} supported={canMock && app.step === 'here'}
           apply={(fixture) => { setRun(null); pull({ fixture }); }} />
         <button type="button" className="rk-dna-button" onClick={() => { unheard.current = levers.scenario || levers.fixture ? CALM : levers; setRun(null); setRound(round + 1); }}><RotateCw aria-hidden="true" /> Load again</button>

@@ -26,8 +26,9 @@ function Step({ step, index, update, move, length }) {
   </li>;
 }
 
-export default function ScenarioBuilder({ pull, levers, ready, supported, example, start }) {
+export default function ScenarioBuilder({ pull, levers, ready, supported, example, start, incoming }) {
   const dialog = useRef(null);
+  const [handled, setHandled] = useState(null);
   const openSuite = useOpenSuite();
   const [plan, setPlan] = useState(() => ({ ...defaultScenario(), path: example ? '/api/weather' : '' }));
   const [saved, setSaved] = useState([]), [name, setName] = useState('');
@@ -46,6 +47,12 @@ export default function ScenarioBuilder({ pull, levers, ready, supported, exampl
   }
   return <>
     <button type="button" className="rk-dna-button" onClick={() => dialog.current.showModal()}><ListOrdered />Scenario builder</button>
+    {incoming && handled !== incoming && <>
+      <button type="button" className="rk-dna-button" onClick={() => {
+        setPlan(incoming); setHandled(incoming); dialog.current.showModal();
+      }}>Review slow service</button>
+      <button type="button" className="rk-ws-ghost-btn" onClick={() => setHandled(incoming)}>Dismiss</button>
+    </>}
     <dialog ref={dialog} className="rk-source-dialog rk-scenario" aria-label="Scenario builder">
       <header><h2>Scenario builder</h2>
         <button type="button" className="rk-ws-icon-btn" aria-label="Close scenario builder" onClick={() => dialog.current.close()}><X /></button>

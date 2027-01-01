@@ -157,6 +157,25 @@ try {
   await page.getByRole('button', { name: 'Turn everything on' }).click();
   await page.setViewportSize({ width: 1520, height: 920 });
 
+  await page.getByRole('button', { name: 'Slow services', exact: true }).click();
+  const slow = page.getByRole('dialog', { name: 'Slow services' });
+  await slow.getByText(/24 service attempts · 8 screen timeouts/).waitFor();
+  await slow.getByLabel('Service delay (ms)').fill('420');
+  await slow.getByLabel('Fail every Nth').fill('2');
+  await slow.getByText(/15 service attempts · 0 screen timeouts/).waitFor();
+  await slow.locator('summary').nth(1).click();
+  await slow.getByText('Attempt 2 · 670–1090 ms · Success').first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await slow.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1520, height: 920 });
+  await slow.getByRole('button', { name: 'Review in Network Chaos' }).click();
+  await page.getByRole('button', { name: 'Review slow service' }).click();
+  const draft = page.getByRole('dialog', { name: 'Scenario builder' });
+  assert.equal(await draft.getByLabel('Delay 2', { exact: true }).inputValue(), '1090');
+  assert.equal(await draft.getByLabel('Request path').inputValue(), '/api/products');
+  await draft.getByRole('button', { name: 'Close scenario builder' }).click();
+  assert.equal(await page.getByRole('region', { name: 'Scenario progress' }).count(), 0);
+
   // Migration Rehearsal with its example workshop: the keys, a stop where a screen breaks, a change in the diagram, the fix list
   await switcher.click();
   await page.getByRole('option', { name: /Migration Rehearsal/ }).click();

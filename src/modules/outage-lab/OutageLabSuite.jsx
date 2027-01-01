@@ -12,6 +12,7 @@ import OutageMap from './OutageMap.jsx';
 import OutagePanel from './OutagePanel.jsx';
 import Recovery from './Recovery.jsx';
 import Configuration from './Configuration.jsx';
+import SlowServices from './SlowServices.jsx';
 import './outage-lab.css';
 
 const STEP = 420; // milliseconds that a failure takes along one line, as in outage-lab.css
@@ -74,6 +75,7 @@ function Lab({ map, analysis, files, name, firstOff = [], notice, onOpenFile }) 
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           <Configuration map={map} analysis={analysis} onApply={(ids) => change([...new Set([...off, ...ids])])} />
+          <SlowServices map={map} />
           {off.length > 0 && <button type="button" className="rk-dna-button" onClick={() => change([])}><Power aria-hidden="true" /> Turn everything on</button>}
           {off.length > 0 && view === 'map' && <button type="button" className="rk-dna-button" aria-pressed={onlyBroken} onClick={() => setOnlyBroken((is) => !is)}><Filter aria-hidden="true" /> Only what breaks</button>}
           {state.counts.hides > 0 && <button type="button" className="rk-cta rk-ws-btn" onClick={copy}>{isCopied ? <Check aria-hidden="true" /> : <ClipboardList aria-hidden="true" />} {isCopied ? 'Copied' : 'Copy fix list'}</button>}
