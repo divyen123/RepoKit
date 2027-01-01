@@ -34,6 +34,21 @@ try {
   await edit('PostgreSQL DDL source', 'CREATE TABLE addresses (street text);');
   const addresses = page.locator('.react-flow__node[data-id="public.addresses"]');
   await addresses.waitFor();
+  await click('Compare schemas');
+  const comparison = page.getByRole('dialog', { name: 'Compare schemas' });
+  await comparison.getByLabel('Snapshot name').fill('Staging');
+  await click('Pin schema');
+  await edit('PostgreSQL DDL source', 'CREATE TABLE addresses (street text, city text); CREATE INDEX by_city ON addresses(city);');
+  await click('Compare schemas');
+  await comparison.getByText('public.addresses.city', { exact: true }).waitFor();
+  const diff = JSON.parse(await download('Export differences'));
+  assert.equal(diff.baseline, 'Staging');
+  assert.deepEqual(diff.differences.map((row) => row.kind), ['Column', 'Index']);
+  await comparison.getByText(/Migration SQL/).click();
+  await click('Open in Migration Rehearsal');
+  await page.locator('.rk-script-draft .cm-content:visible').filter({ hasText: /ADD COLUMN city text/ }).waitFor();
+  await click('Back to DB Schema');
+  await addresses.waitFor();
 
   await click('MongoDB');
   await page.getByRole('heading', { name: 'customers' }).waitFor();
@@ -119,12 +134,21 @@ try {
   await click('Needs review 1');
   await button('Inspect email').waitFor();
   assert.equal(await button('Inspect _id').count(), 0);
+  await click('Compare schemas');
+  await click('Pin schema');
   await click('Import JSON');
   await click('Multiple collections');
   await label('Paste JSON').fill('{"users":[{"_id":1}],"posts":[{"userId":2}]}');
   await click('Load sample');
   await click(/^posts 1/);
   await button(/userId.*users.*1 unmatched/).waitFor();
+  await click('Compare schemas');
+  await comparison.getByText(/1\/2/).first().waitFor();
+  const report = await download('Export differences');
+  assert.doesNotMatch(report, /sample-private/);
+  assert.ok(JSON.parse(report).differences.some((item) => item.path === 'email' && item.status === 'Missing'));
+  await click('Clear pinned schema');
+  await click('Close comparison');
   await page.setViewportSize({ width: 390, height: 810 });
   for (const view of ['Schema', 'Query', 'Migration']) {
     await click(view);

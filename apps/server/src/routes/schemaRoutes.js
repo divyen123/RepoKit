@@ -129,6 +129,24 @@ export async function introspectPostgres(client) {
   `);
   const fkSet = new Set(fkRes.rows.map((r) => `${r.from_schema}.${r.from_table}.${r.from_column}`));
 
+  // Restrict the comparison to visible tables and ordinary column indexes. Exclude expression
+  // text and predicates, which may contain literals. PK and single-column UNIQUE are column flags.
+  const indexRes = await client.query(`
+    SELECT ns.nspname AS table_schema, tab.relname AS table_name, idx.relname AS name,
+           am.amname AS method, i.indisunique AS is_unique, con.contype AS constraint_type,
+           (i.indpred IS NOT NULL OR i.indexprs IS NOT NULL OR i.indnatts <> i.indnkeyatts) AS complex,
+           ARRAY(SELECT attr.attname::text FROM unnest(i.indkey) WITH ORDINALITY AS k(num, ord)
+                 JOIN pg_catalog.pg_attribute attr ON attr.attrelid = tab.oid AND attr.attnum = k.num
+                 ORDER BY k.ord) AS columns
+      FROM pg_catalog.pg_index i
+      JOIN pg_catalog.pg_class tab ON tab.oid = i.indrelid
+      JOIN pg_catalog.pg_namespace ns ON ns.oid = tab.relnamespace
+      JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid
+      JOIN pg_catalog.pg_am am ON am.oid = idx.relam
+      LEFT JOIN pg_catalog.pg_constraint con ON con.conindid = idx.oid AND con.contype = 'u'
+     WHERE NOT i.indisprimary AND i.indisvalid AND ns.nspname NOT IN ('pg_catalog','information_schema')
+  `);
+
   const enumRes = await client.query(`
     SELECT n.nspname AS type_schema, t.typname AS type_name, e.enumlabel AS label
     FROM pg_catalog.pg_enum e
@@ -185,7 +203,17 @@ export async function introspectPostgres(client) {
     toColumn: r.to_column,
   }));
 
-  return { schemas: Array.from(schemas).sort(), tables: Array.from(tableMap.values()), relations, enums };
+  const indexes = [];
+  let skipped = 0;
+  for (const row of indexRes.rows) {
+    const table = tableMap.get(`${row.table_schema}.${row.table_name}`);
+    if (!table) continue;
+    if (row.complex || !row.columns.every((name) => table.columns.some((col) => col.name === name))) { skipped++; continue; }
+    if (row.constraint_type === 'u' && row.columns.length === 1) {
+      table.columns.find((col) => col.name === row.columns[0]).unique = true;
+    } else indexes.push({ table: table.id, name: row.name, method: row.method, unique: row.is_unique, columns: row.columns });
+  }
+  return { schemas: Array.from(schemas).sort(), tables: Array.from(tableMap.values()), relations, enums, indexes, skipped };
 }
 
 /** The saved connection, as long as it belongs to the project. Knowing its id is not enough to reach it. */

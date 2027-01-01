@@ -25,6 +25,8 @@ import GlideSelect from '../../components/GlideSelect.jsx';
 import ImpactLink from '../../components/ImpactLink.jsx';
 import { useSaas } from '../../context/useSaas.js';
 import ResultComparison from './ResultComparison.jsx';
+import SchemaComparison from './SchemaComparison.jsx';
+import { pgSnapshot } from '../../core/schemaComparison.js';
 import useSqlQuery from './useSqlQuery.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
 import { isBinaryExtension, MAX_FILE_BYTES, shouldIgnorePath } from '../../core/ignoreRules.js';
@@ -108,9 +110,10 @@ export default function DbSchemaSuite({ active = true, mongoOpen, onMongoOpen, .
 
 function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, onLiveStateChange, onSchemaChange, onShowImpact }) {
   const { pin } = useFollow();
-  const { isConnected, activeProject } = useSaas();
+  const { isConnected, activeProject, user } = useSaas();
   const projectId = isConnected ? activeProject.id : '';
-  const [openProject, setOpenProject] = useState(projectId);
+  const scope = isConnected ? [user.id, projectId, activeProject.role].join('/') : '';
+  const [openProject, setOpenProject] = useState(scope);
   const [ddl, setDdl] = useState(SAMPLE_PG_SCHEMA);
   const [liveSchema, setLiveSchema] = useState(null);
   const [activeConnectionId, setActiveConnectionId] = useState('');
@@ -134,8 +137,8 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
   const lastEpochRef = useRef(0);
 
   // A connection, its live tables and their notes belong to one project, so none of them stays when another one is opened.
-  if (projectId !== openProject) {
-    setOpenProject(projectId);
+  if (scope !== openProject) {
+    setOpenProject(scope);
     setActiveConnectionId('');
     if (liveSchema) {
       setLiveSchema(null);
@@ -377,8 +380,8 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
 
   const handleRunQuery = () => run(queryText);
 
-  function handleIntrospected(schema, noteRows) {
-    setLiveSchema(schema);
+  function handleIntrospected(schema, noteRows, label) {
+    setLiveSchema({ ...schema, warnings: schema.warnings || [], sourceLabel: label });
     manualPosRef.current = {};
     setManualPositions({});
     setLayoutEpoch((prev) => prev + 1);
@@ -444,6 +447,8 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import from Hub ({repoSqlPaths.length} .sql)
               </button>
             )}
+            <SchemaComparison key={scope} onImpact={onShowImpact && showColumn}
+              capture={() => pgSnapshot(parsed, liveSchema ? null : ddl, liveSchema?.sourceLabel || (isDemo ? 'Example' : 'Local DDL'))} />
             <button type="button" onClick={handleAutoLayout} className="rk-dna-button inline-flex items-center gap-1.5">
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> Auto-layout
             </button>
@@ -645,7 +650,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                   Paste PostgreSQL migrations to re-render the ER diagram live.
                 </p>
                 <div className="min-h-[300px] flex-1">
-                  <SqlEditor value={ddl} onChange={setDdl} schemaSpec={schemaSpec} ariaLabel="PostgreSQL DDL source" />
+                  <SqlEditor value={ddl} onChange={(text) => { setLiveSchema(null); setDdl(text); }} schemaSpec={schemaSpec} ariaLabel="PostgreSQL DDL source" />
                 </div>
                 {parsed.warnings.length > 0 && (
                   <ul className="space-y-1 text-xs text-[var(--warn-text)]">

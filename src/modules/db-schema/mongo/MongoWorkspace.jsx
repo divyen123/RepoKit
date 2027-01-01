@@ -13,6 +13,9 @@ export default function MongoWorkspace({ switcher, active }) {
   const scope = isConnected ? [user.id, activeProject.id, activeProject.role].join('/') : '';
   const [connection, setConnection] = useState(null);
   const [managing, setManaging] = useState(false);
+  const [pinned, setPinned] = useState(null);
+  if (pinned && pinned.scope !== scope) setPinned(null);
+  const comparison = { pinned: pinned?.scope === scope ? pinned.snapshot : null, onPin: (snapshot) => setPinned(snapshot && { scope, snapshot }) };
   // A project, role or account change discards all remote data, including pending reads.
   if (connection && connection.scope !== scope) setConnection(null);
   const live = connection?.scope === scope ? connection : null;
@@ -43,11 +46,11 @@ export default function MongoWorkspace({ switcher, active }) {
               <button type="button" className="rk-cta rk-ws-btn" onClick={() => setImporting(true)}><Upload size={14} />Import JSON</button>
             </div>
           </div>
-          <Collection key={version + ':' + collection.name} collection={collection} collections={collections} onSelect={setCollection} />
+          <Collection key={version + ':' + collection.name} collection={collection} collections={collections} onSelect={setCollection} comparison={comparison} />
           {active && importing && <ImportDialog onImport={load} onClose={() => setImporting(false)} />}
         </div>
       </div>
-      {live && <LiveWorkspace key={live.id + ':' + live.version} connection={live} switcher={switcher}
+      {live && <LiveWorkspace key={live.id + ':' + live.version} connection={live} switcher={switcher} comparison={{ ...comparison, source: live.name }}
         canRead={['owner', 'admin', 'developer'].includes(activeProject.role)} onManage={() => setManaging(true)} onDisconnect={() => setConnection(null)} />}
       {active && managing && (
         <ConnectionDialog key={scope} project={isConnected ? activeProject : null} base={base} selected={live?.id}

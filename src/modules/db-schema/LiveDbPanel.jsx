@@ -101,7 +101,7 @@ export default function LiveDbPanel({
         method: 'POST',
       });
       if (!isOpen.current) return;
-      onIntrospected?.(res.schema, res.notes || []);
+      onIntrospected?.(res.schema, res.notes || [], connections.find((item) => item.id === activeConnectionId)?.name || 'Live diagram');
       setMsg(`Introspected ${res.schema.tables.length} table(s) and ${res.schema.relations.length} foreign key(s).`);
     } catch (error) {
       setErr(error.message);

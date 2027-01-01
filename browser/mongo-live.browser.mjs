@@ -93,6 +93,8 @@ try {
   assert.equal(reads.length, 0);
   await click('clients');
   await page.getByText(/^1 sampled document/).waitFor();
+  await click('Compare schemas');
+  await click('Pin schema');
   await click('Query');
   await edit('MongoDB filter', '{"_id":2}');
   await click('Run live query');
@@ -144,6 +146,10 @@ try {
   await project(/Other/);
   await button('Live connection').waitFor();
   assert.equal(await page.getByText(/remote-sample/).count(), 0);
+  await click('Compare schemas');
+  await button('Pin schema').waitFor();
+  assert.equal(await button('Export differences').count(), 0);
+  await click('Close comparison');
   await click('Live connection');
   await button('Connect').waitFor();
   assert.equal(await button('Test and save').count(), 0);

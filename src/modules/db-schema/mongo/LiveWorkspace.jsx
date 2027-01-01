@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../../../core/apiClient.js';
 import Collection from './Collection.jsx';
 
-export default function LiveWorkspace({ switcher, connection, canRead, onManage, onDisconnect }) {
+export default function LiveWorkspace({ switcher, connection, canRead, onManage, onDisconnect, comparison }) {
   const { path } = connection;
   const [list, setList] = useState(connection.result);
   const [collection, setCollection] = useState({ name: '', documents: [] });
@@ -70,7 +70,7 @@ export default function LiveWorkspace({ switcher, connection, canRead, onManage,
           : 'Schema and migration previews use up to 100 documents or 500 KB.'} Live queries use the full collection.
       </p>}
       <Collection key={revision} collection={collection} collections={collections} onSelect={(item) => { if (item.name !== collection.name || pending) void select(item.name); }}
-        live={live} notice={empty} />
+        live={live} notice={empty} comparison={comparison} />
     </div>
   );
 }

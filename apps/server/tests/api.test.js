@@ -280,13 +280,22 @@ describe('live schema', () => {
   it('returns full types, enum values and CHECK rules, which the prompt check needs', async () => {
     const column = { table_schema: 'public', table_name: 'tickets', is_nullable: 'NO', column_default: null, generated: '', column_comment: null };
     const answers = [
+      [/pg_index i/, [
+        { ...column, name: 'tickets_kind', method: 'btree', columns: ['kind'], is_unique: false },
+        { ...column, name: 'one_note', constraint_type: 'u', columns: ['note'], is_unique: true },
+        { ...column, name: 'expenses', complex: true },
+        { ...column, table_name: 'invisible', columns: ['other'] },
+      ]],
       [/pg_enum/, [{ type_schema: 'public', type_name: 'Kind', label: 'bug' }, { type_schema: 'public', type_name: 'Kind', label: 'other' }, { type_schema: 'ops', type_name: 'state', label: 'on' }]],
       [/contype = 'c'/, [{ table_schema: 'public', table_name: 'tickets', name: 'short', expression: 'CHECK ((char_length(note) < 9))' }]],
       [/format_type/, [{ ...column, column_name: 'kind', data_type: '"Kind"' }, { ...column, column_name: 'note', data_type: 'character varying(80)', generated: 'always' }]],
     ];
     const queries = [];
     const client = { query: async (sql) => { queries.push(sql); return { rows: answers.find(([pattern]) => pattern.test(sql))?.[1] || [] }; } };
-    const { tables, enums } = await introspectPostgres(client);
+    const { tables, enums, indexes, skipped } = await introspectPostgres(client);
+    assert.deepEqual(indexes, [{ table: 'public.tickets', name: 'tickets_kind', method: 'btree', unique: false, columns: ['kind'] }]);
+    assert.equal(skipped, 1);
+    assert.equal(tables[0].columns[1].unique, true);
     assert.match(queries[0], /SET LOCAL search_path TO public/);
     assert.deepEqual(enums, { Kind: ['bug', 'other'], 'ops.state': ['on'] });
     assert.deepEqual(tables[0].columns.map((c) => [c.name, c.type, c.generated]), [['kind', 'Kind', ''], ['note', 'character varying(80)', 'always']]);

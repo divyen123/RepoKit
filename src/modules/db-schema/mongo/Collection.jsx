@@ -1,13 +1,15 @@
 import { ArrowRight, Braces, Database, GitCompareArrows, Layers3, Link2, ListTree, LockKeyhole } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { describeCollection } from '../../../core/mongo/profile.js';
+import { mongoSnapshot } from '../../../core/schemaComparison.js';
+import SchemaComparison from '../SchemaComparison.jsx';
 import MigrationView from './MigrationView.jsx';
 import QueryView from './QueryView.jsx';
 import SchemaView from './SchemaView.jsx';
 
 const views = [['Schema', ListTree], ['Query', Braces], ['Migration', GitCompareArrows]];
 
-export default function Collection({ collection, collections, onSelect, live, notice }) {
+export default function Collection({ collection, collections, onSelect, live, notice, comparison }) {
   const { name, documents } = collection;
   // Only the selected collection is sampled. Don't infer missing references from unloaded data.
   const profile = useMemo(() => describeCollection(documents, live ? [] : collections), [documents, collections, live]);
@@ -59,6 +61,7 @@ export default function Collection({ collection, collections, onSelect, live, no
       {notice || <div className="mg-main">
         <div className="mg-title">
           <h2>{name}</h2>
+          <SchemaComparison {...comparison} capture={() => mongoSnapshot(profile, documents.length, (comparison.source || 'Local') + ' · ' + name)} />
           <span>{documents.length} {live ? 'sampled ' : ''}{documents.length === 1 ? 'document' : 'documents'} · {profile.fields.length} {profile.fields.length === 1 ? 'field' : 'fields'}</span>
           <div className="mg-tabs" role="group" aria-label="MongoDB views">
             {views.map(([label, Icon]) => (

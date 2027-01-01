@@ -479,6 +479,8 @@ try {
   const table = (id) => signedIn.locator(`.react-flow__node[data-id="${id}"]`);
   await signedIn.getByRole('button', { name: 'Introspect' }).click();
   await table('public.acme_clients').waitFor();
+  await signedIn.getByRole('button', { name: 'Compare schemas' }).click();
+  await signedIn.getByRole('button', { name: 'Pin schema' }).click();
   await signedIn.getByRole('button', { name: 'MongoDB', exact: true }).click();
   await signedIn.getByRole('button', { name: 'Import JSON' }).waitFor();
   await table('public.acme_clients').waitFor({ state: 'hidden' });
@@ -494,6 +496,10 @@ try {
   await signedIn.getByRole('combobox', { name: 'Saved PostgreSQL connection' }).waitFor();
   await table('public.env_secrets').click();
   assert.equal(await table('public.acme_clients').count(), 0, 'live tables stay in their project');
+  await signedIn.getByRole('button', { name: 'Compare schemas' }).click();
+  await signedIn.getByRole('button', { name: 'Pin schema' }).waitFor();
+  assert.equal(await signedIn.getByRole('button', { name: 'Export differences' }).count(), 0);
+  await signedIn.getByRole('button', { name: 'Close comparison' }).click();
   await signedIn.getByRole('tab', { name: 'Notes' }).click();
   await signedIn.getByLabel('Team note for key_name').fill('Only for this shop');
   const saved = signedIn.waitForResponse((response) => response.request().method() === 'PUT');

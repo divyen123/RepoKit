@@ -31,7 +31,7 @@ function useProjectFiles(files) {
 
 /** Plays the SQL migrations of the open project like a film, and shows which screens still use an old name. */
 export default function MigrationRehearsalSuite({ active, focus, ...props }) {
-  const preview = focus?.kind === 'rename';
+  const preview = focus?.kind === 'rename' || focus?.kind === 'comparison';
   return (
     <>
       {preview && <SchemaPreview active={active} focus={focus} {...props} />}
@@ -50,7 +50,9 @@ function SchemaPreview({ active, focus, repoFiles, repoName, onOpenProject, onOp
       code={code} files={repoFiles || {}} name={repoName || 'DB Schema'} title="DB Schema"
       onOpenProject={onOpenProject} onOpenFile={repoFiles ? onOpenFile : null}
       notice={<div className="rk-rehearsal-notice">
-        <p>Renaming <code>{focus.label}</code> from DB Schema. Edit the new name in the SQL draft. This preview lasts until you leave.</p>
+        {focus.kind === 'comparison'
+          ? <p>DB Schema comparison. Rehearsing column changes against the pinned structure. Custom types use text. This preview lasts until you leave.</p>
+          : <p>Renaming <code>{focus.label}</code> from DB Schema. Edit the new name in the SQL draft. This preview lasts until you leave.</p>}
         <button type="button" className="rk-dna-button" onClick={() => openSuite('schema')}>Back to DB Schema</button>
         <button type="button" className="rk-dna-button" onClick={() => openSuite('rehearsal')}>My migrations</button>
       </div>} />
