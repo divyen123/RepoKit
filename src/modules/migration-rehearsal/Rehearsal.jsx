@@ -11,6 +11,7 @@ import { useRehearsalUsage } from '../../hooks/useRehearsalUsage.js';
 import Details from './Details.jsx';
 import Dock from './Dock.jsx';
 import RollbackDialog from './RollbackDialog.jsx';
+import DeploymentDialog from './DeploymentDialog.jsx';
 import ScreensPanel from './ScreensPanel.jsx';
 import ScriptPanel from './ScriptPanel.jsx';
 import Stage from './Stage.jsx';
@@ -85,6 +86,7 @@ function Leader({ title, film, isRunning, problem, onPlay, onProblem }) {
 export default function Rehearsal({ active, migrations, code, files, name, title, sources, notice, onOpenProject, onOpenFile, initialDraft = null }) {
   const [draft, setDraft] = useState(initialDraft);
   const [rollback, setRollback] = useState(null);
+  const [deployment, setDeployment] = useState(null);
   const [by, setBy] = useState('step');
   const [stops, setStops] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -170,7 +172,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
   }
 
   const onKey = useEffectEvent((event) => {
-    if (rollback !== null) return;
+    if (rollback !== null || deployment !== null) return;
     // Every React Flow on the page claims Space, also the hidden ones of other modules.
     if ((event.defaultPrevented && event.key !== ' ') || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target.closest?.('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="dialog"], [role="combobox"], [role="listbox"], [role="menu"]')) return;
@@ -198,6 +200,8 @@ export default function Rehearsal({ active, migrations, code, files, name, title
         <p className="rk-rehearsal-summary" role="status" data-tone={broken.length ? 'stop' : undefined}>{summary}</p>
         <div className="rk-rehearsal-actions">
           {sources}
+          <button type="button" className="rk-dna-button" disabled={draft !== played || !film.scenes.length}
+            onClick={() => { go(position); setDeployment(cut.scene < 0 ? film.scenes.length - 1 : cut.scene); }}>Deployment compatibility</button>
           <button type="button" className="rk-dna-button" disabled={draft !== played}
             onClick={() => { go(position); setRollback(cut.scene < 0 ? film.scenes.length - 1 : cut.scene); }}>
             <RotateCcw aria-hidden="true" />Test rollback
@@ -211,6 +215,7 @@ export default function Rehearsal({ active, migrations, code, files, name, title
       </header>
       {notice}
       {active && rollback !== null && <RollbackDialog film={film} initial={rollback} onClose={() => setRollback(null)} />}
+      {active && deployment !== null && <DeploymentDialog film={film} initial={deployment} usage={usage} onClose={() => setDeployment(null)} />}
       <div ref={body} className="rk-rehearsal-body" data-view={view} onPointerMove={(event) => { mouse.current = `${event.clientX} ${event.clientY}`; }}>
         <Stage stage={stage} places={places} near={near} selected={picked?.uid} chosen={chosen} onSelect={select} onHover={hover}>
           {position ? <Caption key={cut.at} changes={stage.changes} mark={mark} isBlank={isBlank && cut.at === last} />

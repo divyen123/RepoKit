@@ -153,6 +153,18 @@ try {
   await page.getByText('CustomerList stops working.').waitFor();
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor();
   await filmAt('Step 10 of 20. Renames name to full_name in customers');
+  await page.getByRole('button', { name: 'Deployment compatibility' }).click();
+  const deployment = page.getByRole('dialog', { name: 'Deployment compatibility' });
+  await deployment.getByText(/Neither order fits/).waitFor();
+  await deployment.getByRole('region', { name: 'Old app after' }).getByText('Missing column customers.name').waitFor();
+  await deployment.getByLabel('Old app requirements').fill('customers.id');
+  await deployment.getByText(/Migrate first/).waitFor();
+  await deployment.getByRole('button', { name: 'Restore suggestions' }).click();
+  await deployment.getByText(/Neither order fits/).waitFor();
+  const [checks] = await Promise.all([page.waitForEvent('download'), deployment.getByRole('button', { name: 'Export checks' }).click()]);
+  assert.equal(JSON.parse(await readFile(await checks.path(), 'utf8')).checks.length, 4);
+  await deployment.getByRole('button', { name: 'Close compatibility' }).click();
+  await filmAt('Step 10 of 20. Renames name to full_name in customers');
   await page.getByRole('button', { name: /^CustomerList/ }).click();
   await page.getByRole('heading', { name: 'customers.name is now full_name' }).waitFor();
   await page.getByRole('article', { name: 'Table bikes' }).getByRole('button', { name: /^brand/ }).click();

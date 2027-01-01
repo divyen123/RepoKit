@@ -300,6 +300,8 @@ Outage Lab reads JavaScript and TypeScript, with routes from Express, Fastify, H
 
 ## Migration Rehearsal
 
+Choose **Deployment compatibility** to compare the old and new app against the schema before and after a migration. Review the suggested names and edit each release’s actual requirements. Enter one `table.column` per line, `table.*` for table existence, or `INSERT orders(customer_id, total)` to check required columns. Simple identifiers and optional schema prefixes are supported. The four checks suggest an order or a staged rollout. They cannot prove data, triggers, permissions or application behaviour. Export the results before closing.
+
 Open a project, then choose **Migration Rehearsal** to play its SQL migrations like a film. Each step changes the table diagram, and the screens beside it show whether their code still fits. Without a project, an example bicycle workshop is shown.
 
 - **Move through the film** with the play button, the film strip, the bar above it, or the keys: Space plays, Left and Right move one step, and with Shift one migration. The film stops by itself where a screen breaks.
