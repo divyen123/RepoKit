@@ -26,6 +26,7 @@ import ImpactLink from '../../components/ImpactLink.jsx';
 import { useSaas } from '../../context/useSaas.js';
 import ResultComparison from './ResultComparison.jsx';
 import SchemaComparison from './SchemaComparison.jsx';
+import QueryPlan from './QueryPlan.jsx';
 import { pgSnapshot } from '../../core/schemaComparison.js';
 import useSqlQuery from './useSqlQuery.js';
 import { copyToClipboard, downloadTextFile } from '../../core/download.js';
@@ -447,6 +448,7 @@ function PostgresWorkspace({ switcher, active, repoFiles = null, focus = null, o
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import from Hub ({repoSqlPaths.length} .sql)
               </button>
             )}
+            <QueryPlan engine="PostgreSQL" />
             <SchemaComparison key={scope} onImpact={onShowImpact && showColumn}
               capture={() => pgSnapshot(parsed, liveSchema ? null : ddl, liveSchema?.sourceLabel || (isDemo ? 'Example' : 'Local DDL'))} />
             <button type="button" onClick={handleAutoLayout} className="rk-dna-button inline-flex items-center gap-1.5">

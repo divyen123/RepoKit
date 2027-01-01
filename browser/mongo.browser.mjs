@@ -30,6 +30,21 @@ try {
   await page.goto(url + '/#/schema');
   const sql = 'SELECT 42 AS retained;';
   await edit('Read-only PostgreSQL query editor', sql);
+  await click('Query plans');
+  const plans = page.getByRole('dialog', { name: 'Query plans' });
+  await label('First plan').fill('bad plan');
+  await click('Analyze plans');
+  await plans.getByRole('alert').waitFor();
+  const pgPlan = [{ Plan: { 'Node Type': 'Seq Scan', 'Relation Name': 'orders', 'Total Cost': 800, Filter: "(customer_id = 'sample-private')" } }];
+  await label('First plan file').setInputFiles({ name: 'plan.json', buffer: Buffer.from(JSON.stringify(pgPlan)), mimeType: 'application/json' });
+  await label('Second plan (optional)').fill(JSON.stringify({ Plan: { 'Node Type': 'Index Scan', 'Index Name': 'by_customer', 'Total Cost': 120 } }));
+  await click('Analyze plans');
+  await plans.getByText(/Review an index on customer_id/).waitFor();
+  await plans.getByText('-680').waitFor();
+  const planReview = await download('Export plan review');
+  assert.doesNotMatch(planReview, /sample-private/);
+  assert.deepEqual(JSON.parse(planReview).second.indexes, ['by_customer']);
+  await click('Close plans');
   await tab('Schema DDL');
   await edit('PostgreSQL DDL source', 'CREATE TABLE addresses (street text);');
   const addresses = page.locator('.react-flow__node[data-id="public.addresses"]');
@@ -53,6 +68,16 @@ try {
   await click('MongoDB');
   await page.getByRole('heading', { name: 'customers' }).waitFor();
   await addresses.waitFor({ state: 'hidden' });
+  await click('Query plans');
+  await label('First plan').fill(JSON.stringify({ executionStats: { nReturned: 2, totalDocsExamined: 80000,
+    executionStages: { stage: 'SORT', inputStage: { stage: 'COLLSCAN', docsExamined: 80000 } } } }));
+  await click('Analyze plans');
+  await plans.getByText('COLLSCAN', { exact: true }).waitFor();
+  await plans.getByText('80,000', { exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await plans.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await click('Close plans');
   await click('Toggle profile');
   assert.equal(await button('Inspect profile.city').count(), 0);
   await click('Toggle profile');

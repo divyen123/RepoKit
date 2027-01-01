@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { describeCollection } from '../../../core/mongo/profile.js';
 import { mongoSnapshot } from '../../../core/schemaComparison.js';
 import SchemaComparison from '../SchemaComparison.jsx';
+import QueryPlan from '../QueryPlan.jsx';
 import MigrationView from './MigrationView.jsx';
 import QueryView from './QueryView.jsx';
 import SchemaView from './SchemaView.jsx';
@@ -61,6 +62,7 @@ export default function Collection({ collection, collections, onSelect, live, no
       {notice || <div className="mg-main">
         <div className="mg-title">
           <h2>{name}</h2>
+          <QueryPlan engine="MongoDB" />
           <SchemaComparison {...comparison} capture={() => mongoSnapshot(profile, documents.length, (comparison.source || 'Local') + ' · ' + name)} />
           <span>{documents.length} {live ? 'sampled ' : ''}{documents.length === 1 ? 'document' : 'documents'} · {profile.fields.length} {profile.fields.length === 1 ? 'field' : 'fields'}</span>
           <div className="mg-tabs" role="group" aria-label="MongoDB views">

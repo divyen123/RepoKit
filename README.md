@@ -259,6 +259,8 @@ RepoKit processes uploaded files in selection order and Hub files in sorted path
 
 ## DB Schema
 
+Open **Query plans** in PostgreSQL or a MongoDB collection. Paste or import one JSON plan (up to 500 KB) and optionally another to compare metrics and index usage. PostgreSQL accepts `EXPLAIN (FORMAT JSON)` output with or without execution measurements. MongoDB accepts a winning plan or execution stages and can inspect the cursor portion of an aggregation. Expand stages for review hints about scans, joins, sorts, repeated work and disk use. Cost and time are separate. Large inputs and full scans can be intentional. Validate proposed indexes against your workload. Importing plans never connects to a database. Export the review before closing.
+
 Choose **Compare schemas → Pin schema** on a PostgreSQL diagram or MongoDB collection. Load another DDL file or sample, or inspect another connection, then reopen **Compare schemas**. Give each side a name, filter changes and export the differences as JSON. A pin keeps structural metadata in this tab and clears when the account, project or role changes. The comparison uses the last loaded diagram or sample and never connects on its own.
 
 PostgreSQL checks tables, column types, nullability, key flags, foreign key targets, named checks and simple indexes. It compares the presence of a default or named check, excluding expressions and index sort options. Review SQL drafts for supported column additions, type and nullability changes from pinned to current. Open them in **Migration Rehearsal** for an isolated structural preview. Existing data, indexes and constraints still need separate review.
