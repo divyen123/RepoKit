@@ -200,3 +200,27 @@ button.rk-growth-place:hover { color: var(--accent-text); text-decoration-color:
   .rk-lanes > ol { max-height: none; grid-auto-rows: auto; }
   .rk-lane { padding-top: 9px; }
 }
+.rk-traffic { font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rk-traffic > * + * { margin-top: 12px; }
+.rk-traffic h2 { font-size: 1.05rem; font-weight: 650; }
+.rk-traffic :is(header,footer), .rk-traffic-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rk-traffic-actions { justify-content: flex-start; }
+.rk-traffic p { color: var(--text-secondary); }
+.rk-traffic p[role="alert"] { color: var(--err-text); }
+.rk-traffic footer p { flex: 1 1 300px; }
+.rk-traffic input[type="number"] { width: 102px; font-variant-numeric: tabular-nums; }
+.rk-traffic input[aria-invalid="true"] { border-color: var(--err-text); }
+.rk-traffic input[type="search"] { margin-left: auto; flex: 1 1 170px; max-width: 100%; }
+.rk-traffic dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(156px,100%),1fr)); gap: 8px; }
+.rk-traffic dl div { padding: 10px; background: var(--bg-panel); border-radius: 8px; }
+.rk-traffic dt { color: var(--text-secondary); }
+.rk-traffic dd { margin-top: 4px; font-size: .95rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rk-traffic-routes { max-height: 34vh; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 8px; }
+.rk-traffic table { width: 100%; min-width: 590px; font-size: .78rem; text-align: right; font-variant-numeric: tabular-nums; }
+.rk-traffic :is(th,td) { padding: 7px 9px; border-bottom: 1px solid var(--border-subtle); }
+.rk-traffic th { font-weight: 550; }
+.rk-traffic th:first-child { text-align: left; min-width: 130px; }
+.rk-traffic thead th { position: sticky; top: 0; background: var(--bg-panel); z-index: 1; }
+.rk-traffic details summary { cursor: pointer; font-weight: 600; }
+.rk-traffic details div { display: grid; gap: 8px; margin-top: 8px; max-height: 160px; overflow: auto; }
+.rk-traffic details label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

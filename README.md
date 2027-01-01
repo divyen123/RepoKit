@@ -316,6 +316,8 @@ Migration Rehearsal reads folders of `.sql` files, such as those of Prisma, Driz
 
 ## Growth Lab
 
+Set a table size, then open **Traffic simulator**. Start with a common request rate, adjust requests per minute per route, and set unused routes to zero. The simulator multiplies the existing per-request estimates by the rates, using the same table sizes and assumptions before and after the selected fixes. Search filters the list only. Fix switches are shared with the main view. **Export traffic JSON** saves the rates and estimates. Traffic is simulated locally. No load is generated, and the estimates describe rows read.
+
 Open a project, then choose **Growth Lab** to see which API routes get heavy as the data grows. Drag the slider from 100 rows to a million, and each route shows how many rows one request reads. Without a project, an example shop is shown.
 
 - **Move the slider** by its handle, over the curves, with Play, or with the keys: the arrows move it a little, and Page Up and Page Down multiply or divide the rows by ten.

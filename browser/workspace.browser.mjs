@@ -206,6 +206,32 @@ try {
   await page.getByRole('img', { name: 'order_items: all 1,000,000 rows, 20 times' }).waitFor();
   await page.getByRole('switch', { name: 'Add an index on order_items (order_id)' }).click();
   await page.getByRole('img', { name: 'order_items: 10,000 of 1,000,000 rows' }).waitFor();
+  await page.getByRole('button', { name: 'Traffic simulator' }).click();
+  const traffic = page.getByRole('dialog', { name: 'Traffic simulator' });
+  await traffic.getByLabel('Rate for every route').fill('0');
+  await traffic.getByRole('button', { name: 'Set all rates' }).click();
+  const orderRate = traffic.getByLabel('Requests per minute for GET /api/orders', { exact: true });
+  await orderRate.fill('2');
+  const exportTraffic = traffic.getByRole('button', { name: 'Export traffic JSON' });
+  async function trafficReport() {
+    const [report] = await Promise.all([page.waitForEvent('download'), exportTraffic.click()]);
+    return JSON.parse(await readFile(await report.path(), 'utf8'));
+  }
+  const scenarioTwo = await trafficReport();
+  assert.equal(scenarioTwo.requests, 2);
+  assert.equal(scenarioTwo.tableRows, 1000000);
+  assert.deepEqual([scenarioTwo.before, scenarioTwo.after, scenarioTwo.saved], [42000002, 2020002, 39980000]);
+  await orderRate.fill('-5');
+  assert.ok(await exportTraffic.isDisabled());
+  await orderRate.fill('4');
+  const scenarioFour = await trafficReport();
+  assert.equal(scenarioFour.before, 2 * scenarioTwo.before);
+  await traffic.locator('summary').click();
+  const orderIndex = traffic.getByRole('checkbox', { name: 'Add an index on order_items (order_id)' });
+  await orderIndex.uncheck();
+  assert.equal((await trafficReport()).saved, 0);
+  await orderIndex.check();
+  await traffic.getByRole('button', { name: 'Close traffic simulator' }).click();
   await page.getByRole('button', { name: 'Copy 1 fix' }).click();
   await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /1\. \*\*Add an index on order_items \(order_id\)\*\* \(helps 1 route\)[^]+CREATE INDEX order_items_order_id_idx ON order_items \(order_id\);/);

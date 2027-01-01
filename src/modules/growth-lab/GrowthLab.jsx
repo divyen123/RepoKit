@@ -7,6 +7,7 @@ import { START } from '../../core/growth/overview.js';
 import { fixReport, fullNumber, plural, verdict } from '../../core/growth/words.js';
 import { useGrowthCurves } from '../../hooks/useGrowthCurves.js';
 import { useGrowthSlider } from '../../hooks/useGrowthSlider.js';
+import TrafficSimulator from './TrafficSimulator.jsx';
 import { useMedia } from '../../hooks/useMedia.js';
 import Fixes from './Fixes.jsx';
 import HowItCounts from './HowItCounts.jsx';
@@ -36,7 +37,7 @@ export default function GrowthLab({ active, model, counted, onRecount, name, not
   const lanes = useMemo(() => ranked.map((lane) => {
     const { id } = lane.route, total = estimate.sums(lane.route, rows), was = touched.has(id) ? before.sums(lane.route, rows).read : total.read;
     // With fixes on, the curve from before stays as a thin line behind the new one.
-    return { ...lane, curve: curves.get(id) || lane.curve, old: curves.has(id) ? lane.curve : null, total, was: Math.round(was) !== Math.round(total.read) ? was : null };
+    return { ...lane, curve: curves.get(id) || lane.curve, old: curves.has(id) ? lane.curve : null, total, baseRead: was, was: Math.round(was) !== Math.round(total.read) ? was : null };
   }), [ranked, curves, touched, estimate, before, rows]);
   const details = useMemo(() => routes.has(opened) && estimate(routes.get(opened), rows), [routes, opened, estimate, rows]);
   const levels = [0, 1, 2].map((level) => lanes.filter(({ total }) => total.level === level).length), text = verdict(rows, levels, tried.length);
@@ -100,6 +101,8 @@ export default function GrowthLab({ active, model, counted, onRecount, name, not
         <p className="rk-growth-summary" aria-hidden="true">{text}</p>
         <p className="sr-only" role="status">{spoken}</p>
         <div className="rk-growth-actions">
+          <TrafficSimulator lanes={lanes} rows={rows} options={options} quiet={quiet.length} tried={tried} fixes={fixes}
+            onToggle={toggleFix} onPause={() => move(place)} disabled={isCounting} />
           {!isWide && <div className="rk-dna-segment" role="group" aria-label="View">{[['routes', 'Routes'], ['fixes', 'Fixes']].map(([id, label]) => <button key={id} type="button" aria-pressed={page === id || (id === 'routes' && Boolean(picked))} onClick={() => setOpened(id)}>{label}</button>)}</div>}
           <button type="button" className="rk-dna-button" data-route="counts" aria-pressed={page === 'counts'} onClick={() => setOpened(page === 'counts' ? 'routes' : 'counts')}><SlidersHorizontal aria-hidden="true" /> How it counts</button>
           {fixes.length > 0 && <button type="button" className="rk-cta rk-ws-btn" onClick={copy}>{isCopied ? <Check aria-hidden="true" /> : <ClipboardList aria-hidden="true" />} {isCopied ? 'Copied' : tried.length ? `Copy ${plural(tried.length, 'fix', 'fixes')}` : 'Copy fix list'}</button>}
