@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { copyToClipboard } from '../../core/download.js';
 import { asFetch, fixFor, shortAddress, verdictsOf } from '../../core/helper/requests.js';
 
-const stateOf = (sent) => (sent.endAt === undefined ? 'waiting' : sent.isAborted ? 'stopped by the page' : sent.error ? 'no answer' : sent.failedOnce ? '500 · simulated' : sent.status);
+const stateOf = (sent) => (sent.endAt === undefined ? 'waiting' : sent.isAborted ? 'stopped by the page' : sent.error ? 'no answer' : sent.failedOnce || (sent.scenario && sent.scenario.answer !== 'pass') ? sent.status + ' · simulated' : sent.status);
 const time = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 /** One request: a bar from when it was sent until its answer came, and what the page did with it. */

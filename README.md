@@ -366,6 +366,12 @@ node apps/cli/repokit-scan.mjs http://localhost:5173 --baseline baseline.json --
 
 ### Network Chaos
 
+Open **Scenario builder** for a sequence of up to eight matching requests. Pick a method and an exact path, such as `GET /api/weather`. Host and query strings are ignored. Add delays, simulated 429, 500, 503 or offline responses and a normal response. Normal requests reach the server. Every request after the last step proceeds normally, including writes. Use a development environment.
+
+Choose **Start scenario** and use the app. Each matching fetch or async XMLHttpRequest consumes one step, including overlapping requests. The timeline shows response codes, waits, possible repeated writes and visible changes. Retry-After checks use the captured URL, operation and body. A matching background refresh can count too. **Stop scenario** cancels unused steps. Changing a lever also ends the sequence. Update the helper in an existing app to enable scenarios.
+
+**Save in this tab** keeps a named plan in memory. **Export Playwright route** downloads the route setup to insert inside a test before navigation. Supply your own interactions and assertions.
+
 - **Order of answers** lets the first request finish last, which shows old answers that overwrite new ones.
 - **Waiting time** adds 3G, slow 3G, or a time out, or holds requests so you can look at the loading state. It also measures how far the page jumps.
 - **What comes back** sends half of the JSON, broken JSON, 429, 500, or no connection.

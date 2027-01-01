@@ -1,4 +1,19 @@
 /* Network Chaos: the levers are drawn as slots with a handle, and every request is a bar on the same time line. */
+.rk-scenario, .rk-scenario-run { font-size: .8rem; }
+.rk-scenario > * + * { margin-top: 14px; }
+.rk-scenario h2 { font-size: 1rem; font-weight: 650; }
+.rk-scenario :is(header,footer,li), .rk-scenario > div, .rk-scenario span, .rk-scenario li div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rk-scenario :is(header,footer) { justify-content: space-between; }
+.rk-scenario > div, .rk-scenario li { align-items: end; }
+.rk-scenario p, .rk-scenario label { color: var(--text-secondary); line-height: 1.5; }
+.rk-scenario label { display: grid; gap: 4px; }
+.rk-scenario li { padding: 10px; background: var(--bg-panel); border-radius: 7px; margin-top: 6px; }
+.rk-scenario li b { color: var(--accent-text); align-self: center; }
+.rk-scenario li div { margin-left: auto; gap: 4px; }
+.rk-scenario li input { width: 104px; }
+.rk-scenario span button { max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.rk-scenario-run li { padding-block: 5px; }
+.rk-scenario-run > button { margin-top: 6px; }
 .rk-chaos .rk-fe-body { grid-template-columns: minmax(0, 1fr) 430px; }
 .rk-levers { display: grid; flex: none; gap: 12px; padding: 14px 16px 16px; border-bottom: 1px solid var(--border-subtle); }
 .rk-levers legend, .rk-levers-only > span { margin-bottom: 5px; font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); }

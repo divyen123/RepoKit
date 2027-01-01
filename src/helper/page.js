@@ -30,10 +30,12 @@ function start() {
     fail: () => { throw new TypeError('Failed to fetch'); },
     onHeld: (request) => watch.hold(request),
     onOnce: (sent) => { sent.failedOnce = true; session.setLevers({ answer: 'normal' }); },
+    onStep: (sent) => { onChange(sent); tell({ type: 'levers', levers: chaos.levers }); },
   });
   // The page owns the one-use switch for both fetch and XHR. Never arm a second copy in the worker.
-  const workerLevers = () => chaos.levers.answer === 'once' ? CALM : chaos.levers;
-  const watch = watchRequests({ chaos, isElsewhere: () => chaos.levers.answer !== 'once' && isKnown && hasPassedOn(), onChange });
+  const inPage = () => chaos.levers.answer === 'once' || !!chaos.levers.scenario;
+  const workerLevers = () => inPage() ? CALM : chaos.levers;
+  const watch = watchRequests({ chaos, isElsewhere: () => !inPage() && isKnown && hasPassedOn(), onChange });
   const toWorker = (message) => new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = done; workers.controller.postMessage(message, [port2]); });
 
   /** The service worker starts with the first lever, and only where the app has none of its own. */
@@ -54,7 +56,7 @@ function start() {
     get requests() { return watch.list; },
     setLevers(change) {
       chaos.set(changeLevers(chaos.levers, change));
-      try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers)); } catch { /* not allowed here */ }
+      try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers.scenario ? CALM : chaos.levers)); } catch { /* not allowed here */ }
       passOn().catch(() => {});
       dock?.draw();
       tell({ type: 'levers', levers: chaos.levers });
@@ -82,7 +84,7 @@ function start() {
 
   const hand = watchHand((message) => { if (!isPicking) tell(message); });
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true }); dock?.hide(true); },
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
     clear: session.clear,

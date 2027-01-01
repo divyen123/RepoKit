@@ -129,6 +129,36 @@ try {
   await levers.getByRole('button', { name: 'Clear' }).click();
   await levers.getByText(/Retry returned 200/).waitFor({ state: 'hidden' });
 
+  // A sequence consumes only the app's own matching requests and ends after the normal response.
+  const scenario = page.getByRole('dialog', { name: 'Scenario builder' });
+  const builder = page.getByRole('button', { name: 'Scenario builder' });
+  await builder.click();
+  await scenario.getByLabel('Retry-After 1').fill('60');
+  await scenario.getByLabel('Delay 2').fill('25');
+  await scenario.getByLabel('Scenario name').fill('Weather retry');
+  await scenario.getByRole('button', { name: 'Save in this tab' }).click();
+  await scenario.getByRole('button', { name: 'Reset steps' }).click();
+  await scenario.getByRole('button', { name: 'Weather retry', exact: true }).click();
+  assert.equal(await scenario.getByLabel('Retry-After 1').inputValue(), '60');
+  const routeFile = await saved(scenario.getByRole('button', { name: 'Export Playwright route' }));
+  assert.match(routeFile.text, /route\.fulfill/);
+  await scenario.getByRole('button', { name: 'Start scenario' }).click();
+  const timeline = page.getByRole('region', { name: 'Scenario progress' });
+  await timeline.getByRole('button', { name: 'Stop scenario' }).waitFor();
+  await app.getByRole('button', { name: 'Show the weather' }).click();
+  await timeline.getByText('429', { exact: true }).waitFor();
+  await app.getByRole('button', { name: 'Try weather again' }).click();
+  await timeline.getByText('503', { exact: true }).waitFor();
+  await timeline.getByText(/Earlier than Retry-After/).waitFor();
+  await app.getByRole('button', { name: 'Try weather again' }).click();
+  await app.getByText(/Today: sunny/).waitFor();
+  await timeline.getByText(/Server returned success.*Page changed/).waitFor();
+  await timeline.getByRole('button', { name: 'Dismiss scenario' }).click();
+  await builder.click();
+  await scenario.getByRole('button', { name: 'Start scenario' }).click();
+  await timeline.getByRole('button', { name: 'Stop scenario' }).click();
+  await timeline.getByRole('button', { name: 'Dismiss scenario' }).click();
+
   await go('bug-reporter');
   await app.locator('#pay').click();
   await page.waitForTimeout(400); // the answer and the error it causes
