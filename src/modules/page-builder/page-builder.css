@@ -138,3 +138,5 @@
 .rk-build-body[data-big] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .rk-build-body[data-big] > :not(.rk-desk) { display: none; }
 .rk-build-body[data-big] > .rk-desk { padding: 0 6px 6px; }
+.rk-build-state { display: flex; gap: 8px; align-items: center; font-size: .82rem; flex-wrap: wrap; }
+.rk-build-state select { max-width: 125px; }

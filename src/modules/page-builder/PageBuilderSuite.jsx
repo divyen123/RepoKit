@@ -8,6 +8,7 @@ import { tablesOf } from '../../core/page/fields.js';
 import { judge } from '../../core/page/findings.js';
 import { limitsFor } from '../../core/page/links.js';
 import { misplaced, warningFor } from '../../core/page/misplaced.js';
+import { PAGE_STATES } from '../../core/page/states.js';
 import { box, contains, coreOf, duplicate, emptyPage, find, findIn, fresh, holds, isBlank, isShell, mainOf, moveTo, pageExtras, partName, pathTo, place, setAttrs, setBox, setLines, setStyle, setTag, setWords, step, takeOut, toHtml, unitOf, unwrap, wordsOf, wrapIn } from '../../core/page/tree.js';
 import { brokenStretches } from '../../core/page/widths.js';
 import { useBuilderState } from '../../hooks/useBuilderState.js';
@@ -53,13 +54,13 @@ const partOn = (path) => { const at = path.findLastIndex((_, i) => i > 0 && path
 /** Builds a new page from ready parts and the parts of the page that is open. */
 export default function PageBuilderSuite({ active, focus }) {
   const openSuite = useOpenSuite();
-  const { page, files, fields, links, pickPage, setHasDesign } = usePage(), { tree, change, reset, ...history } = useBuilderState();
+  const { page, files, fields, links, pickPage, setHasDesign } = usePage(), { tree, change, reset, mode, choose, states, hasDesign, cloneSuccess, ...history } = useBuilderState();
   const isWide = useMedia('(min-width: 1180px)'), found = useParts(page, active), look = found?.look || NOTHING, [view, setView] = useState({ page, look, width: 1280 }), { width } = view;
   const [chosen, setChosen] = useState(null), [typing, setTyping] = useState(null), [tab, setTab] = useState('part'), [opened, setOpened] = useState(null), [ignored, setIgnored] = useState([]), [isBig, setIsBig] = useState(false);
   const [doc, setDoc] = useLiveDoc(active), [, redraw] = useReducer((n) => n + 1, 0), room = useRef(null), side = useRef(null), api = useRef(null), clip = useRef(null), least = useRef(0), isEmpty = isBlank(tree);
-  if (view.page !== page || view.look !== look) { setView({ ...view, page, look }); if (view.page !== page || isEmpty) { setChosen(null); setTyping(null); setTab('part'); setIgnored([]); reset(look.ground); } }
+  if (view.page !== page || view.look !== look) { setView({ ...view, page, look }); if (view.page !== page || !hasDesign) { setChosen(null); setTyping(null); setTab('part'); setIgnored([]); reset(look.ground); } }
   const setWidth = useCallback((next) => setView((old) => ({ ...old, width: next })), []), at = chosen ? find(tree, chosen) : null, picked = at?.parent && at.node.tag !== 'main' ? chosen : null;
-  useEffect(() => { setHasDesign(!isEmpty); }, [isEmpty, setHasDesign]);
+  useEffect(() => { setHasDesign(hasDesign); }, [hasDesign, setHasDesign]);
 
   const kit = useMemo(() => { const all = kitFor(found || {}); return { on: all, boxes: boxesOf(all), basics: basicsOf(all), sections: sectionsOf(all) }; }, [found]);
   const css = useMemo(() => pageExtras(tree).css, [tree]);
@@ -189,6 +190,12 @@ export default function PageBuilderSuite({ active, focus }) {
   return (
     <div ref={room} className="rk-fe-module rk-build" data-dragging={isDragging || undefined}>
       <PageBar width={width} onWidth={setWidth} history={history} isBig={isBig} onBig={setIsBig}>
+        <label className="rk-build-state">Page state
+          <select className="rk-ws-input" value={mode} onChange={(e) => { setChosen(null); setTyping(null); setIgnored([]); setOpened(null); choose(e.target.value); }}>
+            {PAGE_STATES.map((name) => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}
+          </select>
+        </label>
+        {mode !== 'success' && !isBlank(states.success) && <button type="button" className="rk-dna-button" title="Replace this state with a copy of Success. You can undo this." onClick={() => { setChosen(null); cloneSuccess(); }}>Copy success layout</button>}
         {focus?.kind === 'insert-workbench' && <button type="button" className="rk-dna-button" onClick={() => openSuite('asset-workbench')}>Back to Asset Workbench</button>}
         {!isEmpty && <button type="button" className="rk-dna-button" onClick={review}>Review in UI Check</button>}
         <button type="button" className="rk-ws-ghost-btn" disabled={isEmpty} onClick={() => { change({ ...tree, children: emptyPage().children }); setChosen(null); }}>Start over</button>
@@ -227,7 +234,7 @@ export default function PageBuilderSuite({ active, focus }) {
             )}
             {tab === 'outline' && (isEmpty ? <p className="rk-fe-hint">The new page is still empty.</p> : <Outline tree={tree} picked={picked} warned={new Set(loud.map(({ ids }) => ids[0]))} drop={drag?.slot?.row} onPick={pick} onGrab={grabPart} />)}
             {tab === 'check' && (isEmpty ? <p className="rk-fe-hint">The new page is still empty.</p> : <><Wrong items={items} openId={opened} doc={doc} isBusy={isBusy} onOpen={(item) => { setOpened(item?.id ?? null); if (item?.width) setWidth(item.width); if (item) requestAnimationFrame(() => reveal(byId(doc, item.ids[0]))); }} onEdit={pick} onFix={fix} onIgnore={leave} /><h3 className="rk-build-right">Right</h3><Right items={right} ignored={[]} /></>)}
-            {tab === 'save' && <SavePanel tree={tree} doc={doc} tailwind={tailwind} />}
+            {tab === 'save' && <SavePanel tree={tree} states={states} doc={doc} tailwind={tailwind} />}
           </div>
         </aside>
       </div>

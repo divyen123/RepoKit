@@ -5,18 +5,20 @@ import { useWorkspace } from '../../context/useWorkspace.js';
 import { copyToClipboard, downloadBlob, downloadTextFile } from '../../core/download.js';
 import { matchFile, readPlace } from '../../core/page/files.js';
 import { isBlank, pageExtras } from '../../core/page/tree.js';
-import { placeFor, writePage } from '../../core/page/writePage.js';
+import { componentName, placeFor, writePage } from '../../core/page/writePage.js';
 import { overruled } from '../../page/strong.js';
 
 /** The name of the new page, its code, and the button that writes the file. `doc` is the new page as it is drawn. */
-export default function SavePanel({ tree, doc, tailwind }) {
+export default function SavePanel({ tree, states, doc, tailwind }) {
+  const [dynamic, setDynamic] = useState(false);
   const { page, files, projectFiles, isExample, onOpenProject } = usePage(), { canUseDirectoryPicker, saveChangedFiles } = useWorkspace();
   const [title, setTitle] = useState('New page'), [ownPath, setOwnPath] = useState(null), [status, setStatus] = useState({ text: '' }), [isCopied, setIsCopied] = useState(false);
   const sources = useMemo(() => { const paths = Object.keys(files || {}); return [...new Set([...page.html.matchAll(/ data-rk-src="([^"]*)"/g)].map((found) => found[1]))].slice(0, 200).map((src) => matchFile(paths, readPlace(src)?.file)).filter(Boolean); }, [page, files]);
-  const place = placeFor(files, page, title, sources), path = ownPath ?? place.path, isTaken = files && path in files && status.path !== path;
-  const code = useMemo(() => writePage({ tree, title, path, format: place.format, tailwind, loudIn: (node) => (doc ? overruled(doc, node) : []), files, page }), [tree, doc, title, path, place.format, tailwind, files, page]);
-  if (isBlank(tree)) return <p className="rk-fe-hint">The new page is still empty. Drag a part onto it first.</p>;
-  const assets = pageExtras(tree).files;
+  const place = placeFor(files, page, title, sources);
+  const path = ownPath ?? (dynamic ? place.path.replace(/[^/]+$/, componentName(title) + 'States.jsx') : place.path), isTaken = files && path in files && status.path !== path;
+  const code = useMemo(() => writePage({ tree, states: dynamic ? states : null, title, path, format: dynamic ? 'jsx' : place.format, tailwind, loudIn: (node) => (doc ? overruled(doc, node) : []), files, page }), [tree, doc, title, path, place.format, tailwind, files, page, dynamic, states]);
+  const assets = pageExtras(dynamic ? { children: Object.values(states) } : tree).files;
+  const empty = !dynamic && isBlank(tree);
   async function bundle() {
     try {
       const { default: JSZip } = await import('jszip');
@@ -36,6 +38,9 @@ export default function SavePanel({ tree, doc, tailwind }) {
   const canSave = Boolean(projectFiles) && !isExample && canUseDirectoryPicker, isSaved = status.path === path && status.saved === code;
   return (
     <div className="rk-fe-changes">
+      <label className="rk-build-state"><input type="checkbox" checked={dynamic} onChange={(e) => { setDynamic(e.target.checked); setOwnPath(null); setStatus({ text: '' }); }} /> Export all states as React</label>
+      {dynamic && <p className="rk-fe-hint">Set <code>state</code> to success, loading, empty or error. Pass <code>data</code> for text fields and <code>onRetry</code> for retry buttons. Edit each layout with Page state.</p>}
+      {empty ? <p className="rk-fe-hint">The new page is still empty. Drag a part onto it first.</p> : <>
       <label className="rk-fe-words"><span>Name of the page</span><input className="rk-ws-input" value={title} onChange={(event) => { setTitle(event.target.value); setOwnPath(null); }} /></label>
       <label className="rk-fe-words"><span>New file</span><input className="rk-ws-input" spellCheck="false" value={path} onChange={(event) => setOwnPath(event.target.value)} /></label>
       {isTaken && <p className="rk-fe-hint" role="alert">This file exists already. Choose another name, so that nothing is written over.</p>}
@@ -48,8 +53,9 @@ export default function SavePanel({ tree, doc, tailwind }) {
       </div>
       <p className="rk-fe-status" role="status">{status.text}</p>
       {assets.size > 0 && <p className="rk-fe-hint">The ZIP includes {assets.size} local {assets.size === 1 ? 'file' : 'files'}. Keep them beside the page. Saving code alone leaves these files out.</p>}
-      <p className="rk-fe-hint">This is the layout. What the buttons and forms do is up to you.</p>
+      {!dynamic && <p className="rk-fe-hint">This is the layout. What the buttons and forms do is up to you.</p>}
       <pre tabIndex={0} aria-label="Code of the new page" className="rk-scroll rk-fe-diff rk-build-code">{code}</pre>
+      </>}
     </div>
   );
 }

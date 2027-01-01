@@ -1,5 +1,6 @@
 import { coreOf, findIn, isControl, isShell, linesOf, partName, pathTo, unitOf, wordsOf } from '../../core/page/tree.js';
 import { byId } from '../../page/frame.js';
+import { dataField } from '../../core/page/states.js';
 import StyleFields from '../frontend/StyleFields.jsx';
 
 const ALIGN = { row: [['flex-start', 'Top'], ['center', 'Middle'], ['flex-end', 'Bottom'], ['stretch', 'Same height']], column: [['flex-start', 'Left'], ['center', 'Centre'], ['flex-end', 'Right'], ['stretch', 'Full width']], grid: [['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom'], ['stretch', 'Same height']] };
@@ -48,6 +49,11 @@ export default function PartPanel({ doc, tree, id, pictures, onPick, onStyle, on
       <nav aria-label="Around this part"><button type="button" onClick={() => onPick(null)}>Page</button>{around.slice(-4).map((item) => <button key={item.id} type="button" aria-current={item === node || undefined} onClick={() => onPick(item.id)}>{partName(item).split(' “')[0]}</button>)}</nav>
       <h3>{partName(node)}</h3>
       {words !== null && <label className="rk-fe-words"><span>Words</span><textarea rows={2} value={words} onChange={(event) => onWords(event.target.value)} /></label>}
+      {words !== null && node.children.length === 1 && <label className="rk-fe-words"><span>React data field</span>
+        <input className="rk-ws-input" placeholder="Optional, e.g. title" maxLength={50} value={node.attrs['data-rk-prop'] || ''} onChange={(e) => onAttrs(id, { 'data-rk-prop': e.target.value || null })} />
+        <small>{node.attrs['data-rk-prop'] && !dataField(node.attrs['data-rk-prop']) ? 'Invalid field. Start with a letter and use letters, digits or underscores. Only the words will export.' : 'All-state React export uses this field from data, with the words above as fallback.'}</small>
+      </label>}
+      {node.tag === 'button' && <label className="rk-build-state"><input type="checkbox" checked={node.attrs['data-rk-retry'] === 'true'} onChange={(e) => onAttrs(id, { 'data-rk-retry': e.target.checked ? 'true' : null })} /> Call onRetry in React</label>}
       {(lines || choices) && <label className="rk-fe-words"><span>{lines && node.tag !== 'select' ? 'Lines' : 'Choices, one on each line'}</span><textarea rows={4} value={(lines || choices).join('\n')} onChange={(event) => onLines(lines ? node.id : control.id, event.target.value.split('\n'))} /></label>}
       {extra}
       {ABOUT[about.tag] && <fieldset><legend>{control ? 'The field' : 'What it is'}</legend>{ABOUT[about.tag].map(([name, label, type]) => <Fact key={name} node={about} name={name} label={label} kind={type} onChange={onAttrs} />)}</fieldset>}

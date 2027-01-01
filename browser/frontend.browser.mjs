@@ -77,6 +77,28 @@ try {
   await newPage.getByRole('tab', { name: /Code/ }).click();
   await newPage.getByRole('textbox', { name: 'Name of the page' }).fill('Gift cards');
   await newPage.getByText(/maxlength/i).first().waitFor();
+  const statePicker = page.getByRole('combobox', { name: 'Page state', exact: true });
+  const pageCode = newPage.locator('pre[aria-label="Code of the new page"]');
+  const successful = await pageCode.innerText();
+  await statePicker.selectOption('error');
+  await pageCode.getByText(/Try again/).waitFor();
+  await page.getByRole('button', { name: 'Copy success layout' }).click();
+  assert.equal(await pageCode.innerText(), successful);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await pageCode.getByText(/Try again/).waitFor();
+  await statePicker.selectOption('loading');
+  assert.match(await pageCode.innerText(), /Loading/);
+  await statePicker.selectOption('empty');
+  assert.match(await pageCode.innerText(), /No results/);
+  await statePicker.selectOption('success');
+  assert.equal(await pageCode.innerText(), successful);
+  await newPage.getByRole('checkbox', { name: 'Export all states as React' }).check();
+  const stateCode = await pageCode.innerText();
+  assert.match(stateCode, /switch \(state\)/);
+  assert.match(stateCode, /onClick=\{onRetry\}/);
+  assert.match(stateCode, /data\?\.\["errorMessage"\]/);
+  assert.equal((await saved(newPage.getByRole('button', { name: 'Download', exact: true }))).name, 'GiftCardsStates.jsx');
+  await newPage.getByRole('checkbox', { name: 'Export all states as React' }).uncheck();
 
   await go('layout-debugger');
   const reasons = panel('Reasons').locator('.rk-why-cause'), count = await reasons.first().waitFor().then(() => reasons.count());

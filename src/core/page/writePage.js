@@ -1,6 +1,7 @@
 import { loudClass } from './classes.js';
 import { textOf } from './files.js';
 import { startTags } from './html.js';
+import { dataField, PAGE_STATES } from './states.js';
 import { mainOf, pageExtras, styleText, VOID } from './tree.js';
 
 // Writes the built page as a new file, in the language of the project.
@@ -40,7 +41,7 @@ function wayTo(from, to) { const here = folderOf(from), there = to.split('/'); l
  * What the new file has to call the pictures of the page that was copied. The copy knows them by their place in the project, or by the
  * address they had. In an app, files of `public` keep their address and all others are brought in with an import.
  */
-function namesFor({ path, format, files, page }) {
+function namesFor({ path, format, files, page, states }) {
   const imports = new Map(), root = page?.url && !/^https?:/.test(page.url) ? folderOf(page.url).map((_, i, all) => all.slice(0, i + 1).join('/')).findLast((folder) => files && `${folder}/package.json` in files) : '', top = root ? `${root}/` : '';
   function own(file, download) {
     const inApp = file.startsWith(top) ? file.slice(top.length) : file, open = inApp.match(/^(?:public|static)\/(.+)$/), way = wayTo(path, file);
@@ -52,6 +53,7 @@ function namesFor({ path, format, files, page }) {
       const word = file.split('/').pop().replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z\d]+$/, '').replace(/[^a-z\d]+(.)/g, (_all, char) => char.toUpperCase());
       const name = /^[a-z]/.test(word) ? word : `picture${word}`, taken = [...imports.values()].map((item) => item.name);
       let free = name;
+      if (states) taken.push('data', 'state', 'onRetry');
       for (let i = 2; taken.includes(free); i++) free = `${name}${i}`;
       imports.set(file, { name: free, way: relative, download });
     }
@@ -79,7 +81,7 @@ function namedStyle(value, nameOf, isJsx) {
 }
 
 /** Attributes and styles of one element. What has no class of its own can take Tailwind names, because nothing in them can lose against another one. */
-function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor, path, format }) {
+function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor, path, format, dynamic }) {
   const attrs = { ...node.attrs };
   if (node.attachment && nameOf) {
     const local = [...folderOf(path), node.attachment.name].join('/');
@@ -96,6 +98,7 @@ function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor,
   if (isJsx && left.length) { addClass(ruleFor(left.map((prop) => `${prop}: ${style[prop].code?.slice(1, -1) || style[prop]} !important`).join('; '))); style = without(left); }
   if (attrs['data-rk-file']) attrs.src = nameOf ? nameOf(attrs['data-rk-file']) : attrs['data-rk-file'];
   const parts = [];
+  if (dynamic && node.tag === 'button' && node.attrs['data-rk-retry'] === 'true') parts.push('onClick={onRetry}');
   for (const [name, value] of Object.entries(attrs)) {
     if (name.startsWith('data-rk') || (value === '' && name === 'class')) continue;
     if (value?.code) { parts.push(format === 'vue' ? `:${name}="${value.code}"` : `${name}={${value.code}}`); continue; }
@@ -126,6 +129,10 @@ export function writeElement(node, options, indent = '') {
   const open = `<${node.tag}${attributes(node, options)}`, children = node.children.filter((child) => typeof child !== 'string' || child.trim());
   if (VOID.has(node.tag)) return `${indent}${open}${options.isJsx ? ' />' : '>'}`;
   if (!children.length) return `${indent}${open}${options.isJsx ? ' />' : `></${node.tag}>`}`;
+  const key = node.attrs['data-rk-prop'];
+  if (options.dynamic && dataField(key) && children.length === 1 && typeof children[0] === 'string') {
+    return `${indent}${open}>{data?.[${JSON.stringify(key)}] ?? ${JSON.stringify(children[0])}}</${node.tag}>`;
+  }
   const inline = node.children.map((child) => (typeof child === 'string' ? words(child, options) : writeElement(child, options))).join('').trim();
   const line = `${indent}${open}>${inline}</${node.tag}>`;
   if (children.every((child) => typeof child === 'string') || (!inline.includes('\n') && line.length <= ONE_LINE && !children.every((child) => typeof child !== 'string' && child.children.length))) return line;
@@ -163,15 +170,33 @@ function partsOf(tree) {
  * The whole file. A plain HTML page keeps the head of the page its parts came from, so that it finds the same styles. `tailwind` is the version
  * that the project uses, or 0. `loudIn(node)` names the styles that only win with !important.
  */
-export function writePage({ tree, title, path, format, tailwind, loudIn, files, page }) {
+export function writePage({ tree, title, path, format, tailwind, loudIn, files, page, states }) {
   const { css } = pageExtras(tree);
   const styles = css ? `\n<style>\n${css}\n</style>\n` : '';
   const rules = new Map(), ruleFor = (text) => { if (!rules.has(text)) rules.set(text, `${slugOf(title)}-${rules.size + 1}`); return rules.get(text); };
-  const { nameOf, imports } = namesFor({ path, format, files, page }), options = { path, format, isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
+  const { nameOf, imports } = namesFor({ path, format, files, page, states }), options = { path, format, isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
   // Bundlers can resolve a file URL without trying to parse a binary download as a JS module.
   const declarations = (indent) => [...imports.values()].map(({ name, way, download }) => download
     ? `${indent}const ${name} = new URL(${JSON.stringify(way)}, import.meta.url).href;\n`
     : `${indent}import ${name} from '${way}';\n`).join('');
+  if (format === 'jsx' && states) {
+    const branches = PAGE_STATES.map((state) => {
+      rules.clear();
+      const layout = states[state];
+      const content = partsOf(layout).map((part) => writeElement(part, { ...options, dynamic: true }, '          '));
+      const sheet = [pageExtras(layout).css, ...[...rules].map(([text, name]) => `.${name}:not(#_) { ${text}; }`)].filter(Boolean).join('\n');
+      if (sheet) content.unshift(`          <style>{${JSON.stringify(sheet)}}</style>`);
+      return [`    case "${state}":`, '      return (', '        <>', ...content, '        </>', '      );'].join('\n');
+    });
+    return `${declarations('')}export default function ${componentName(title)}({ state = "success", data = {}, onRetry }) {
+  switch (state) {
+${branches.join('\n')}
+    default:
+      return null;
+  }
+}
+`;
+  }
   if (format === 'jsx') {
     const lines = write(parts.length === 1 ? '    ' : '      ');
     // `:not(#_)` makes a rule count more than all rules that only name classes.
