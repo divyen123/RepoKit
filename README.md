@@ -330,6 +330,8 @@ Migration Rehearsal reads folders of `.sql` files, such as those of Prisma, Driz
 
 ## Growth Lab
 
+**Data distribution** starts with the current table size and active fixes. Select a route and table. For a detected nonunique equality filter, compare even ownership with one large group and equally sized smaller groups, then adjust the large group’s share of requests and a seasonal multiplier. The estimates model the selected filter, leaving other filter assumptions intact. An unchanged read count can indicate a full scan or a limit. Other tables still support the standalone scenarios. Compare offset and cursor entries visited with a suitable ordered index, repeated lookups across frequently read records and extra index entries per insert. These estimates exclude seek costs, cache effects and elapsed time. Export settings and metrics as JSON without running queries or changing your Growth Lab settings.
+
 Set a table size, then open **Traffic simulator**. Start with a common request rate, adjust requests per minute per route, and set unused routes to zero. The simulator multiplies the existing per-request estimates by the rates, using the same table sizes and assumptions before and after the selected fixes. Search filters the list only. Fix switches are shared with the main view. **Export traffic JSON** saves the rates and estimates. Traffic is simulated locally. No load is generated, and the estimates describe rows read.
 
 Open a project, then choose **Growth Lab** to see which API routes get heavy as the data grows. Drag the slider from 100 rows to a million, and each route shows how many rows one request reads. Without a project, an example shop is shown.

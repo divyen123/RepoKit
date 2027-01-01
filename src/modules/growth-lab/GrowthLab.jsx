@@ -8,6 +8,7 @@ import { fixReport, fullNumber, plural, verdict } from '../../core/growth/words.
 import { useGrowthCurves } from '../../hooks/useGrowthCurves.js';
 import { useGrowthSlider } from '../../hooks/useGrowthSlider.js';
 import TrafficSimulator from './TrafficSimulator.jsx';
+import Distribution from './Distribution.jsx';
 import { useMedia } from '../../hooks/useMedia.js';
 import Fixes from './Fixes.jsx';
 import HowItCounts from './HowItCounts.jsx';
@@ -101,6 +102,8 @@ export default function GrowthLab({ active, model, counted, onRecount, name, not
         <p className="rk-growth-summary" aria-hidden="true">{text}</p>
         <p className="sr-only" role="status">{spoken}</p>
         <div className="rk-growth-actions">
+          <Distribution model={model} lanes={lanes} rows={rows} options={options} fixes={tried} selected={picked?.route.id}
+            onPause={() => move(place)} disabled={isCounting} />
           <TrafficSimulator lanes={lanes} rows={rows} options={options} quiet={quiet.length} tried={tried} fixes={fixes}
             onToggle={toggleFix} onPause={() => move(place)} disabled={isCounting} />
           {!isWide && <div className="rk-dna-segment" role="group" aria-label="View">{[['routes', 'Routes'], ['fixes', 'Fixes']].map(([id, label]) => <button key={id} type="button" aria-pressed={page === id || (id === 'routes' && Boolean(picked))} onClick={() => setOpened(id)}>{label}</button>)}</div>}

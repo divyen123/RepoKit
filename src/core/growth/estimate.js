@@ -43,7 +43,7 @@ const add = (total, more) => { for (const key of ['read', 'returned', 'queries',
  * `fixes` holds what-if changes: extra indexes, limits, joined-up loops and pages that continue from a cursor.
  * `base` is an estimator with the same settings and no changes. It answers for every query that they leave alone.
  */
-export function createEstimator(model, { share = 0.01, small = [], unseen = 'exist', fixes = [], base = null } = {}) {
+export function createEstimator(model, { share = 0.01, small = [], unseen = 'exist', fixes = [], base = null, distribution = null } = {}) {
   const smallTables = new Set(small), prepared = new Map(), conditions = new Map();
   const lower = (index) => (index.method ? { ...index, method: index.method.toLowerCase() } : index);
   const tables = new Map(model.tables.map((table) => [table.id, { ...table, byName: new Map(table.columns.map((column) => [column.name.toLowerCase(), column])),
@@ -137,6 +137,9 @@ export function createEstimator(model, { share = 0.01, small = [], unseen = 'exi
 
   /** Rows that one filter keeps, over all runs together. */
   function keeps(table, rows, leaf, runs) {
+    if (distribution && table?.id === distribution.table && leaf.op === 'eq' && !leaf.fixed && leaf.column === distribution.column) {
+      return rows * Math.min(1, runs * distribution.fraction);
+    }
     const column = columnOf(table, leaf.column), values = valuesIn(leaf), few = leaf.bool ? 2 : column?.values;
     if (leaf.op === 'eq' || leaf.op === 'in') {
       if (isAdmin(table, leaf)) return runs * Math.min(rows, GUESS.admins);
