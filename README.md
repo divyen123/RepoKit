@@ -381,6 +381,12 @@ Choose **Start scenario** and use the app. Each matching fetch or async XMLHttpR
 
 ### Bug Reporter
 
+Choose **Start recording** before reproducing a bug in a development app. **Point at a bug** stops recording and attaches up to 50 actions to that report. Clicks, text edits, checkboxes, single selections, Enter, Escape and Tab are supported. Typed and selected values are omitted. Recording needs the updated RepoKit helper and stays in this tab.
+
+Enter **Expected behavior** and choose **Generate test**. Check the starting path and choose exact page text, element text, visibility or absence. Review the editable code before copying or downloading `regression.spec.js`. Set Playwright’s `baseURL` to your test app and supply numbered `REPOKIT_INPUT_1`, `REPOKIT_INPUT_2` environment variables for test values. Verify generated selectors and dynamic paths. The test runs against a real app and can write data.
+
+To include a failure sequence, open **Scenario builder** in Network Chaos and choose **Build test in Bug Reporter**. Record in your test app and generate a test with the route enabled. The exported test applies the sequence before navigation and checks that every step ran. Recording itself does not simulate the failures.
+
 In RepoKit or the standalone helper, add **Steps to reproduce**, **Expected behavior** and **Actual behavior** to a marked bug. Write one step per line. The prompt numbers the steps and skips empty fields. In RepoKit you can switch between reports without losing your notes.
 
 The prompt includes the file and line, sizes, styles, Tailwind classes, the latest console errors and failed requests. Choose which details to include in RepoKit. The file and line come from [React Grab](https://github.com/aidenybai/react-grab)'s open-source engine for React, and from source attributes elsewhere.

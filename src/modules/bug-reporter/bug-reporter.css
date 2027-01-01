@@ -2,6 +2,21 @@
 .rk-bug .rk-fe-body { grid-template-columns: minmax(0, 1fr) 430px; }
 .rk-bug-start { font-size: 0.83rem; line-height: 1.55; color: var(--text-secondary); }
 .rk-bug-start h3 { font-size: 1rem; font-weight: 650; color: var(--text-primary); }
+.rk-bug-start p + p { margin-top: 12px; }
+.rk-bug-record { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 8px 16px; border-bottom: 1px solid var(--accent-border); background: var(--accent-soft); font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rk-bug-record button { margin-left: auto; }
+.rk-test-generator { font-size: .83rem; }
+.rk-test-generator > * + * { margin-top: 14px; }
+.rk-test-generator header, .rk-test-export { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.rk-test-generator h2 { font-weight: 650; font-size: 1rem; }
+.rk-test-generator p { color: var(--text-secondary); line-height: 1.5; }
+.rk-test-generator fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; min-width: 0; }
+.rk-test-generator fieldset:disabled { opacity: .65; }
+.rk-test-generator label { display: grid; gap: 5px; min-width: 0; }
+.rk-test-generator .rk-test-route { grid-column: 1 / -1; display: flex; align-items: center; overflow-wrap: anywhere; }
+.rk-test-generator .rk-ws-input { width: 100%; min-width: 0; }
+.rk-test-generator textarea { width: 100%; resize: vertical; min-height: 120px; padding: 12px; background: var(--bg-panel); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: 7px; font: .8rem/1.55 ui-monospace, monospace; white-space: pre; }
+.rk-test-export span { margin-right: auto; color: var(--text-secondary); }
 .rk-bug-start ol { display: grid; gap: 8px; margin: 12px 0 14px; padding-left: 20px; list-style: decimal; }
 .rk-bug-list { display: flex; flex: none; gap: 4px; overflow-x: auto; padding: 8px 14px; border-bottom: 1px solid var(--border-subtle); }
 .rk-bug-list button { min-width: 28px; height: 26px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-secondary); }

@@ -1,4 +1,5 @@
 import { CALM, changeLevers, createChaos, LEVERS } from '../core/helper/chaos.js';
+import { startPath } from '../core/helper/playwright.js';
 import { asideOf } from '../page/aside.js';
 import { scanPage } from '../page/overflow.js';
 import { openDock } from './dock.js';
@@ -6,6 +7,7 @@ import { watchErrors } from './errors.js';
 import { showMarks } from './marks.js';
 import { hideBars, pathOf, scrollToPart, watchHand } from './mirror.js';
 import { pickPart, showReport } from './pick.js';
+import { recordActions } from './record.js';
 import { reportOn } from './report.js';
 import { watchScreen } from './screen.js';
 import { watchRequests } from './watch.js';
@@ -74,17 +76,26 @@ function start() {
     passOn().catch(() => {});
   }
 
-  let isPicking = false;
+  let isPicking = false, endRecording = null;
+  function record({ enabled }) {
+    endRecording?.();
+    endRecording = null;
+    if (!enabled || isPicking) return;
+    tell({ type: 'recording', path: startPath(location.href) });
+    endRecording = recordActions((action) => tell({ type: 'action', action }));
+  }
   async function report() {
+    record({ enabled: false });
     dock?.hide(true); isPicking = true; tell({ type: 'picking' });
     const picked = await pickPart(), result = picked && await reportOn(picked.el, picked.area, watch.list);
     isPicking = false; dock?.hide(Boolean(home));
     if (home) tell({ type: 'report', report: result }); else if (result) showReport(result);
   }
 
-  const hand = watchHand((message) => { if (!isPicking) tell(message); });
+  const hand = watchHand((message) => { if (!isPicking && !endRecording) tell(message); });
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true }); dock?.hide(true); },
+    record,
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
     clear: session.clear,

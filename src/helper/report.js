@@ -3,6 +3,7 @@ import { failedOf } from '../core/helper/report.js';
 import { nameOf, selectorOf, styleOf } from '../page/frame.js';
 import { drawPage } from '../page/picture.js';
 import { lastErrors } from './errors.js';
+import { testSelector } from './record.js';
 import { fileOf, linesOf } from './sources.js';
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -61,7 +62,7 @@ export async function reportOn(el, area, requests) {
   copy.querySelectorAll('[data-rk-own], script, style').forEach((part) => part.remove());
   for (const input of [copy, ...copy.querySelectorAll('input')]) if (input.type === 'password') input.removeAttribute('value');
   return {
-    name: nameOf(el), tag: el.localName, ...source, selector: selectorOf(el), html: copy.outerHTML.slice(0, 1200),
+    name: nameOf(el), tag: el.localName, ...source, selector: selectorOf(el), testSelector: testSelector(el), html: copy.outerHTML.slice(0, 1200),
     page: { url: location.protocol === 'about:' ? '/' : `${location.pathname}${location.search}${/^#\/?\w/.test(location.hash) ? location.hash : ''}`, width: window.innerWidth, height: window.innerHeight, isDark: matchMedia('(prefers-color-scheme: dark)').matches },
     box, area: area && { ...area, names: coveredBy(area, el) }, classes: el.getAttribute('class') || '', parentClasses: el.parentElement?.getAttribute('class') || '', isTailwind: usesTailwind(),
     errors, requests: failedOf(requests).map(({ question, ...sent }) => sent), picture, // eslint-disable-line no-unused-vars

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ListOrdered, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 import { downloadTextFile } from '../../core/download.js';
 import { scenarioRoute, defaultScenario, MAX_STEPS, METHODS, RESPONSES, scenarioError, scenarioResults, stepFor } from '../../core/helper/scenario.js';
 
@@ -27,6 +28,7 @@ function Step({ step, index, update, move, length }) {
 
 export default function ScenarioBuilder({ pull, levers, ready, supported, example, start }) {
   const dialog = useRef(null);
+  const openSuite = useOpenSuite();
   const [plan, setPlan] = useState(() => ({ ...defaultScenario(), path: example ? '/api/weather' : '' }));
   const [saved, setSaved] = useState([]), [name, setName] = useState('');
   const { steps } = plan, problem = scenarioError(plan);
@@ -73,6 +75,7 @@ export default function ScenarioBuilder({ pull, levers, ready, supported, exampl
       {plan.method !== 'GET' && <p>Use a test environment. Normal responses and requests after the last step can write to the server.</p>}
       <footer><p>Starting replaces current levers. The helper never sends retries.</p>
         <button className="rk-dna-button" type="button" disabled={!!problem} onClick={() => downloadTextFile('scenario.js', '// Inside a Playwright test, before page.goto()\n' + scenarioRoute(plan))}>Export Playwright route</button>
+        <button className="rk-dna-button" type="button" disabled={!!problem} onClick={() => { dialog.current.close(); openSuite('bug-reporter', { kind: 'scenario', plan }); }}>Build test in Bug Reporter</button>
         <button className="rk-cta rk-ws-btn" type="button" disabled={!ready || !supported || !!problem || !!levers.scenario} onClick={begin}>Start scenario</button>
       </footer>
     </dialog>

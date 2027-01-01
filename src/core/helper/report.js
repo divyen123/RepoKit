@@ -28,7 +28,7 @@ function requestLines(sent) {
 }
 
 // Notes can also contain pasted credentials in the middle of a sentence.
-function cleanNote(value) {
+export function cleanNote(value) {
   const masked = value.trim().replace(/\r\n?/g, '\n')
     .replace(/(\bAuthorization:[ \t]*(?:Bearer[ \t]+|Basic[ \t]+)?)\S+/gi, '$1[hidden]')
     .replace(/(\b(?:password|passwd|secret|token|access_token|api[_-]?key)[ \t]*=[ \t]*)(?:"[^"\n]*"|'[^'\n]*'|[^\s&#]+)/gi, '$1[hidden]');

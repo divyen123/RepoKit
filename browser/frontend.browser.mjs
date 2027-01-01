@@ -158,9 +158,21 @@ try {
   await scenario.getByRole('button', { name: 'Start scenario' }).click();
   await timeline.getByRole('button', { name: 'Stop scenario' }).click();
   await timeline.getByRole('button', { name: 'Dismiss scenario' }).click();
+  await builder.click();
+  await scenario.getByRole('button', { name: 'Build test in Bug Reporter' }).click();
+  await page.getByText(/Playwright export includes GET \/api\/weather/).waitFor();
 
   await go('bug-reporter');
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await app.locator('main').evaluate((el) => {
+    const field = document.createElement('input');
+    field.type = 'password';
+    field.id = 'pin';
+    el.append(field);
+  });
+  await app.locator('#pin').pressSequentially('private-password');
   await app.locator('#pay').click();
+  await page.getByText(/2 of 50 actions/).waitFor();
   await page.waitForTimeout(400); // the answer and the error it causes
   async function markBug(selector) {
     await page.getByRole('button', { name: 'Point at a bug' }).click();
@@ -175,13 +187,35 @@ try {
   const steps = reports.getByLabel('Steps to reproduce'), actual = reports.getByLabel('Actual behavior');
   await steps.fill('Open /stay?token=private-test\nCheck the total');
   await reports.getByLabel('Expected behavior').fill('The price fits.');
+  await reports.getByRole('button', { name: /Generate test · 2 actions/ }).click();
+  const testDialog = page.getByRole('dialog', { name: 'Playwright test' }), spec = testDialog.getByLabel('Playwright code');
+  const recorded = await spec.inputValue();
+  assert.equal(await testDialog.getByLabel('Starting path').inputValue(), '/');
+  assert.match(recorded, /page\.route[\s\S]*locator\("#pin"\)\.fill\(input1\)[\s\S]*locator\("#pay"\)\.click\(\)/);
+  assert.match(recorded, /getByText\("The price fits\."/);
+  assert.doesNotMatch(recorded, /private-password|private-test|4242424242424242|PriceSum|api\/pay/);
+  await testDialog.getByRole('checkbox', { name: /Include GET/ }).uncheck();
+  await testDialog.getByRole('combobox', { name: 'Check' }).selectOption('contains');
+  await testDialog.getByLabel('Expected text').fill('Payment failed');
+  const checked = await spec.inputValue();
+  assert.doesNotMatch(checked, /page\.route|scenario/);
+  assert.match(checked, /toContainText\("Payment failed"\)/);
+  const adjusted = checked.replace('Regression test', 'Checkout failure');
+  await spec.fill(adjusted);
+  const exported = await saved(testDialog.getByRole('button', { name: 'Download test' }));
+  assert.equal(exported.name, 'regression.spec.js');
+  assert.equal(exported.text.replaceAll('\r', ''), adjusted);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+  await testDialog.getByRole('button', { name: 'Copy test' }).click();
+  await testDialog.getByText('Test copied').waitFor();
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', ''), adjusted);
+  await testDialog.getByRole('button', { name: 'Close test' }).click();
   await actual.fill('The last digits overflow.');
   await reports.getByRole('checkbox', { name: /Requests/ }).uncheck();
   const edited = await preview.innerText();
   assert.match(edited, /Steps to reproduce\n1\. Open \/stay\?token=\[hidden\]\n2\. Check the total\n\nExpected behavior\nThe price fits\.\n\nActual behavior\nThe last digits overflow\./);
   assert.match(edited, /reading 'number'/);
   assert.doesNotMatch(edited, /private-test|Failed requests:/);
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
   await reports.getByRole('button', { name: 'Copy prompt' }).click();
   await reports.getByRole('button', { name: 'Copied' }).waitFor();
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r', '').trim(), edited.trim());
@@ -191,6 +225,10 @@ try {
   assert.equal(await steps.inputValue(), '');
   assert.equal(await actual.inputValue(), '');
   await actual.fill('No booking number.');
+  await reports.getByRole('button', { name: 'Generate test', exact: true }).click();
+  await testDialog.getByLabel('Expected text').fill('Booking confirmed');
+  assert.doesNotMatch(await spec.inputValue(), /#pin|REPOKIT_INPUT_|#pay/);
+  await testDialog.getByRole('button', { name: 'Close test' }).click();
   await tabs.getByRole('button', { name: '1' }).click();
   assert.equal(await preview.innerText(), edited);
   await reports.getByRole('button', { name: 'Delete this report' }).click();
