@@ -25,6 +25,7 @@ import {
   groupEnvFiles,
 } from '../../core/envMatrix.js';
 import VaultPanel from './VaultPanel.jsx';
+import EnvValidation from './EnvValidation.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All keys' },
@@ -59,6 +60,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
   const { pin, relation } = useFollow();
   const [seenFocus, setSeenFocus] = useState(null);
   const [envFiles, setEnvFiles] = useState(DEMO_ENV_FILES);
+  const [source, setSource] = useState(0);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [revealed, setRevealed] = useState({});
@@ -76,6 +78,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
   const repoEnvPaths = useMemo(() => findEnvPaths(repoFiles), [repoFiles]);
 
   const replaceFiles = useCallback((next) => {
+    setSource((value) => value + 1);
     setEnvFiles(next);
     setRevealed({});
     setNotice('');
@@ -229,6 +232,7 @@ export default function TeamEnvSuite({ active = true, repoFiles = null, focus = 
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <EnvValidation key={source} matrix={matrix} />
             {repoEnvPaths.length > 0 && (
               <button type="button" onClick={handleImportFromRepo} className="rk-dna-button inline-flex h-8 items-center gap-1.5">
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import from Hub ({repoEnvPaths.length})

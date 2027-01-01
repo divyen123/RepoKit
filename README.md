@@ -237,6 +237,10 @@ Use **Compare with version** to see both answers and their estimated cost differ
 
 ## Team .env
 
+**Validation rules** checks the final matrix values for required keys, types, allowed public labels and dependencies. An optional key triggers dependencies only when set. Rules can cover all environments or one named environment. They stay in memory until you replace the matrix. The encrypted vault is separate.
+
+Choose **Export CI validator**, load the variables in your CI runner and run `node validate-env.mjs production`, replacing `production` with a listed environment. The script returns 0 on success, 1 for failed checks and 2 for missing or unconfigured environments. It exports rules, public allowed lists and environment names. Avoid entering secrets in the rule editor.
+
 Choose **Duplicates** to review keys defined more than once in the same environment. A **Duplicate** repeats a key in a single file. An **Override** comes from separate files, such as `.env` and `.env.local`. Expand a label to see the original file names, line numbers and the definition used in the preview. Keys shared between different environments are expected.
 
 RepoKit processes uploaded files in selection order and Hub files in sorted path order. The preview uses the last definition, even if it is empty. Your framework may load files in a different order. The details show locations only, and **Export .env.example** still exports just the keys.
