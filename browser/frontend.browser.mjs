@@ -195,6 +195,27 @@ try {
   await simulated.getByText(/The page says/).waitFor();
   assert.doesNotMatch(await simulated.innerText(), /Today: sunny/);
   assert.equal(await levers.getByRole('listitem').filter({ hasText: '/api/weather' }).count(), 2);
+  const editor = page.getByRole('dialog', { name: 'Response editor' });
+  await page.getByRole('button', { name: 'Response editor' }).click();
+  const capturedWeather = editor.getByRole('option', { name: /GET \/api\/weather · 200/ });
+  await editor.getByLabel('Captured answer').selectOption(await capturedWeather.getAttribute('value'));
+  await editor.getByRole('button', { name: /0 · "Today: sunny/ }).click();
+  await editor.getByLabel('Replacement JSON').fill('"Forecast from fixture"');
+  await editor.getByRole('button', { name: 'Replace', exact: true }).click();
+  await editor.getByLabel('Fixture name').fill('Forecast');
+  await editor.getByRole('button', { name: 'Save fixture' }).click();
+  await editor.getByLabel('Response JSON').fill('invalid');
+  assert.ok(await editor.getByRole('button', { name: 'Start mock' }).isDisabled());
+  await editor.getByRole('button', { name: 'Forecast', exact: true }).click();
+  assert.match((await saved(editor.getByRole('button', { name: 'Export Playwright mock' }))).text, /Forecast from fixture/);
+  await editor.getByRole('button', { name: 'Start mock' }).click();
+  await page.getByText(/Mocking JSON/).waitFor();
+  await app.getByRole('button', { name: 'Show the weather' }).click();
+  await app.getByText('Forecast from fixture').waitFor();
+  await levers.getByText('200 · mock').waitFor();
+  await page.getByRole('button', { name: 'Stop mock' }).click();
+  await app.getByRole('button', { name: 'Show the weather' }).click();
+  await app.getByText(/Today: sunny/).waitFor();
   await levers.getByRole('button', { name: 'Clear' }).click();
   await levers.getByText(/Retry returned 200/).waitFor({ state: 'hidden' });
 

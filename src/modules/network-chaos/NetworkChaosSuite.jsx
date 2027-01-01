@@ -8,6 +8,7 @@ import AppBar from '../frontend/AppBar.jsx';
 import AppFrame from '../frontend/AppFrame.jsx';
 import HelperDialog from '../frontend/HelperDialog.jsx';
 import RequestRow from './RequestRow.jsx';
+import ResponseEditor from './ResponseEditor.jsx';
 import ScenarioBuilder, { Timeline } from './ScenarioBuilder.jsx';
 import './network-chaos.css';
 
@@ -17,6 +18,7 @@ const TRIES = { order: 'Now type a word in a search field, letter by letter.', w
 export default function NetworkChaosSuite({ active, focus }) {
   const [dismissed, setDismissed] = useState(null);
   const [needsUpdate, setNeedsUpdate] = useState(false);
+  const [canMock, setCanMock] = useState(false);
   const [supported, setSupported] = useState(false), [run, setRun] = useState(null);
   const [address, setAddress] = useState(null), [round, setRound] = useState(0), [levers, setLevers] = useState(CALM), [requests, setRequests] = useState([]), [clock, setClock] = useState(0), [isAsking, setIsAsking] = useState(false);
   // Levers that the app has not confirmed yet. On slow internet, people are faster than the app.
@@ -24,6 +26,8 @@ export default function NetworkChaosSuite({ active, focus }) {
   const onMessage = useCallback((message, index, answer) => {
     if (message.type === 'here') {
       setNeedsUpdate(!message.canFailOnce);
+      setCanMock(!!message.canMockJson);
+      if (!message.canMockJson && unheard.current?.fixture) unheard.current = null;
       setSupported(!!message.canSequence);
       if (!message.canSequence && unheard.current?.scenario) unheard.current = null;
       setRequests(message.requests || []);
@@ -50,8 +54,14 @@ export default function NetworkChaosSuite({ active, focus }) {
     <div className="rk-fe-module rk-chaos">
       <AppBar key={address || 'example'} address={address} onAddress={restart} onHelper={() => setIsAsking(true)}>
         <ScenarioBuilder pull={pull} levers={levers} ready={app.step === 'here'} supported={supported} example={!address} start={setRun} />
-        <button type="button" className="rk-dna-button" onClick={() => { unheard.current = levers.scenario ? CALM : levers; setRun(null); setRound(round + 1); }}><RotateCw aria-hidden="true" /> Load again</button>
+        <ResponseEditor home={address ? new URL(address).origin : 'https://harbor.example'} requests={requests} supported={canMock && app.step === 'here'}
+          apply={(fixture) => { setRun(null); pull({ fixture }); }} />
+        <button type="button" className="rk-dna-button" onClick={() => { unheard.current = levers.scenario || levers.fixture ? CALM : levers; setRun(null); setRound(round + 1); }}><RotateCw aria-hidden="true" /> Load again</button>
       </AppBar>
+      {levers.fixture && <div className="rk-fe-notice">
+        <p role="status">Mocking JSON · {levers.fixture.method} {levers.fixture.url} · Matching requests skip the server.</p>
+        <button className="rk-dna-button" type="button" onClick={() => pull(CALM)}>Stop mock</button>
+      </div>}
       {focus?.kind === 'outage' && dismissed !== focus && (
         <div className="rk-fe-notice">
           <p>From Outage Lab · {address ? 'Replace current settings for' : 'Open your app above or try the example. Match'} requests containing <code>{focus.only}</code> with any method.</p>

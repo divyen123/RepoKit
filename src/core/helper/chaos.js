@@ -1,4 +1,5 @@
 import { matchesScenario, scenarioError } from './scenario.js';
+import { matchesFixture, fixtureError } from './fixture.js';
 
 // Holds back, reorders and breaks answers from a server. The same code runs in the helper's service worker, in the page
 // itself where no service worker is possible, and in the example. It never changes what is sent.
@@ -14,12 +15,13 @@ export const LEVERS = [
 
 /** A recovery check starts with normal timing so the next attempt can reach the real server. */
 export function changeLevers(current, change) {
+  if (change.fixture) return fixtureError(change.fixture) || !isData(change.fixture.url) ? CALM : { ...CALM, fixture: change.fixture };
   if (change.scenario) {
     const run = change.scenario;
     if (scenarioError(run) || !Number.isInteger(run.index) || !run.steps[run.index]) return CALM;
     return { ...CALM, scenario: run };
   }
-  const next = { ...(current.scenario ? CALM : current), ...change };
+  const next = { ...(current.scenario || current.fixture ? CALM : current), ...change };
   if (change.answer === 'once') return { ...CALM, only: next.only, answer: 'once' };
   if (next.answer === 'once' && (next.wait !== 'normal' || next.order !== 'normal')) next.answer = 'normal';
   return next;
@@ -45,6 +47,7 @@ const isMeant = ({ url, operation }, { only }) => isData(url) && (!only.trim() |
 
 /** The levers that will touch this request: ['order', 'wait', 'answer']. */
 export function leversFor(request, levers) {
+  if (levers.fixture) return isData(request.url) && matchesFixture(request, levers.fixture) ? ['fixture'] : [];
   if (levers.scenario) return isData(request.url) && matchesScenario(request, levers.scenario) ? ['scenario'] : [];
   return isMeant(request, levers) ? ['order', 'wait', 'answer'].filter((name) => levers[name] !== 'normal') : [];
 }
@@ -118,6 +121,7 @@ export function createChaos({ fail, onHeld = () => {}, onOnce = () => {}, onStep
     /** `request` is { method, url, operation }, and `send` asks the real server. */
     handle(request, send) {
       if (!leversFor(request, levers).length) return send();
+      if (levers.fixture) return Promise.resolve(new Response(levers.fixture.body, { headers: { 'content-type': 'application/json' } }));
       if (levers.scenario) return runStep(request, send, levers.scenario);
       if (levers.answer === 'once') {
         // Consume synchronously. A second request can arrive before the first promise resolves.

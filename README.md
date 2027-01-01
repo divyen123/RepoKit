@@ -396,6 +396,8 @@ node apps/cli/repokit-scan.mjs http://localhost:5173 --baseline baseline.json --
 
 ### Network Chaos
 
+**Response editor** loads captured JSON or a pasted body. Select a field in the tree to replace or remove it, change its type, or repeat an array. Captured answers stop at 6,000 characters. Paste full JSON for longer responses (100,000 characters, 5,000 values, 24 levels). Save up to 20 fixtures in this tab. **Start mock** replaces any scenario and returns HTTP 200 for matching fetch and asynchronous XHR requests, without sending them to the server. The method, origin and path must match. Query strings are ignored. Other requests, including writes, proceed as usual. Stop the mock or reload the app to restore normal responses. Review fixture contents before exporting a Playwright mock.
+
 Open **Scenario builder** for a sequence of up to eight matching requests. Pick a method and an exact path, such as `GET /api/weather`. Host and query strings are ignored. Add delays, simulated 429, 500, 503 or offline responses and a normal response. Normal requests reach the server. Every request after the last step proceeds normally, including writes. Use a development environment.
 
 Choose **Start scenario** and use the app. Each matching fetch or async XMLHttpRequest consumes one step, including overlapping requests. The timeline shows response codes, waits, possible repeated writes and visible changes. Retry-After checks use the captured URL, operation and body. A matching background refresh can count too. **Stop scenario** cancels unused steps. Changing a lever also ends the sequence. Update the helper in an existing app to enable scenarios.

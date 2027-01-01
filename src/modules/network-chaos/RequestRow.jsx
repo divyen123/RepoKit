@@ -12,7 +12,7 @@ export default function RequestRow({ sent, from, span, now, home }) {
   return (
     <li className="rk-ask" data-open={isOpen || undefined}>
       <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
-        <span className="rk-ask-name"><b>{sent.method}</b> <code>{sent.operation || shortAddress(sent.url, home)}</code><em data-bad={sent.status >= 400 || Boolean(sent.error && !sent.isAborted) || undefined}>{stateOf(sent)}</em></span>
+        <span className="rk-ask-name"><b>{sent.method}</b> <code>{sent.operation || shortAddress(sent.url, home)}</code><em data-bad={sent.status >= 400 || Boolean(sent.error && !sent.isAborted) || undefined}>{stateOf(sent)}{sent.touched?.includes('fixture') && ' · mock'}</em></span>
         <span className="rk-ask-line"><i data-state={sent.endAt === undefined ? 'open' : sent.isAborted ? 'stopped' : 'done'} data-late={sent.isLate || undefined} style={{ left: `${(sent.sentAt - from) / span * 100}%`, width: `max(3px, ${Math.max(0, end - sent.sentAt) / span * 100}%)` }} /></span>
       </button>
       {verdicts.map(({ tone, text }) => <p key={text} data-tone={tone}>{text}</p>)}

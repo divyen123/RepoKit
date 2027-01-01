@@ -35,7 +35,7 @@ function start() {
     onStep: (sent) => { onChange(sent); tell({ type: 'levers', levers: chaos.levers }); },
   });
   // The page owns the one-use switch for both fetch and XHR. Never arm a second copy in the worker.
-  const inPage = () => chaos.levers.answer === 'once' || !!chaos.levers.scenario;
+  const inPage = () => chaos.levers.answer === 'once' || !!chaos.levers.scenario || !!chaos.levers.fixture;
   const workerLevers = () => inPage() ? CALM : chaos.levers;
   const watch = watchRequests({ chaos, isElsewhere: () => !inPage() && isKnown && hasPassedOn(), onChange });
   const toWorker = (message) => new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = done; workers.controller.postMessage(message, [port2]); });
@@ -58,7 +58,7 @@ function start() {
     get requests() { return watch.list; },
     setLevers(change) {
       chaos.set(changeLevers(chaos.levers, change));
-      try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers.scenario ? CALM : chaos.levers)); } catch { /* not allowed here */ }
+      try { sessionStorage.setItem(KEPT, JSON.stringify(chaos.levers.scenario || chaos.levers.fixture ? CALM : chaos.levers)); } catch { /* not allowed here */ }
       passOn().catch(() => {});
       dock?.draw();
       tell({ type: 'levers', levers: chaos.levers });
@@ -94,7 +94,7 @@ function start() {
 
   const hand = watchHand((message) => { if (!isPicking && !endRecording) tell(message); });
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true, canMockJson: true }); dock?.hide(true); },
     record,
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
