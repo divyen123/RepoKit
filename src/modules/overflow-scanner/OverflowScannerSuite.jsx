@@ -99,7 +99,11 @@ function CopiedScreens({ active, focus, onLive }) {
   const tabs = [['found', 'Doesn’t fit', items.length], ['changes', 'Changes', changes.length]];
   return (
     <div className="rk-fe-module rk-scan">
-      <PageBar><button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={picture}><Camera aria-hidden="true" /> Save picture</button><button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button></PageBar>
+      <PageBar>
+        {page.source !== 'workbench' && <button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button>}
+        <button type="button" className="rk-dna-button" disabled={!isDone} onClick={picture}><Camera aria-hidden="true" /> Save picture</button>
+        <button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard(reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button>
+      </PageBar>
       <PageNotice />
       <div className="rk-fe-body">
         <div ref={room} className="rk-scan-wall rk-scroll" data-big={big || undefined}>

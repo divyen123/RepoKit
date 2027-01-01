@@ -8,6 +8,7 @@ import { usePageCheck } from '../../hooks/usePageCheck.js';
 import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { byId, reveal } from '../../page/frame.js';
 import { stretchTexts } from '../../page/measure.js';
+import { workbenchText } from '../../page/workbenchText.js';
 import ChangeList from '../frontend/ChangeList.jsx';
 import DataLink from '../frontend/DataLink.jsx';
 import PageBar from '../frontend/PageBar.jsx';
@@ -30,7 +31,8 @@ export default function UiCheckSuite({ active }) {
   const limits = useMemo(() => (now ? limitsFor({ files, fields, texts: now.measured.texts, chosen: links }) : {}), [now, files, fields, links]);
   const { wrong, right } = useMemo(() => (now ? judge(now.measured, limits) : { wrong: [], right: [] }), [now, limits]);
   const others = useMemo(() => onOtherScreens(scan, doc, width, wrong), [scan, doc, width, wrong]);
-  const items = useMemo(() => [...wrong, ...others].filter(({ id }) => !ignored.some((item) => item.id === id)), [wrong, others, ignored]);
+  const [contrast, setContrast] = useState([]);
+  const items = useMemo(() => [...contrast, ...wrong, ...others].filter(({ id }) => !ignored.some((item) => item.id === id)), [contrast, wrong, others, ignored]);
   const stretches = useMemo(() => (scan ? brokenStretches(scan) : []), [scan]);
   const marks = useMemo(() => {
     if (tab === 'style' && picked) return [{ id: picked, tone: 'pick' }];
@@ -38,7 +40,12 @@ export default function UiCheckSuite({ active }) {
     const current = items.find(({ id }) => id === opened);
     return current ? marksFor(current) : items.filter(({ group }) => group !== 'screens').flatMap((item) => (item.places || [item.ids]).flat().map((id) => ({ id, tone: 'quiet' })));
   }, [tab, picked, opened, items]);
-  const after = useCallback((frame) => stretchTexts(frame, longer), [longer]), ready = useCallback((frame) => { setDoc(frame); redraw(); }, [setDoc]);
+  const after = useCallback((frame) => stretchTexts(frame, longer), [longer]);
+  const ready = useCallback((frame) => {
+    setDoc(frame);
+    if (page.source === 'workbench') setContrast(workbenchText(frame));
+    redraw();
+  }, [page.source, setDoc]);
 
   function pick(id) { setPicked(id); setTab(id ? 'style' : 'wrong'); setOpened(null); }
   function open(item) {

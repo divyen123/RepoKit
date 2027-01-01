@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { SplitLine } from './PictureStage.jsx';
 import { openModelStage } from './stage.js';
 
 const TURNS = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
 
 /** A 3D model before and after. Drag turns both, the wheel goes closer, and the line shows more of one side. */
-export default function ModelStage({ before, after, name }) {
+export default function ModelStage({ before, after, name, ref }) {
   const canvas = useRef(null), stage = useRef(null), [split, setSplit] = useState(50), [state, setState] = useState({ step: 'loading' }), [isOpen, setIsOpen] = useState(false);
+  useImperativeHandle(ref, () => ({ poster: () => stage.current?.poster() }), []);
   useEffect(() => {
     let isOver = false, observer = null;
     openModelStage(canvas.current).then((opened) => {

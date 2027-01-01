@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import { PageContext } from '../../context/PageContext.js';
-import { useOpenSuite } from '../../context/SuiteLink.js';
+import { SuiteLink, useOpenSuite } from '../../context/SuiteLink.js';
 import { useWorkspace } from '../../context/useWorkspace.js';
 import { readDelivery } from '../../core/page/delivery.js';
 import { getSuiteById } from '../../core/suites.js';
@@ -22,14 +22,19 @@ const MODULES = {
 };
 
 /** Check the generated HTML in isolation. Edits to the source page and builder history stay intact. */
-function BuilderReview({ page }) {
+function PageReview({ suite, page, target }) {
   const openSuite = useOpenSuite();
   const preview = usePageState({ initialPage: page, projectFiles: null, projectName: page.title });
-  const Check = MODULES['ui-check'];
+  const Check = MODULES[suite], workbench = page.source === 'workbench';
+  // Keep the same isolated edit history through Scanner → Debugger → Scanner.
+  const follow = (id, next) => openSuite(id, { kind: 'workbench', page, target: next });
+  const back = () => openSuite(workbench ? 'asset-workbench' : 'page-builder');
   return (
-    <PageContext.Provider value={{ ...preview, pickPage: () => openSuite('page-builder') }}>
-      <Check active />
-    </PageContext.Provider>
+    <SuiteLink.Provider value={workbench ? follow : openSuite}>
+      <PageContext.Provider value={{ ...preview, pickPage: back, reviewSuite: suite }}>
+        <Check active focus={target} />
+      </PageContext.Provider>
+    </SuiteLink.Provider>
   );
 }
 
@@ -53,12 +58,15 @@ export default function FrontendSuites({ activeSuite, focus, isShown, repoFiles,
   }, [sent, openPage]);
 
   const value = useMemo(() => ({ ...state, ...pages, onOpenProject, onOpenFolder, onOpenFiles, loading, onCancelLoading, onOpenFile: state.isExample ? null : onOpenFile, pickPage: () => setIsPicking(true), showLive: (at) => { setIsPicking(false); setLive(at); } }), [state, pages, onOpenProject, onOpenFolder, onOpenFiles, loading, onCancelLoading, onOpenFile]);
-  const reviewing = isShown && activeSuite === 'ui-check' && focus?.kind === 'builder';
+  const reviewing = isShown && ((activeSuite === 'ui-check' && focus?.kind === 'builder')
+    || (focus?.kind === 'workbench' && ['ui-check', 'layout-debugger', 'overflow-scanner'].includes(activeSuite)));
   return (
     <PageContext.Provider value={value}>
       {reviewing && <div className="rk-fe-room">
-        <ErrorBoundary name="Page Builder preview">
-          <Suspense fallback={<p role="status">Opening preview…</p>}><BuilderReview page={focus.page} /></Suspense>
+        <ErrorBoundary name={focus.page.title} resetKey={focus.page.key}>
+          <Suspense fallback={<p role="status">Opening preview…</p>}>
+            <PageReview key={focus.page.key} suite={activeSuite} page={focus.page} target={focus.target} />
+          </Suspense>
         </ErrorBoundary>
       </div>}
       {error && <div className="rk-fe-notice" role="alert"><p>{error}</p><button type="button" className="rk-dna-button" onClick={() => setError('')}>Close</button></div>}

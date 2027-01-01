@@ -1,5 +1,5 @@
 import {
-  Archive, BookmarkPlus, BookOpen, CodeXml, Copy, Folder, Library, Pencil, Search, Star, Trash2,
+  Archive, BookmarkPlus, BookOpen, CodeXml, Copy, Folder, Library, MonitorSmartphone, Pencil, Search, Star, Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { collectionsOf, filterItems, KINDS, presetName } from '../../../core/assets/library/items.js';
@@ -29,6 +29,7 @@ function Tile({ item, choose, busy }) {
       </div>
       <footer>
         <span>{date.format(updated)}</span>
+        {kind === 'component' && action('Test & use', 'test', MonitorSmartphone)}
         {code && action('Code & export', 'code', CodeXml)}
         {action('Download code ZIP', 'download', Archive)}
         {action('Edit details', 'edit', Pencil)}

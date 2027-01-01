@@ -8,6 +8,7 @@ import { checkSurfaces } from './surfaceChecks.mjs';
 import { checkMotion } from './motionChecks.mjs';
 import { checkTokens } from './tokenChecks.mjs';
 import { checkLibrary } from './libraryChecks.mjs';
+import { checkWorkbench } from './workbenchChecks.mjs';
 
 // Goes through the seven modules of the Frontend side with their example pages, and does the main job of each.
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -193,6 +194,7 @@ try {
   for (const width of [390, 1440]) { await page.setViewportSize({ width, height: 850 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scrolling at ${width}`); }
   await go('asset-workbench');
   await checkLibrary(page);
+  await checkWorkbench(page);
   assert.deepEqual(outside, [], 'nothing leaves the browser');
   assert.deepEqual(errors, []);
   console.log('Frontend passed: UI Check, Page Builder, Layout Debugger, Overflow Scanner, Network Chaos, Bug Reporter and Asset Workbench.');

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FONTS, MODES, ROLES, THEMES } from '../../../core/assets/tokens/theme.js';
 import { title } from '../../../core/assets/components/catalog.js';
 import { Colour } from '../components/Properties.jsx';
+import ProjectStyles from '../workflow/ProjectStyles.jsx';
 
 const sliders = [
   ['size', 'Base size', 14, 20, 1, 'px'], ['ratio', 'Type ratio', 1.12, 1.4, 0.01, '×'],
@@ -96,6 +97,7 @@ export default function TokenEditor({ theme, setTheme, mode, setMode, tokens, sc
               onChange={(e) => update({ prefix: e.target.value })} onBlur={() => update({ prefix: tokens.prefix })} />
           </label>
         </div>
+        <ProjectStyles theme={theme} change={setTheme} />
         <div className="rk-dna-segment" role="group" aria-label="Token groups">
           <button type="button" aria-pressed={!scales} onClick={() => setScales(false)}>Colours</button>
           <button type="button" aria-pressed={scales} onClick={() => setScales(true)}>Type, spacing &amp; effects</button>

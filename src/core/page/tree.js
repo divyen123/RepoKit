@@ -27,7 +27,33 @@ export const isBlank = (tree) => tree.children.length === 1 && mainOf(tree).chil
 export const VOID = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr']);
 
 /** The same subtree with new ids, for a copy or for a part taken from the shelf. */
-export const fresh = (node) => ({ ...node, id: newId(), children: node.children.map((child) => (isNode(child) ? fresh(child) : child)) });
+export function fresh(node, ids) {
+  const id = newId(), copy = { ...node, id };
+  if (node.workbenchId) {
+    copy.workbenchId = 'workbench-' + id;
+    ids = { before: node.workbenchId, after: copy.workbenchId };
+  }
+  if (ids) {
+    copy.attrs = { ...node.attrs };
+    for (const key of ['id', 'aria-controls', 'aria-labelledby', 'aria-describedby']) {
+      if (copy.attrs[key]?.startsWith(ids.before + '-')) copy.attrs[key] = ids.after + copy.attrs[key].slice(ids.before.length);
+    }
+  }
+  copy.children = node.children.map((child) => isNode(child) ? fresh(child, ids) : child);
+  return copy;
+}
+
+// Only attached parts contribute styles and local downloads, so undo and removal also remove them.
+export function pageExtras(tree) {
+  const sheets = new Set(), files = new Map();
+  function visit(node) {
+    if (node.sheet) sheets.add(node.sheet);
+    if (node.attachment) files.set(node.attachment.name, node.attachment.blob);
+    for (const child of node.children) if (isNode(child)) visit(child);
+  }
+  visit(tree);
+  return { css: [...sheets].join('\n'), files };
+}
 
 export function find(tree, id, parent = null) {
   if (tree.id === id) return { node: tree, parent, index: parent ? parent.children.indexOf(tree) : 0 };

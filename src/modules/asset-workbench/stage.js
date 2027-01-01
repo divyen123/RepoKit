@@ -44,6 +44,15 @@ export async function openModelStage(canvas) {
     engine,
     resize(width, height) { if (!width || !height) return; size = { width, height }; renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); isDirty = true; },
     setSplit(value) { split = value; isDirty = true; },
+    poster() {
+      if (!shown[0]) return null;
+      // Capture the whole optimised view at the chosen angle, without the comparison divider.
+      renderer.setScissorTest(false);
+      renderer.clear();
+      renderer.render(sides[shown[1] ? 1 : 0], camera);
+      isDirty = true;
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    },
     /** `side` is 0 for before and 1 for after. */
     async show(side, bytes) {
       const old = shown[side], gltf = bytes ? await loader.parseAsync(bytes.slice().buffer, '') : null;

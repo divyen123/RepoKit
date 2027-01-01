@@ -4,6 +4,7 @@ import { ACCEPT, newName, savedText, sizeText } from '../../core/assets/kinds.js
 import { defaultTools, openTool } from '../../core/assets/library/tuner.js';
 import { downloadBlob } from '../../core/download.js';
 import { useAssets } from '../../hooks/useAssets.js';
+import { useMediaTest } from './workflow/useMediaTest.js';
 import AssetPanel from './AssetPanel.jsx';
 import Budget from './Budget.jsx';
 import PictureStage from './PictureStage.jsx';
@@ -11,6 +12,7 @@ import Tuner from './Tuner.jsx';
 import './asset-workbench.css';
 
 const ComponentBuilder = lazy(() => import('./components/ComponentBuilder.jsx'));
+const TestDialog = lazy(() => import('./workflow/TestDialog.jsx'));
 const ModelStage = lazy(() => import('./ModelStage.jsx')), ICONS = { picture: Image, svg: PenTool, model: Box };
 
 /** Files from a drop, also those inside of folders. Their contents are not read here. */
@@ -30,6 +32,8 @@ export default function AssetWorkbenchSuite({ active }) {
   const [visited, setVisited] = useState(false), [exporting, setExporting] = useState(false);
   const [tools, setTools] = useState(defaultTools), [applying, setApplying] = useState(null);
   const [saving, setSaving] = useState(false), [saved, setSaved] = useState('');
+  const [test, setTest] = useState(null);
+  const { model, testAsset, error, pending } = useMediaTest(setTest);
   const changeTools = (patch) => setTools((all) => ({ ...all, ...patch }));
   function visit(next) {
     setVisited(true);
@@ -76,12 +80,15 @@ export default function AssetWorkbenchSuite({ active }) {
           {view !== 'tuner' && <button type="button" className="rk-cta rk-ws-btn" onClick={() => setExporting(true)}><CodeXml aria-hidden="true" /> Code &amp; export</button>}
         </div>}
       </header>
+      {test && <Suspense fallback={<p role="status">Opening responsive test…</p>}>
+        <TestDialog test={test} active={active} close={() => { test.release?.(); setTest(null); }} />
+      </Suspense>}
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
       <Tuner shown={view === 'tuner'} active={active} tools={tools} change={changeTools}
         apply={(value) => { setVisited(true); setApplying({ kind: tools.tab, value }); }} />
       {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
-        <ComponentBuilder view={view} visit={visit} active={active} exporting={exporting} close={() => setExporting(false)}
+        <ComponentBuilder view={view} visit={visit} active={active} exporting={exporting} close={() => setExporting(false)} test={setTest}
           saving={saving} closeSave={(name) => { setSaving(false); setSaved(name || ''); }}
           tools={tools} restoreTool={(item) => setTools((all) => openTool(all, item))}
           tune={tune} applying={applying} finish={(applied) => { setApplying(null); if (applied) setView('components'); }} />
@@ -96,10 +103,19 @@ export default function AssetWorkbenchSuite({ active }) {
           <main>
             {asset?.step === 'reading' || !asset ? <p className="rk-fe-hint">{asset ? 'Opening the file…' : 'Nothing is open.'}</p>
               : inner ? <PictureStage key={`${asset.id} ${picture}`} label={inner.name} before={addressOf(inner)} after={innerNext?.url} width={inner.width || 1} height={inner.height || 1} damage={innerNext && { ...innerNext.damage, width: innerNext.width }} />
-                : asset.kind === 'model' ? asset.bytes && <Suspense fallback={<p className="rk-fe-hint" role="status">Opening the 3D view…</p>}><ModelStage key={asset.id} name={asset.name} before={asset.bytes} after={asset.result?.bytes} /></Suspense>
+              : asset.kind === 'model' ? asset.bytes && <Suspense fallback={<p className="rk-fe-hint" role="status">Opening the 3D view…</p>}><ModelStage ref={model} key={asset.id} name={asset.name} before={asset.bytes} after={asset.result?.bytes} /></Suspense>
                   : asset.url && <PictureStage key={asset.id} label={asset.name} before={asset.url} after={asset.result?.url} width={asset.width} height={asset.height} damage={asset.result?.damage && { ...asset.result.damage, width: asset.kind === 'svg' ? Math.round(asset.width * 512 / Math.max(asset.width, asset.height)) : asset.result.width }} isDrawing={asset.kind === 'svg'} />}
           </main>
-          <aside aria-label="About this file" className="rk-scroll">{asset && <AssetPanel key={asset.id} asset={asset} picture={picture} onPicture={setPicture} onSettings={(settings) => shrink(asset, settings)} />}{models.length > 0 && <Budget models={models} onTimes={(id, times) => change(id, { times })} />}</aside>
+          <aside aria-label="About this file" className="rk-scroll">
+            {asset && <AssetPanel key={asset.id} asset={asset} picture={picture} onPicture={setPicture} onSettings={(settings) => shrink(asset, settings)} />}
+            {asset?.result && !inner && <>
+              <button type="button" className="rk-dna-button" disabled={pending || asset.step !== 'ready'} onClick={() => testAsset(asset)}>
+                {pending ? 'Preparing preview…' : 'Test & use in a page'}
+              </button>
+              {error?.id === asset.id && <p role="alert">{error.text}</p>}
+            </>}
+            {models.length > 0 && <Budget models={models} onTimes={(id, times) => change(id, { times })} />}
+          </aside>
         </div>
       )}
     </div>

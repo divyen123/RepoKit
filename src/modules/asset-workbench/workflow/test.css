@@ -1,0 +1,44 @@
+.rk-test-dialog {
+  width: min(1050px, 96vw); max-width: 96vw; max-height: 94dvh; margin: auto; padding: 18px 20px;
+  background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-strong);
+  border-radius: 13px; font-size: .8rem; overflow: auto;
+}
+.rk-test-dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+.rk-test-dialog::backdrop { background: #060c2090; }
+.rk-test-dialog h2 { font-size: 1.05rem; font-weight: 650; }
+.rk-test-dialog h3 { font-weight: 600; }
+.rk-test-dialog svg { width: 16px; height: 16px; }
+.rk-test-dialog p { color: var(--text-secondary); overflow-wrap: anywhere; line-height: 1.5; }
+.rk-test-dialog > header, .rk-test-summary, .rk-test-screen header, .rk-test-screen footer, .rk-test-controls, .rk-test-controls :is(form, label), .rk-test-screen footer span {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+}
+.rk-test-dialog > header, .rk-test-summary, .rk-test-controls, .rk-test-screen footer { justify-content: space-between; }
+.rk-test-dialog > header, .rk-test-dialog > footer { flex: none; }
+.rk-test-dialog > header { border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px; }
+.rk-test-dialog > header > div { flex: 1; min-width: 0; }
+.rk-test-dialog > footer { display: grid; gap: 9px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.rk-test-dialog .rk-cta { margin-left: auto; }
+.rk-test-controls .rk-ws-input { width: auto; max-width: 180px; }
+.rk-test-controls input[type=number] { width: 86px; }
+.rk-test-summary { font-weight: 600; }
+.rk-test-list {
+  min-height: 220px; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content; align-content: start; gap: 12px;
+}
+.rk-test-screen { border: 1px solid var(--border-subtle); border-radius: 10px; overflow: hidden; align-self: start; }
+.rk-test-screen > div { position: relative; height: clamp(144px, 21dvh, 222px); overflow: hidden; background: var(--bg-panel); }
+.rk-test-screen iframe { pointer-events: none; border: none; max-width: none; position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
+.rk-test-screen header, .rk-test-screen footer, .rk-test-screen details { padding: 8px 12px; }
+.rk-test-screen header span, .rk-test-screen footer { font-size: .76rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.rk-test-screen header span { margin-left: auto; }
+.rk-test-screen footer span:first-child { color: var(--accent-text); }
+.rk-test-screen footer span[data-issues=true] { color: var(--warn-text); }
+.rk-test-screen summary { cursor: pointer; }
+.rk-test-screen details p { margin-top: 6px; }
+.rk-test-screen details button { margin-left: 5px; }
+@media (max-width: 730px), (max-height: 620px) {
+  .rk-test-dialog[open] { display: block; padding: 13px; }
+  .rk-test-dialog > * + * { margin-top: 11px; }
+  .rk-test-list { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .rk-test-dialog .rk-cta { margin-left: 0; }
+}

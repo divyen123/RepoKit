@@ -11,7 +11,8 @@ export default function PageBar({ width, onWidth, history, isBig, onBig, childre
   const label = isExample ? `${name}, the example` : page.source === 'folder' ? page.url : page.title;
   return (
     <header className="rk-module-header rk-fe-bar">
-      {page.source === 'builder' ? <button type="button" className="rk-dna-button" onClick={pickPage}>Back to Page Builder</button> :
+      {page.source === 'workbench' ? <button type="button" className="rk-dna-button" onClick={pickPage}>Back to Asset Workbench</button> :
+        page.source === 'builder' ? <button type="button" className="rk-dna-button" onClick={pickPage}>Back to Page Builder</button> :
         <button type="button" className="rk-dna-button rk-fe-page" onClick={pickPage} title={page.url}><span>{label}</span> <ChevronDown aria-hidden="true" /></button>}
       <div className="rk-fe-tools">
         {onWidth && <div className="rk-dna-segment" role="group" aria-label="Screen">{DEVICES.map((device) => <button key={device.id} type="button" aria-pressed={width === device.width} title={`${device.width}px wide`} onClick={() => onWidth(device.width)}>{device.label}</button>)}</div>}

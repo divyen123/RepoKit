@@ -92,7 +92,7 @@ function Example({ design, state, running }) {
   );
 }
 
-function Canvas({ design, state, running, replay, retry }) {
+function Canvas({ design, state, running, replay, retry, test }) {
   const [device, setDevice] = useState('Desktop');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const { base, type, name, id } = design;
@@ -101,6 +101,7 @@ function Canvas({ design, state, running, replay, retry }) {
       <header>
         <h3>{TYPES[type]} <ChevronDown aria-hidden="true" /> <b>{name}</b></h3>
         <div className="rk-cb-actions">
+          <button className="rk-dna-button" type="button" onClick={() => test({ design, state })}>Test &amp; use</button>
           <div className="rk-dna-segment" role="group" aria-label="Preview width">
             {devices.map(([mode, Icon]) => <button key={mode} type="button" aria-label={mode} title={mode} aria-pressed={device === mode} onClick={() => setDevice(mode)}><Icon /></button>)}
           </div>
@@ -115,7 +116,7 @@ function Canvas({ design, state, running, replay, retry }) {
   );
 }
 
-export default function ComponentBuilder({ view, visit, active, exporting, close, tune, applying, finish, tools, restoreTool, saving, closeSave }) {
+export default function ComponentBuilder({ view, visit, active, exporting, close, tune, applying, finish, tools, restoreTool, saving, closeSave, test }) {
   const shown = view === 'components', tokensShown = view === 'tokens';
   const showComponents = () => visit('components');
   const [origins, setOrigins] = useState({});
@@ -175,7 +176,7 @@ export default function ComponentBuilder({ view, visit, active, exporting, close
   }
   return <>
     {(view === 'library' || (active && saving)) && <Suspense fallback={<span role="status">Opening library…</span>}>
-      <MyLibrary view={view} visit={visit} active={active} restore={restore} origins={origins} remember={remember} closeSave={closeSave}
+      <MyLibrary view={view} visit={visit} active={active} restore={restore} origins={origins} remember={remember} closeSave={closeSave} test={test}
         editor={{ source, state, drafts, links, theme, mode, tools }} />
     </Suspense>}
     {tokensShown && <Suspense fallback={<span role="status">Opening design tokens…</span>}>
@@ -188,7 +189,7 @@ export default function ComponentBuilder({ view, visit, active, exporting, close
     <div className="rk-cb" hidden={!shown}>
       <Library type={selected.type} select={select} drafts={last} />
       <div className="rk-cb-main">
-        <Canvas design={design} state={state} running={active && shown} replay={replay} retry={() => setReplay(replay + 1)} />
+        <Canvas design={design} state={state} running={active && shown} replay={replay} retry={() => setReplay(replay + 1)} test={test} />
         <div className="rk-cb-states" role="group" aria-label="Component state">
           {STATES.map((id) => (
             <button key={id} type="button" aria-pressed={state === id} data-edited={!!design.overrides[id] || undefined}

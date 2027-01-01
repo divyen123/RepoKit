@@ -1,14 +1,22 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
+import { useOpenSuite } from '../../context/SuiteLink.js';
 
 const some = (names) => `${names.slice(0, 3).map((name) => name.split(/[?#]/)[0].split('/').filter(Boolean).pop() || name).join(', ')}${names.length > 3 ? '…' : ''}`;
 
 /** Says what is being looked at when it is not the user's own page, or not all of it. `example` and `purpose` say it for one module. */
 export default function PageNotice({ example = 'This is an example page with mistakes in it.', purpose = 'check it' }) {
-  const { page, isExample, paths, pickPage } = usePage(), [closed, setClosed] = useState(null);
+  const { page, isExample, paths, pickPage, reviewSuite } = usePage(), [closed, setClosed] = useState(null);
+  const open = useOpenSuite();
   if (closed === page.key) return null;
   if (page.source === 'builder') return <div className="rk-fe-notice"><p>Page Builder preview. Changes here last until you leave UI Check.</p></div>;
+  if (page.source === 'workbench') return <div className="rk-fe-notice">
+    <p><b>{page.title}</b> · Changes stay in this preview until you leave the review.</p>
+    <span>{[['ui-check', 'UI Check'], ['overflow-scanner', 'Overflow Scanner'], ['layout-debugger', 'Layout Debugger']]
+      .filter(([id]) => id !== reviewSuite).map(([id, label]) =>
+        <button type="button" className="rk-dna-button" key={id} onClick={() => open(id)}>{label}</button>)}</span>
+  </div>;
   const close = <button type="button" className="rk-ws-icon-btn" aria-label="Close this note" onClick={() => setClosed(page.key)}><X aria-hidden="true" /></button>;
   if (isExample) return <div className="rk-fe-notice"><p>{example} Open {paths.length ? 'a page of your project' : 'your own page'} to {purpose}. Nothing leaves your browser.</p><span><button type="button" className="rk-dna-button" onClick={pickPage}>Open your page</button>{close}</span></div>;
   const { missing, shadow, server = [], errors = [], packages = [], unsupported = [] } = page, notes = [];

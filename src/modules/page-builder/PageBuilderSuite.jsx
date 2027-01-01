@@ -8,7 +8,7 @@ import { tablesOf } from '../../core/page/fields.js';
 import { judge } from '../../core/page/findings.js';
 import { limitsFor } from '../../core/page/links.js';
 import { misplaced, warningFor } from '../../core/page/misplaced.js';
-import { box, contains, coreOf, duplicate, emptyPage, find, findIn, fresh, holds, isBlank, isShell, mainOf, moveTo, partName, pathTo, place, setAttrs, setBox, setLines, setStyle, setTag, setWords, step, takeOut, toHtml, unitOf, unwrap, wordsOf, wrapIn } from '../../core/page/tree.js';
+import { box, contains, coreOf, duplicate, emptyPage, find, findIn, fresh, holds, isBlank, isShell, mainOf, moveTo, pageExtras, partName, pathTo, place, setAttrs, setBox, setLines, setStyle, setTag, setWords, step, takeOut, toHtml, unitOf, unwrap, wordsOf, wrapIn } from '../../core/page/tree.js';
 import { brokenStretches } from '../../core/page/widths.js';
 import { useBuilderState } from '../../hooks/useBuilderState.js';
 import { useLiveDoc } from '../../hooks/useLiveDoc.js';
@@ -51,7 +51,7 @@ const kindOf = (tree, node) => (tree.children.includes(node) ? 'page' : mainOf(t
 const partOn = (path) => { const at = path.findLastIndex((_, i) => i > 0 && path[i - 1].box); return at < 0 || path[at].tag === 'main' ? null : path[at]; };
 
 /** Builds a new page from ready parts and the parts of the page that is open. */
-export default function PageBuilderSuite({ active }) {
+export default function PageBuilderSuite({ active, focus }) {
   const openSuite = useOpenSuite();
   const { page, files, fields, links, pickPage, setHasDesign } = usePage(), { tree, change, reset, ...history } = useBuilderState();
   const isWide = useMedia('(min-width: 1180px)'), found = useParts(page, active), look = found?.look || NOTHING, [view, setView] = useState({ page, look, width: 1280 }), { width } = view;
@@ -62,7 +62,8 @@ export default function PageBuilderSuite({ active }) {
   useEffect(() => { setHasDesign(!isEmpty); }, [isEmpty, setHasDesign]);
 
   const kit = useMemo(() => { const all = kitFor(found || {}); return { on: all, boxes: boxesOf(all), basics: basicsOf(all), sections: sectionsOf(all) }; }, [found]);
-  const tables = useMemo(() => tablesOf(fields).filter((table) => table.fields.some((field) => !field.isAuto)), [fields]), tailwind = useMemo(() => tailwindOf(page.html), [page]), shell = useMemo(() => emptyFrom(page.html, CANVAS_CSS), [page]);
+  const css = useMemo(() => pageExtras(tree).css, [tree]);
+  const tables = useMemo(() => tablesOf(fields).filter((table) => table.fields.some((field) => !field.isAuto)), [fields]), tailwind = useMemo(() => tailwindOf(page.html), [page]), shell = useMemo(() => emptyFrom(page.html, CANVAS_CSS + css), [page, css]);
   const canvas = useMemo(() => ({ key: `new ${page.key}`, source: page.source, title: 'The new page', html: `${shell.before}${shell.after}` }), [page, shell]);
   const after = useCallback((frame) => { draw(frame, hostOf(frame), tree); }, [tree]), ready = useCallback((frame) => { setDoc(frame); redraw(); }, [setDoc]);
 
@@ -92,6 +93,14 @@ export default function PageBuilderSuite({ active }) {
   /** The colour behind a place on the new page. */
   const behind = (id) => { const el = byId(doc, id); return (el && paperOf(el)) || undefined; };
   const add = (item) => { const slot = nextSlot(item), node = item.make?.(behind(slot.parent)) || item.node; change(place(tree, slot, node)); show(coreOf(node).id); };
+  // Insert through the usual placement and history path, once per handoff, even under Strict Mode.
+  const received = useRef(null);
+  const insert = useEffectEvent((node) => { setIsBig(false); add({ node: fresh(node) }); });
+  useEffect(() => {
+    if (!active || focus?.kind !== 'insert-workbench' || received.current === focus) return;
+    received.current = focus;
+    insert(focus.node);
+  }, [active, focus]);
 
   function slotFor(item, x, y) {
     const row = document.elementFromPoint(x, y)?.closest('[data-outline]'), spot = api.current?.toPage(x, y);
@@ -168,7 +177,7 @@ export default function PageBuilderSuite({ active }) {
   const leave = (item) => { setIgnored([...ignored, item.id]); setOpened(null); };
   function review() {
     // The background scan is debounced. Always take the current design, including the latest edit.
-    const { before, after } = emptyFrom(page.html, '');
+    const { before, after } = emptyFrom(page.html, css);
     const html = before + toHtml(tree) + after;
     openSuite('ui-check', { kind: 'builder', page: {
       html, width, height: 860, title: 'Page Builder preview', source: 'builder', key: 'builder', url: '', missing: [], failed: [],
@@ -180,6 +189,7 @@ export default function PageBuilderSuite({ active }) {
   return (
     <div ref={room} className="rk-fe-module rk-build" data-dragging={isDragging || undefined}>
       <PageBar width={width} onWidth={setWidth} history={history} isBig={isBig} onBig={setIsBig}>
+        {focus?.kind === 'insert-workbench' && <button type="button" className="rk-dna-button" onClick={() => openSuite('asset-workbench')}>Back to Asset Workbench</button>}
         {!isEmpty && <button type="button" className="rk-dna-button" onClick={review}>Review in UI Check</button>}
         <button type="button" className="rk-ws-ghost-btn" disabled={isEmpty} onClick={() => { change({ ...tree, children: emptyPage().children }); setChosen(null); }}>Start over</button>
       </PageBar>

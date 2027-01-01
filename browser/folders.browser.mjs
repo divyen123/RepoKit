@@ -107,6 +107,19 @@ try {
   await found.getByText('Saved to corner-bakery.').waitFor();
   assert.match(await page.evaluate(() => window.onDisk('src/style.css')), /background: #aa3300; color: #fff;/);
 
+  // Match the project's updated colours without changing the source file.
+  await go('asset-workbench');
+  await page.getByRole('button', { name: 'Tokens', exact: true }).click();
+  const settings = page.getByRole('complementary', { name: 'Token settings' });
+  const brand = settings.getByLabel('Brand colour hex', { exact: true });
+  const previous = await brand.inputValue();
+  await settings.getByText('Match Repository Hub styles').click();
+  await settings.getByText('src/style.css · background', { exact: true }).waitFor();
+  await settings.getByRole('button', { name: 'Apply project styles' }).click();
+  assert.equal(await brand.inputValue(), '#aa3300');
+  await settings.getByRole('button', { name: 'Undo match' }).click();
+  assert.equal(await brand.inputValue(), previous);
+
   // The other modules look at the same page, and the scanner shows it on four screens.
   await go('overflow-scanner');
   await page.locator('.rk-scan-screen:visible iframe').nth(3).waitFor();

@@ -7,7 +7,7 @@ import Details, { LibraryDialog } from './LibraryDialog.jsx';
 import LibraryList from './LibraryList.jsx';
 import './library.css';
 
-export default function MyLibrary({ view, visit, active, editor, origins, remember, restore, closeSave }) {
+export default function MyLibrary({ view, visit, active, editor, origins, remember, restore, closeSave, test }) {
   const [library, setLibrary] = useState(null), [retry, setRetry] = useState(0);
   const [dialog, setDialog] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const saving = view !== 'library';
@@ -43,6 +43,7 @@ export default function MyLibrary({ view, visit, active, editor, origins, rememb
   async function choose(action, target) {
     setError('');
     if (action === 'star') return commit({ action, target });
+    if (action === 'test') return test({ name: target.name, state: target.value.state, design: sampleDesign(target.value) });
     if (action === 'download') {
       setBusy(true);
       try {

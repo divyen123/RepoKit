@@ -1,12 +1,12 @@
 import { loudClass } from './classes.js';
 import { textOf } from './files.js';
 import { startTags } from './html.js';
-import { mainOf, styleText, VOID } from './tree.js';
+import { mainOf, pageExtras, styleText, VOID } from './tree.js';
 
 // Writes the built page as a new file, in the language of the project.
 
 const NAMES = { class: 'className', for: 'htmlFor', tabindex: 'tabIndex', readonly: 'readOnly', maxlength: 'maxLength', minlength: 'minLength', colspan: 'colSpan', rowspan: 'rowSpan', autocomplete: 'autoComplete', inputmode: 'inputMode', spellcheck: 'spellCheck', srcset: 'srcSet', viewbox: 'viewBox', contenteditable: 'contentEditable', crossorigin: 'crossOrigin', datetime: 'dateTime', enctype: 'encType', novalidate: 'noValidate', 'xlink:href': 'xlinkHref', 'xml:space': 'xmlSpace' };
-const FLAGS = new Set(['checked', 'disabled', 'hidden', 'multiple', 'open', 'readonly', 'required', 'selected', 'novalidate', 'loop', 'muted', 'controls', 'playsinline']);
+const FLAGS = new Set(['checked', 'disabled', 'hidden', 'inert', 'multiple', 'open', 'readonly', 'required', 'selected', 'novalidate', 'loop', 'muted', 'controls', 'playsinline']);
 const camel = (name) => name.replace(/-([a-z])/g, (_, char) => char.toUpperCase());
 const ONE_LINE = 110;
 
@@ -42,18 +42,25 @@ function wayTo(from, to) { const here = folderOf(from), there = to.split('/'); l
  */
 function namesFor({ path, format, files, page }) {
   const imports = new Map(), root = page?.url && !/^https?:/.test(page.url) ? folderOf(page.url).map((_, i, all) => all.slice(0, i + 1).join('/')).findLast((folder) => files && `${folder}/package.json` in files) : '', top = root ? `${root}/` : '';
-  function own(file) {
+  function own(file, download) {
     const inApp = file.startsWith(top) ? file.slice(top.length) : file, open = inApp.match(/^(?:public|static)\/(.+)$/), way = wayTo(path, file);
     if (format === 'html') return encodeURI(way);
     if (open) return `/${encodeURI(open[1])}`;
-    if (format === 'vue') return way.startsWith('.') ? way : `./${way}`;
-    if (!imports.has(file)) { const word = file.split('/').pop().replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z\d]+$/, '').replace(/[^a-z\d]+(.)/g, (_all, char) => char.toUpperCase()), name = /^[a-z]/.test(word) ? word : `picture${word}`, taken = [...imports.values()].map((item) => item.name); let free = name; for (let i = 2; taken.includes(free); i++) free = `${name}${i}`; imports.set(file, { name: free, way: way.startsWith('.') ? way : `./${way}` }); }
-    return { code: `${imports.get(file).name}${/(?:^|\/)page\.[jt]sx$/.test(path) ? '.src' : ''}` };
+    const relative = way.startsWith('.') ? way : `./${way}`;
+    if (format === 'vue' && !download) return relative;
+    if (!imports.has(file)) {
+      const word = file.split('/').pop().replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z\d]+$/, '').replace(/[^a-z\d]+(.)/g, (_all, char) => char.toUpperCase());
+      const name = /^[a-z]/.test(word) ? word : `picture${word}`, taken = [...imports.values()].map((item) => item.name);
+      let free = name;
+      for (let i = 2; taken.includes(free); i++) free = `${name}${i}`;
+      imports.set(file, { name: free, way: relative, download });
+    }
+    return { code: `${imports.get(file).name}${!download && /(?:^|\/)page\.[jt]sx$/.test(path) ? '.src' : ''}` };
   }
   const local = (() => { try { return new URL(page?.url).origin; } catch { return null; } })();
   /** `file` is a place in the project or a full address. */
-  function nameOf(file) {
-    if (!/^[a-z]+:/i.test(file)) return own(file);
+  function nameOf(file, download = false) {
+    if (!/^[a-z]+:/i.test(file)) return own(file, download);
     const url = new URL(file);
     if (url.origin !== local) return file;
     const place = decodeURI(url.pathname).slice(1);
@@ -72,8 +79,12 @@ function namedStyle(value, nameOf, isJsx) {
 }
 
 /** Attributes and styles of one element. What has no class of its own can take Tailwind names, because nothing in them can lose against another one. */
-function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor }) {
+function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor, path, format }) {
   const attrs = { ...node.attrs };
+  if (node.attachment && nameOf) {
+    const local = [...folderOf(path), node.attachment.name].join('/');
+    attrs[node.tag === 'a' ? 'href' : 'src'] = nameOf(local, node.tag === 'a');
+  }
   let style = nameOf ? Object.fromEntries(Object.entries(node.style).map(([prop, value]) => [prop, namedStyle(value, nameOf, isJsx)])) : node.style;
   const loud = loudIn(node), without = (names) => Object.fromEntries(Object.entries(style).filter(([prop]) => !names.includes(prop))), addClass = (name) => { attrs.class = [attrs.class, name].filter(Boolean).join(' '); };
   const asClasses = (names) => names.map((prop) => { const name = tailwindName(prop, style[prop]); return name && loud.includes(prop) ? loudClass(name, tailwind) : name; }).filter(Boolean).join(' '), hasNoCode = (prop) => !style[prop].code;
@@ -87,8 +98,8 @@ function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor 
   const parts = [];
   for (const [name, value] of Object.entries(attrs)) {
     if (name.startsWith('data-rk') || (value === '' && name === 'class')) continue;
-    if (value?.code) { parts.push(`${name}={${value.code}}`); continue; }
-    if (!isJsx) { parts.push(FLAGS.has(name) ? name : `${name}="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`); continue; }
+    if (value?.code) { parts.push(format === 'vue' ? `:${name}="${value.code}"` : `${name}={${value.code}}`); continue; }
+    if (!isJsx) { parts.push(FLAGS.has(name) ? name : `${name}="${literal(String(value), format).replace(/"/g, '&quot;')}"`); continue; }
     if (node.tag === 'option' && name === 'selected') continue;
     const jsxName = node.tag === 'input' && name === 'value' && !/^(?:submit|button|reset|radio|checkbox)$/.test(attrs.type) ? 'defaultValue' : name === 'checked' ? 'defaultChecked' : NAMES[name] || (/^(?:aria|data)-/.test(name) ? name : camel(name));
     parts.push(FLAGS.has(name) ? jsxName : /["\\\n&]/.test(value) ? `${jsxName}={${JSON.stringify(String(value))}}` : `${jsxName}="${value}"`);
@@ -97,25 +108,31 @@ function attributes(node, { isJsx, tailwind, nameOf, loudIn = () => [], ruleFor 
   return parts.length ? ` ${parts.join(' ')}` : '';
 }
 
-function words(text, isJsx) {
+// Labels and attributes are literal text, including template delimiters in a user's component.
+function literal(text, format) {
+  const html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return format === 'vue' || format === 'svelte' ? html.replace(/{/g, '&#123;').replace(/}/g, '&#125;') : html;
+}
+
+function words(text, { isJsx, format }) {
   const plain = text.replace(/\s+/g, ' ');
-  if (!isJsx) return plain.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (!isJsx) return literal(plain, format);
   return /[{}<>&]/.test(plain) ? `{${JSON.stringify(plain)}}` : plain;
 }
 
 /** An element as lines of code. Short ones stay on one line. */
 export function writeElement(node, options, indent = '') {
-  if (typeof node === 'string') return `${indent}${words(node, options.isJsx).trim()}`;
+  if (typeof node === 'string') return `${indent}${words(node, options).trim()}`;
   const open = `<${node.tag}${attributes(node, options)}`, children = node.children.filter((child) => typeof child !== 'string' || child.trim());
   if (VOID.has(node.tag)) return `${indent}${open}${options.isJsx ? ' />' : '>'}`;
   if (!children.length) return `${indent}${open}${options.isJsx ? ' />' : `></${node.tag}>`}`;
-  const inline = node.children.map((child) => (typeof child === 'string' ? words(child, options.isJsx) : writeElement(child, options))).join('').trim();
+  const inline = node.children.map((child) => (typeof child === 'string' ? words(child, options) : writeElement(child, options))).join('').trim();
   const line = `${indent}${open}>${inline}</${node.tag}>`;
   if (children.every((child) => typeof child === 'string') || (!inline.includes('\n') && line.length <= ONE_LINE && !children.every((child) => typeof child !== 'string' && child.children.length))) return line;
   if (children.some((child) => typeof child === 'string') && !inline.includes('\n')) return line;
   // A space between words and an element gets lost at the end of a line in JSX, so it is written out.
   const space = (child, at) => (options.isJsx && typeof child === 'string' ? [at > 0 && /^\s/.test(child) ? "{' '}" : '', at < children.length - 1 && /\s$/.test(child) ? "{' '}" : ''] : ['', '']);
-  const lines = children.map((child, at) => { const [before, after] = space(child, at); return typeof child === 'string' ? `${indent}  ${before}${words(child, options.isJsx).trim()}${after}` : writeElement(child, options, `${indent}  `); });
+  const lines = children.map((child, at) => { const [before, after] = space(child, at); return typeof child === 'string' ? `${indent}  ${before}${words(child, options).trim()}${after}` : writeElement(child, options, `${indent}  `); });
   return `${indent}${open}>\n${lines.join('\n')}\n${indent}</${node.tag}>`;
 }
 
@@ -147,19 +164,31 @@ function partsOf(tree) {
  * that the project uses, or 0. `loudIn(node)` names the styles that only win with !important.
  */
 export function writePage({ tree, title, path, format, tailwind, loudIn, files, page }) {
+  const { css } = pageExtras(tree);
+  const styles = css ? `\n<style>\n${css}\n</style>\n` : '';
   const rules = new Map(), ruleFor = (text) => { if (!rules.has(text)) rules.set(text, `${slugOf(title)}-${rules.size + 1}`); return rules.get(text); };
-  const { nameOf, imports } = namesFor({ path, format, files, page }), options = { isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
+  const { nameOf, imports } = namesFor({ path, format, files, page }), options = { path, format, isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
+  // Bundlers can resolve a file URL without trying to parse a binary download as a JS module.
+  const declarations = (indent) => [...imports.values()].map(({ name, way, download }) => download
+    ? `${indent}const ${name} = new URL(${JSON.stringify(way)}, import.meta.url).href;\n`
+    : `${indent}import ${name} from '${way}';\n`).join('');
   if (format === 'jsx') {
     const lines = write(parts.length === 1 ? '    ' : '      ');
     // `:not(#_)` makes a rule count more than all rules that only name classes.
     const sheet = rules.size ? `      <style>{\`\n        /* The project marks these with !important, so this page has to as well. */\n${[...rules].map(([text, name]) => `        .${name}:not(#_) { ${text}; }`).join('\n')}\n      \`}</style>\n` : '';
-    const body = parts.length > 1 ? `    <>\n${sheet}${lines}\n    </>` : sheet ? `    <>\n${sheet}${lines.replace(/^/gm, '  ')}\n    </>` : lines, brought = [...imports.values()].map(({ name, way }) => `import ${name} from '${way}';\n`).join('');
+    const rulesText = sheet + (css ? `      <style>{${JSON.stringify(css)}}</style>\n` : '');
+    const body = parts.length > 1 ? `    <>\n${rulesText}${lines}\n    </>` : rulesText ? `    <>\n${rulesText}${lines.replace(/^/gm, '  ')}\n    </>` : lines, brought = declarations('');
     return `${brought}${brought && '\n'}export default function ${path.endsWith('/page.jsx') || path.endsWith('/page.tsx') ? `${componentName(title)}Page` : componentName(title)}() {\n  return (\n${body}\n  );\n}\n`;
   }
-  if (format === 'vue') return `<template>\n${write('  ')}\n</template>\n`;
-  if (format === 'svelte') { const body = write(''), brought = [...imports.values()].map(({ name, way }) => `  import ${name} from '${way}';\n`).join(''); return `${brought && `<script>\n${brought}</script>\n\n`}${body}\n`; }
+  if (format === 'vue' || format === 'svelte') {
+    const vue = format === 'vue', body = write(vue ? '  ' : ''), brought = declarations('  ');
+    const script = brought && `<script${vue ? ' setup' : ''}>\n${brought}</script>\n\n`;
+    if (vue) return script + `<template>\n${body}\n</template>\n` + styles;
+    return script + body + '\n' + (css ? `\n<style>\n:global {\n${css}\n}\n</style>\n` : '');
+  }
   const source = textOf(files, page.url) || '', safe = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const head = source.match(/<head[^>]*>[^]*?<\/head>/i)?.[0].replace(/<title[^>]*>[^<]*<\/title>/i, () => `<title>${safe}</title>`) || `<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${safe}</title>\n</head>`;
   const tags = startTags(source), openTag = (name) => { const tag = tags.find((item) => item.name === name); return tag ? source.slice(tag.start, tag.end) : `<${name}>`; };
-  return `<!doctype html>\n${openTag('html')}\n${head}\n${openTag('body')}\n${write('  ')}\n</body>\n</html>\n`;
+  const styled = css ? head.replace(/<\/head>/i, () => styles + '</head>') : head;
+  return `<!doctype html>\n${openTag('html')}\n${styled}\n${openTag('body')}\n${write('  ')}\n</body>\n</html>\n`;
 }

@@ -90,6 +90,10 @@
 .rk-tk-editor { background: var(--bg-card); border-left: 1px solid var(--border-subtle); }
 .rk-tk-editor section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 17px; border-bottom: 1px solid var(--border-subtle); }
 .rk-tk-editor fieldset { min-width: 0; }
+.rk-tk-project summary { cursor: pointer; font-weight: 600; color: var(--accent-text); }
+.rk-tk-project p, .rk-tk-project ul, .rk-tk-project li, .rk-tk-project > button { margin-top: 8px; }
+.rk-tk-project small { display: block; color: var(--text-secondary); overflow-wrap: anywhere; }
+.rk-tk-project .rk-fe-tools { margin-top: 12px; }
 .rk-tk-editor legend { margin-bottom: 7px; }
 .rk-tk-editor .rk-dna-segment { width: fit-content; }
 .rk-tk-editor .rk-dna-segment button { display: inline-flex; align-items: center; gap: 5px; }
