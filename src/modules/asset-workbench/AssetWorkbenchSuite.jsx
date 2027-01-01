@@ -1,4 +1,4 @@
-import { Archive, Box, FolderOpen, Image, PenTool, SlidersHorizontal, Upload, X } from 'lucide-react';
+import { Archive, Box, CodeXml, FolderOpen, Image, PenTool, SlidersHorizontal, Upload, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ACCEPT, newName, savedText, sizeText } from '../../core/assets/kinds.js';
 import { downloadBlob } from '../../core/download.js';
@@ -9,6 +9,7 @@ import PictureStage from './PictureStage.jsx';
 import Tuner from './Tuner.jsx';
 import './asset-workbench.css';
 
+const ComponentBuilder = lazy(() => import('./components/ComponentBuilder.jsx'));
 const ModelStage = lazy(() => import('./ModelStage.jsx')), ICONS = { picture: Image, svg: PenTool, model: Box };
 
 /** Files from a drop, also those inside of folders. Their contents are not read here. */
@@ -23,8 +24,9 @@ async function filesOf(dataTransfer) {
   return entries.length ? (await Promise.all(entries.map((entry) => walk(entry, '')))).flat() : loose;
 }
 
-/** Makes pictures, drawings and 3D models lighter, shows what that costs, and hands out curves, gradients and shaders. */
+/** Optimise files, tune visual effects and build interactive UI components in the browser. */
 export default function AssetWorkbenchSuite({ active }) {
+  const [visited, setVisited] = useState(false), [exporting, setExporting] = useState(false);
   const { assets, note, add, remove, change, shrink } = useAssets(), [view, setView] = useState('files'), [openId, setOpenId] = useState(null), [picture, setPicture] = useState(null), [isOver, setIsOver] = useState(false), [isExample, setIsExample] = useState(true), started = useRef(false), isOwn = useRef(false), files = useRef(null), folder = useRef(null);
   const take = useCallback(async (list) => { const id = await add(list); if (id) { setOpenId(id); setPicture(null); } }, [add]);
   useEffect(() => { if (!active || started.current) return; started.current = true; import('../../data/assetExamples.js').then(async ({ assetExamples }) => { const examples = await assetExamples(); if (!isOwn.current) await take(examples); }); }, [active, take]);
@@ -35,16 +37,25 @@ export default function AssetWorkbenchSuite({ active }) {
   return (
     <div className="rk-fe-module rk-assets" data-over={isOver || undefined} onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.stopPropagation(); setIsOver(true); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOver(false); }} onDrop={async (event) => { event.preventDefault(); event.stopPropagation(); setIsOver(false); const { dataTransfer } = event; setView('files'); await own(await filesOf(dataTransfer)); }}>
       <header className="rk-module-header rk-fe-bar">
-        <div className="rk-dna-segment" role="group" aria-label="View"><button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')}>Files</button><button type="button" aria-pressed={view === 'tuner'} onClick={() => setView('tuner')}>Tuner</button></div>
+        <div className="rk-dna-segment" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === 'files'} onClick={() => setView('files')}>Files</button>
+          <button type="button" aria-pressed={view === 'tuner'} onClick={() => setView('tuner')}>Tuner</button>
+          <button type="button" aria-pressed={view === 'components'} onClick={() => { setView('components'); setVisited(true); }}>Components</button>
+        </div>
         {view === 'files' ? <div className="rk-fe-tools">
           <button type="button" className="rk-dna-button" onClick={() => files.current.click()}><Upload aria-hidden="true" /> Open files</button><button type="button" className="rk-dna-button" onClick={() => folder.current.click()}><FolderOpen aria-hidden="true" /> Open a folder</button>
           <button type="button" className="rk-dna-button" disabled={!done.length} onClick={saveAll}><Archive aria-hidden="true" /> Save all</button>
           <input ref={files} type="file" multiple accept={`${ACCEPT},.bin,.ktx2`} hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} /><input ref={folder} type="file" webkitdirectory="" hidden onChange={(event) => { own([...event.target.files]); event.target.value = ''; }} />
-        </div> : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Adjust a preset, then copy or export the code.</span>}
+        </div> : view === 'components' ? (
+          <button type="button" className="rk-cta rk-ws-btn" onClick={() => setExporting(true)}><CodeXml aria-hidden="true" /> Code &amp; export</button>
+        ) : <span className="rk-fe-hint"><SlidersHorizontal aria-hidden="true" /> Adjust a preset, then copy or export the code.</span>}
       </header>
       {view === 'files' && isExample && <div className="rk-fe-notice"><p>These are example files. Drop your own pictures, SVG files or 3D models here. Nothing leaves your browser.</p></div>}
       {note && <div className="rk-fe-notice" role="alert"><p>{note}</p></div>}
       <Tuner shown={view === 'tuner'} active={active} />
+      {visited && <Suspense fallback={<p role="status">Opening components…</p>}>
+        <ComponentBuilder shown={view === 'components'} active={active} exporting={exporting} close={() => setExporting(false)} />
+      </Suspense>}
       {view === 'files' && (
         <div className="rk-assets-body">
           <nav aria-label="Files" className="rk-scroll">

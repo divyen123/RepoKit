@@ -22,7 +22,7 @@ All seven run 100% in the browser. Each opens with an example, so you can try it
 4. **Overflow Scanner** — Shows a page on a phone, a foldable, a tablet, and a desktop at once, and marks what doesn't fit.
 5. **Network Chaos** — Holds, swaps, slows down, and breaks the answers your app gets, and tells you what the app got wrong.
 6. **Bug Reporter** — Click what is broken and drag a red box over it to get one prompt with everything a coding agent needs.
-7. **Asset Workbench** — Makes pictures, SVG files, and 3D models lighter, and tunes curves, gradients, and shaders.
+7. **Asset Workbench** — Builds interactive UI components, tunes curves, gradients and shaders, and makes pictures, SVG files and 3D models lighter.
 
 > **Privacy boundary:** **Repository Hub** and all **Frontend** modules remain 100% client-side with zero uploads, zero telemetry, and no `localStorage` persistence of source files or secrets. The optional SaaS backend (`apps/server/`) powers shared team persistence using PostgreSQL, Drizzle ORM, HTTP-only session cookies, and AES-256-GCM envelope encryption (per-project DEK wrapped by a master KEK with unique 96-bit IVs and AAD binding).
 
@@ -379,6 +379,8 @@ RepoKit masks recognized secrets in the prompt. Keep sensitive details out of yo
 - 3D models show triangles, draw calls, and texture memory, and a budget for a phone or laptop. Their textures shrink, and the geometry stays as it is. Draco, meshopt, and KTX2 models open too.
 - In **Tuner**, choose one of 12 easing curves and drag its handles or enter exact control points. Try eight gradient kinds and six palettes, adjust the colour stops, and move the centre or change the repeat count where available. Each of the nine shaders keeps its own colours, size, speed and strength while the workbench stays open.
 - **Copy** or **Export** uses the selected format and current settings. Curves and gradients support CSS, Tailwind JSX and React. Shaders export a Three.js Shading Language (TSL) colour node, a Three.js mesh factory or a React component. Shader code uses Three.js, and the React motion curve uses `motion/react`.
+- **Components** has 60 presets across 12 categories. Edit the content, colours, spacing, type and motion in **Default**. Select Hover, Active, Focus, Disabled, Loading, Error or Success to override the label and appearance for that state. Try the controls in the preview. Changes stay in memory while the workbench is open.
+- In **Code & export**, copy or download React JSX, React TypeScript, Tailwind JSX, Vue, HTML or CSS. The ZIP includes a working HTML demo, styles and usage instructions. The exported component starts in Default and includes your state changes.
 
 **Limits:** saving changes to code works for React and plain HTML; in Vue and Svelte projects, copy them by hand. In UI Check and Layout Debugger, "wrong" means that something differs from what is around it. That can be on purpose. The limits of the 3D budget are rules of thumb. The live modules were tested in Chrome.
 
@@ -462,7 +464,7 @@ src/
     growth/      Growth Lab: follows each route to its queries and estimates the rows they read
     page/        Frontend: findings, code changes, reasons, screen sizes, and written pages
     helper/      Frontend: broken answers, requests, and bug prompts
-    assets/      Asset Workbench: 3D files, SVG paths, damage, budgets, and code for the tuner
+    assets/      Asset Workbench: 3D files, SVG paths, damage, budgets, tuner and component exports
   data/         Built-in presets, demo repository, and example projects
   helper/       The helper that runs inside of other apps, bundled into the plugin and the extension
   hooks/        Workspace analysis, audit, and theme hooks
