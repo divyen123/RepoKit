@@ -372,6 +372,14 @@ To verify an interaction, install the current **RepoKit helper** in your develop
 
 The comparison uses counts and anonymous geometry for the first 80 visible landmarks and controls. It matches by tag and order and lists changes over 1 CSS pixel at equal viewport sizes. Reordered elements can change the matches. Counts are grouped by finding type at the current scroll position. For touch targets and scrolling tests use Overflow Scanner.
 
+### Edit a preview
+
+In UI Check, Layout Debugger and Overflow Scanner, **Select** picks a part. Shift-click to select several. Double-click simple text to edit it, right-click for actions or use **Layers** to find a nested part. **Inspect** shows the selected part’s CSS.
+
+- **Move** snaps to nearby edges and centres. Hold Ctrl to move freely. Use the arrow keys for one CSS pixel or Shift and an arrow for ten. Alt-drag duplicates an element on the copy.
+- **Resize** uses corner handles. **Spacing** has green inner padding handles and orange outer margin handles. **Measure** shows the gap from the selection to a part under the pointer.
+- Press Escape to cancel a drag. Each completed gesture is one undo step, including edits to multiple elements. **CSS preview** shows the rules in edit order. **Changes** shows source patches. Duplicate markup and changes to a single instance of a repeated source line require manual edits.
+
 ### UI Check
 
 **Visual regression** compares two preview captures or local PNGs. Capture the baseline, close the dialog, make an edit, then capture the same viewport at the same scroll position. Save PNGs to reuse across sessions. The local renderer can miss external assets and dynamic content, so import browser screenshots when exact rendering matters. Each image and the combined comparison are limited to six megapixels and 8192 pixels per side. PNG imports are limited to 12 MB.

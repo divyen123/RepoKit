@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { findFields } from '../core/page/fields.js';
+import { undoGroup } from '../core/page/editor.js';
 import { textOf } from '../core/page/files.js';
 import { readHtmlPage } from '../core/page/html.js';
 import { buildPatch } from '../core/page/patch.js';
@@ -46,8 +47,18 @@ export function usePageState({ projectFiles, projectName, onSave, initialPage })
     setUndone([]);
     setChanges((old) => (isSameEdit(old.at(-1), change) ? [...old.slice(0, -1), { ...change, id: old.at(-1).id, was: old.at(-1).was }] : [...old, { ...change, id: nextId++ }]));
   }, []);
-  const undo = useCallback(() => { if (!changes.length) return; setUndone([...undone, changes.at(-1)]); setChanges(changes.slice(0, -1)); }, [changes, undone]);
-  const redo = useCallback(() => { if (!undone.length) return; setChanges([...changes, undone.at(-1)]); setUndone(undone.slice(0, -1)); }, [changes, undone]);
+  const addEdits = useCallback((edits) => {
+    if (!edits.length) return;
+    const batch = nextId++, group = edits.map((change) => ({ ...change, batch, id: nextId++ }));
+    setUndone([]);
+    setChanges((old) => [...old, ...group]);
+  }, []);
+  const undo = useCallback(() => {
+    if (!changes.length) return;
+    const [kept, group] = undoGroup(changes);
+    setUndone([...undone, group]); setChanges(kept);
+  }, [changes, undone]);
+  const redo = useCallback(() => { if (!undone.length) return; setChanges([...changes, ...undone.at(-1)]); setUndone(undone.slice(0, -1)); }, [changes, undone]);
   const removeChange = useCallback((id) => { setUndone([]); setChanges((old) => old.filter((change) => change.id !== id)); }, []);
   const clearChanges = useCallback(() => { setUndone([]); setChanges([]); }, []);
 
@@ -76,6 +87,6 @@ export function usePageState({ projectFiles, projectName, onSave, initialPage })
   return useMemo(() => ({
     page, isExample, files, projectFiles: current, name: isExample ? PAGE_EXAMPLE.name : projectName,
     fields, links, linkData, changes, canRedo: undone.length > 0, patch, unsaved, isSaved: saved.count > 0 && !unsaved.length, hasDesign, setHasDesign,
-    openPage, openExample: () => openPage(openExample()), addChange, undo, redo, removeChange, clearChanges, save,
-  }), [page, isExample, files, current, projectName, fields, links, linkData, changes, undone, patch, unsaved, saved, hasDesign, openPage, addChange, undo, redo, removeChange, clearChanges, save]);
+    openPage, openExample: () => openPage(openExample()), addChange, addEdits, undo, redo, removeChange, clearChanges, save,
+  }), [page, isExample, files, current, projectName, fields, links, linkData, changes, undone, patch, unsaved, saved, hasDesign, openPage, addChange, addEdits, undo, redo, removeChange, clearChanges, save]);
 }

@@ -46,8 +46,20 @@ export function applyChange(doc, change) {
     return () => { item.rule.style.cssText = before; };
   }
   if (!el) return undoAll([]);
+  if (change.kind === 'duplicate') {
+    const copy = el.cloneNode(true);
+    for (const [i, node] of [copy, ...copy.querySelectorAll('*')].entries()) {
+      node.removeAttribute('id');
+      node.removeAttribute('data-rk-src');
+      node.dataset.rk = i ? change.copy + '-' + i : change.copy;
+    }
+    copy.dataset.copy = change.copy;
+    for (const [prop, value] of Object.entries(change.styles)) copy.style.setProperty(prop, value);
+    el.after(copy);
+    return () => copy.remove();
+  }
   if (change.kind === 'class' && change.prop) for (const name of change.add) { const style = classSheet(doc, name, change.prop, change.value); steps.push(() => style.remove()); }
-  for (const twin of drawnTogether(doc, el)) {
+  for (const twin of change.single ? [el] : drawnTogether(doc, el)) {
     if (change.kind === 'class') {
       const before = twin.getAttribute('class');
       twin.classList.remove(...change.drop); twin.classList.add(...change.add);

@@ -1,3 +1,5 @@
+import { usePageEditor } from '../../hooks/usePageEditor.js';
+import EditorBar from '../frontend/EditorBar.jsx';
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
 import { judge } from '../../core/page/findings.js';
@@ -68,6 +70,7 @@ export default function UiCheckSuite({ active }) {
     if (item?.width) setWidth(item.width);
     if (item && doc) requestAnimationFrame(() => reveal(byId(doc, item.ids[0])));
   }
+  const editor = usePageEditor({ doc, picked, onPick: pick });
   const tabs = [['wrong', 'Wrong', items.length], ['right', 'Right', right.length], ['access', 'Accessibility'], ...(picked ? [['style', 'Style']] : []), ['changes', 'Changes', changes.length]];
   const text = now?.measured.texts.find(({ id }) => id === picked);
 
@@ -78,8 +81,9 @@ export default function UiCheckSuite({ active }) {
         <label className="rk-check-longer"><span>Longer words</span><input type="range" min="1" max="3" step="0.1" value={longer} aria-valuetext={longer === 1 ? 'as they are' : `${longer} times as long`} onChange={(event) => setLonger(Number(event.target.value))} /><output>{longer === 1 ? 'off' : `×${longer.toFixed(1)}`}</output></label>
       </PageBar>
       <PageNotice />
+      {active && <EditorBar editor={editor} />}
       <div className="rk-fe-body" data-big={isBig || undefined}>
-        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} stretches={stretches} after={after} onReady={ready} onPick={pick} />}
+        {active && <PageFrame editor={editor} page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} stretches={stretches} after={after} onReady={ready} onPick={pick} />}
         <aside aria-label="What was found">
           {active && <RenderingStatus page={view} screens={[{ ...preview, width }]} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-check-${id}`} aria-selected={tab === id} aria-controls="rk-check-panel" onClick={() => setTab(id)}>{label}{count !== undefined && <span data-tone={id}>{count}</span>}</button>)}</div>

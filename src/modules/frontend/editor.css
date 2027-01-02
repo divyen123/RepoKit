@@ -1,0 +1,29 @@
+.rk-editor-bar { display:flex; flex:none; align-items:center; gap:3px; min-width:0; overflow-x:auto; padding:5px 16px; border-bottom:1px solid var(--border-subtle); background:var(--bg-card); scrollbar-width:thin; }
+.rk-editor-bar button { display:inline-flex; align-items:center; flex:none; gap:6px; padding:5px 8px; border:1px solid transparent; border-radius:6px; color:var(--text-secondary); font-size:.78rem; cursor:pointer; }
+.rk-editor-bar button:not(:disabled):hover, .rk-edit-tree button:hover { background:var(--bg-hover); color:var(--text-primary); }
+.rk-editor-bar button[aria-pressed=true], .rk-edit-tree button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent-border); }
+.rk-editor-bar button:disabled { opacity:.55; cursor:default; }
+.rk-editor-bar svg { width:15px; height:15px; }
+.rk-editor-bar > i { height:18px; border-left:1px solid var(--border-strong); margin-inline:5px; }
+.rk-editor-bar > span { margin-left:auto; padding-inline:6px; font-size:.76rem; color:var(--text-secondary); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.rk-editor-overlay { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:2; }
+.rk-editor-overlay > i { position:absolute; background:#ef3992; }
+.rk-edit-box { position:absolute; outline:1.5px solid #535cea; }
+.rk-edit-box > span { position:absolute; left:0; bottom:100%; padding:2px 5px; white-space:nowrap; border-radius:3px; color:white; background:#4146c7; font:500 11px/16px system-ui; }
+.rk-edit-box > span[data-low] { top:100%; bottom:auto; }
+.rk-edit-box button { position:absolute; width:12px; height:12px; background:white; border:2px solid #535cea; border-radius:3px; transform:translate(-50%,-50%); pointer-events:auto; touch-action:none; }
+.rk-edit-box [data-edge=margin] { background:#ffe6b3; border-color:#b4570e; }
+.rk-edit-box [data-edge=padding] { background:#ccffe2; border-color:#168055; }
+.rk-glass-sheet:has(~ .rk-editor-overlay[data-mode=move]) { cursor:move; }
+.rk-editor-dialog[open] { width:min(510px,95vw); max-height:88dvh; overflow:auto; font-size:.86rem; }
+.rk-editor-dialog > div { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.rk-editor-dialog header, .rk-editor-dialog dl > div { display:flex; gap:12px; justify-content:space-between; align-items:center; }
+.rk-editor-dialog h2 { font-weight:650; font-size:1rem; }
+.rk-editor-dialog dl > div { padding-block:5px; border-bottom:1px solid var(--border-subtle); }
+.rk-editor-dialog dd, .rk-editor-dialog code, .rk-editor-dialog p { color:var(--text-secondary); overflow-wrap:anywhere; }
+.rk-editor-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg-panel); padding:10px; border-radius:6px; font-size:.8rem; max-height:45dvh; overflow:auto; }
+.rk-editor-dialog textarea { height:120px; }
+.rk-edit-tree { max-height:50dvh; overflow:auto; }
+.rk-edit-tree button { display:block; width:100%; text-align:left; padding:6px; border-radius:4px; cursor:pointer; }
+.rk-edit-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+@media(max-width:760px) { .rk-editor-bar {padding:3px 8px;} .rk-editor-bar > span { display:none; } }

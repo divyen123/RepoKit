@@ -1,3 +1,5 @@
+import { usePageEditor } from '../../hooks/usePageEditor.js';
+import EditorBar from '../frontend/EditorBar.jsx';
 import { useCallback, useMemo, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
 import { useOpenSuite } from '../../context/SuiteLink.js';
@@ -64,6 +66,7 @@ export default function LayoutDebuggerSuite({ active, focus }) {
     if (next?.width) setWidth(next.width);
     if (next && doc) requestAnimationFrame(() => reveal(byId(doc, next.target)));
   }
+  const editor = usePageEditor({ doc, picked, onPick: pick });
   const use = (fix) => { fix.forEach(addChange); setOpened(null); }, tabs = [['found', 'Doesn’t work', causes?.length], ...(picked ? [['part', 'This part']] : []), ['container', 'Container'], ['changes', 'Changes', changes.length]];
   const el = picked && byId(doc, picked), rows = (items) => <ul className="rk-why-list">{items.map((item) => <Cause key={item.id} cause={item} isOpen={item.id === opened} onOpen={open} onPick={pick} onUse={use} />)}</ul>;
   return (
@@ -73,8 +76,9 @@ export default function LayoutDebuggerSuite({ active, focus }) {
         {(changes.length > 0 || finding) && <button type="button" className="rk-dna-button" onClick={() => openSuite('overflow-scanner', { kind: 'check-screens' })}>Check all four screens</button>}
       </PageBar>
       <PageNotice />
+      {active && <EditorBar editor={editor} />}
       <div className="rk-fe-body" data-big={isBig || undefined}>
-        {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick} after={tab === 'container' ? resize : undefined}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
+        {active && <PageFrame editor={editor} page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick} after={tab === 'container' ? resize : undefined}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
         <aside aria-label="Reasons">
           {active && <RenderingStatus page={view} screens={[{ ...preview, width }]} note={testWidth != null ? 'A temporary container width is active.' : ''} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>

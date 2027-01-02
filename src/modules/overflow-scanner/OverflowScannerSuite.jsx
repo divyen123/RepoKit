@@ -1,3 +1,5 @@
+import { usePageEditor } from '../../hooks/usePageEditor.js';
+import EditorBar from '../frontend/EditorBar.jsx';
 import { AppWindow, Camera, ClipboardList } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '../../context/PageContext.js';
@@ -107,6 +109,12 @@ function CopiedScreens({ active, focus, onLive }) {
     try { const blob = await drawGrid(DEVICES.map((screen) => ({ ...screen, doc: docs.current[screen.id] })), items, `${testing ? label + ' · ' : ''}${page.title}, ${items.length} place${items.length === 1 ? '' : 's'} to fix`); downloadBlob('screens.png', blob); setStatus('Saved as screens.png.'); } catch (error) { setStatus(error.message); }
   }
 
+  const [focused, setFocused] = useState('desktop');
+  const editor = usePageEditor({
+    doc: scans[big || focused]?.doc, picked: picked?.id, readOnly: testing,
+    activate: (source) => setFocused(DEVICES.find(({ id }) => docs.current[id] === source)?.id || 'desktop'),
+    onPick: (id) => { setPicked(id ? sizesOf(docs.current, id) : null); setOpened(null); },
+  });
   const tabs = [['found', 'Doesn’t fit', items.length], ['changes', 'Changes', changes.length]];
   return (
     <div className="rk-fe-module rk-scan">
@@ -118,12 +126,13 @@ function CopiedScreens({ active, focus, onLive }) {
         <button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard((testing ? label + '\n' : '') + reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button>
       </PageBar>
       <PageNotice />
+      {active && <EditorBar editor={editor} />}
       <div className="rk-fe-body">
         <div ref={room} className="rk-scan-wall rk-scroll" data-big={big || undefined}>
           {active && pack && DEVICES.map((screen) => (
             <Fragment key={screen.id}>
               {pack.rows.length > 1 && screen === pack.rows[1][0] && <i className="rk-scan-break" />}
-              <DeviceFrame key={page.key + label} screen={screen} page={page} sample={sample} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} isAway={Boolean(big) && big !== screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id) => { setPicked(id === picked?.id ? null : sizesOf(docs.current, id)); setOpened(null); }} />
+              <DeviceFrame editor={editor} key={page.key + label} screen={screen} page={page} sample={sample} changes={changes} scale={pack.scale} marks={marksOn(screen.id)} isBig={big === screen.id} isAway={Boolean(big) && big !== screen.id} onBig={() => setBig(big ? null : screen.id)} onReady={ready} onScroll={follow} onPick={(id, doc) => editor.choose(doc, id === picked?.id && editor.doc === doc ? null : id)} />
             </Fragment>
           ))}
         </div>

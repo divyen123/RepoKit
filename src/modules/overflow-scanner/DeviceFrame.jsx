@@ -1,3 +1,4 @@
+import EditorSurface from '../frontend/EditorSurface.jsx';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useScreenCopy } from '../../hooks/useScreenCopy.js';
@@ -9,7 +10,7 @@ import { watchRendering } from '../../page/rendering.js';
 const KEYS = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.85, PageUp: -0.85, Home: -1e6, End: 1e6 };
 
 /** The page on one screen. Scrolling and clicking are told to the others. `marks` are [{ id, text, tone }]. An `isAway` screen can't be seen, but is still measured. */
-export default function DeviceFrame({ screen, page, sample, changes, scale, marks, isBig, isAway, onBig, onReady, onScroll, onPick }) {
+export default function DeviceFrame({ screen, editor, page, sample, changes, scale, marks, isBig, isAway, onBig, onReady, onScroll, onPick }) {
   const { view, isTurning } = useScreenCopy(page, screen.width), frame = useRef(null), [doc, setDoc] = useState(null), [boxes, setBoxes] = useState([]), [thumb, setThumb] = useState(null), html = useMemo(() => frameHtml(view.html, view.source === 'folder'), [view.html, view.source]);
   const load = () => { const next = frame.current.contentDocument; if (!next?.body) return; prepare(next); localizeCopy(next, sample); setDoc(next); };
   useEffect(() => {
@@ -38,7 +39,8 @@ export default function DeviceFrame({ screen, page, sample, changes, scale, mark
         <div className="rk-marks" aria-hidden="true">{boxes.map((box, i) => <i key={`${box.id} ${i}`} data-tone={box.tone} data-low={box.top < 16 || undefined} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>{box.text && <em>{box.text}</em>}</i>)}</div>
         <div className="rk-glass-sheet" role="application" tabIndex={0} aria-label={`${screen.label}. Arrow keys scroll all screens.`}
           onKeyDown={(event) => { const by = KEYS[event.key]; if (by && doc) { event.preventDefault(); scroll(doc.elementFromPoint(screen.width / 2, screen.height / 2) || doc.body, Math.abs(by) < 1 ? by * screen.height : by); } }}
-          onWheel={(event) => scroll(under(event), event.deltaY / scale)} onClick={(event) => onPick(idOf(under(event)))} />
+          onWheel={(event) => scroll(under(event), event.deltaY / scale)} onClick={(event) => onPick(idOf(under(event)), doc)} />
+        {editor && doc && !isAway && <EditorSurface editor={editor} doc={doc} scale={scale} />}
         {thumb && <i className="rk-thumb" aria-hidden="true" style={thumb} />}
         {isTurning && <p className="rk-desk-note" role="status">Opening it here…</p>}
       </div>

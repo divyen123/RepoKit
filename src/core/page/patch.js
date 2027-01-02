@@ -23,6 +23,7 @@ function ruleCut(text, path, change) {
 
 /** Where in the project a change belongs: { path } or { reason }. */
 export function fileOfChange(files, change) {
+  if (change.manual) return { reason: change.manual };
   const paths = Object.keys(files || {});
   if (!paths.length) return { reason: REASONS.open };
   if (change.kind === 'rule') {

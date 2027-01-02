@@ -1,3 +1,4 @@
+import EditorSurface from './EditorSurface.jsx';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePreviewSize } from '../../hooks/usePreviewSize.js';
 import { syncChanges } from '../../page/changes.js';
@@ -20,7 +21,7 @@ function Dimension({ kind, value, size }) {
  * the page and scrolls it. `isQuiet` hides the name of what is under the pointer, `isOpen` takes the glass away, and `note` says something
  * at the bottom, such as what is still being done.
  */
-export default function PageFrame({ page, changes, width, onWidth, height, marks = [], stretches, after, onReady, aim = idOf, onPick, onGrab, onEdit, api, isQuiet, isOpen, note, label = 'The page', children, className = '' }) {
+export default function PageFrame({ page, editor, changes, width, onWidth, height, marks = [], stretches, after, onReady, aim = idOf, onPick, onGrab, onEdit, api, isQuiet, isOpen, note, label = 'The page', children, className = '' }) {
   const stage = useRef(null), frame = useRef(null), glass = useRef(null), drag = useRef(null), [doc, setDoc] = useState(null), room = usePreviewSize(stage), [boxes, setBoxes] = useState([]), [bar, setBar] = useState(0), [thumb, setThumb] = useState(null), [hover, setHover] = useState(null);
   const html = useMemo(() => frameHtml(page.html, page.source === 'folder'), [page.html, page.source]);
   // What scripts have placed belongs to a window as high as the one it was placed in. Such a page is shown whole.
@@ -101,7 +102,13 @@ export default function PageFrame({ page, changes, width, onWidth, height, marks
               const from = drag.current;
               if (event.pointerType === 'mouse') { const id = aim(under(event)); if (id !== hover) setHover(id); } else if (from) { scrollBy(from.el, (from.x - event.clientX) / scale, (from.y - event.clientY) / scale); from.moved += Math.abs(from.x - event.clientX) + Math.abs(from.y - event.clientY); from.x = event.clientX; from.y = event.clientY; }
             }}
-            onPointerUp={(event) => { const moved = drag.current?.moved > 6; drag.current = null; if (!moved && !event.button) onPick?.(aim(under(event))); }} />
+            onPointerUp={(event) => {
+              const moved = drag.current?.moved > 6; drag.current = null;
+              if (moved || event.button) return;
+              const id = aim(under(event));
+              if (editor) editor.choose(doc, id); else onPick?.(id);
+            }} />
+          {editor && doc && <EditorSurface editor={editor} doc={doc} scale={scale} />}
           <div className="rk-marks" aria-hidden="true">
             {boxes.map((box, i) => <i key={`${box.id} ${box.tone} ${i}`} data-tone={box.tone} data-low={box.top < 24 || undefined} data-edge={box.left < 2 || undefined} data-around={box.isAround || undefined} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>{box.kind && <Dimension kind={box.kind} value={box.value} size={box.size ? box.size * scale : 0} />}{box.note && <em>{box.note}</em>}</i>)}
           </div>
