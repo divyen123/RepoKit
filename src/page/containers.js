@@ -87,7 +87,10 @@ export function previewContainer(doc, id, width, report) {
       ? 'The flex row cannot wrap.' : `Check min-width (${cause.minWidth}) and long content.`;
     reason = `${child ? selectorOf(child) : selectorOf(el)} · ${detail}`;
   }
-  report({ width: measure(el), overflow, reason, type: style.containerType, name: style.containerName, queries: conditions(el, style) });
+  const box = el.getBoundingClientRect(), viewport = doc.documentElement.clientWidth;
+  const left = Math.max(0, Math.round(-box.left)), right = Math.max(0, Math.round(box.right - viewport));
+  report({ width: measure(el), overflow, reason, viewport, left, right, testing: width !== null,
+    type: style.containerType, name: style.containerName, queries: conditions(el, style) });
   return () => restore(el, original);
 }
 

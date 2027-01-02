@@ -392,6 +392,10 @@ Select a text part and enter a **React data field** such as `title`. The words o
 
 ### Layout Debugger
 
+UI Check, Layout Debugger and Overflow Scanner share checks for viewport edges, nested clipping, overlapping text or controls, and uneven alignment or gaps in repeated groups. The scanner also uses these checks in running apps and the CLI. A covered control means another layer intercepted all five sampled points in the visible area. Treat overlap and spacing results as leads for review, especially for intentional layering. Scrollable regions, hidden menus and decorative crops are excluded where identifiable.
+
+The **Container** tab reports how far the box extends beyond either viewport edge separately from overflow inside the box. A temporary width tests the preview only. **Doesn’t work** lists issues for the unmodified width even when an automatic fix is unavailable.
+
 **Layout shifts** opens a running app with the RepoKit helper or an isolated example. Use a browser that reports layout shifts, such as Chrome. Reload to observe startup. Select a timeline event to see its dashed earlier and solid later rectangles in the recorded viewport. The inspector keeps the latest 60 shifts in memory, including events following user input unless filtered. Images, font loads and DOM updates near the shift suggest possible causes. The browser may omit sources or earlier events. The displayed scores are individual shifts.
 
 Choose **Container** to resize one box in the page copy. Click a part to include it and its ancestors in the list. Inspect horizontal overflow and width conditions for CSS size containers. These conditions describe the box, independently of which descendant selectors match. **Find overflow widths** samples every 40px from 120 to 1,200px and refines detected transitions to adjacent pixels. Narrow ranges can be missed. Reset the width or leave the tab to restore the copy.

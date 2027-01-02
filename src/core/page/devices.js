@@ -1,10 +1,23 @@
 // Joins what was found on several screens, and says it in words. Used by the web page and by the command line.
 
 const px = (value) => `${Math.round(value)}px`;
-export const KINDS = [['past', 'Sticks out of the page'], ['label', 'Words are cut off'], ['bars', 'Bars lie on each other'], ['tap', 'Too small for a finger']];
+export const KINDS = [
+  ['past', 'Sticks out of the page'], ['label', 'Words are cut off'], ['bars', 'Bars lie on each other'], ['tap', 'Too small for a finger'],
+  ['clip', 'Clipped by a parent'], ['cropped', 'Control outside visible height'], ['blocked', 'Control covered by another layer'],
+  ['collision', 'Content overlaps'], ['spacing', 'Review alignment and gaps'],
+];
 
 /** One sentence for one finding. */
 export function sentence(item) {
+  if (item.kind === 'past' && item.viewport) {
+    const edge = item.side === 'left' ? 'left' : 'right';
+    return `Extends ${px(item.by)} past the ${edge} edge of the ${item.viewport}px viewport.` + (item.hiddenBy ? ` Clipped by ${item.hiddenBy}.` : '');
+  }
+  if (item.kind === 'clip') return `${item.hiddenBy} hides ${item.full ? 'the entire element' : px(item.by)} ${item.side === 'y' ? 'vertically' : 'horizontally'}.`;
+  if (item.kind === 'cropped') return `This ${item.fixed ? 'fixed ' : ''}control extends ${px(item.by)} beyond the visible height.`;
+  if (item.kind === 'blocked') return `Another layer intercepts clicks at all five sampled points, including ${item.other} at the centre.`;
+  if (item.kind === 'collision') return `Overlaps “${item.otherName}” by ${px(item.by)}. Check positioning and text wrapping.`;
+  if (item.kind === 'spacing') return item.side === 'gap' ? `The gap before this item is ${px(item.by)} larger than usual for this group.` : `This edge is ${px(item.by)} out of line with similar items.`;
   if (item.kind === 'past') return item.hiddenBy ? `${px(item.by)} of it can’t be seen, because ${item.hiddenBy.split(' > ').at(-1)} hides it.` : `It is ${px(item.by)} too wide, so the page scrolls sideways.`;
   if (item.kind === 'label') return item.side === 'out' ? `The words are ${px(item.by)} longer than their box.` : `${px(item.by)} of the words ${item.side === 'y' ? 'below ' : ''}can’t be seen.`;
   if (item.kind === 'bars') return `It covers ${px(item.by)} of “${item.otherName}”.`;

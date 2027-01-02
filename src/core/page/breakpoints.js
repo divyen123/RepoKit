@@ -26,7 +26,7 @@ export function scanRange(settings) {
 // Merge only consecutive findings on the same element. A healthy gap splits the ranges.
 export function breakpointCollector(range) {
   const last = new Map(), ranges = [];
-  const kinds = new Map([...KINDS, ['cropped', 'Fixed control outside visible height']]);
+  const kinds = new Map(KINDS);
   function record(width, found) {
     for (const item of found) {
       const key = JSON.stringify([item.kind, item.id || item.selector, item.otherId || item.other, item.side]);

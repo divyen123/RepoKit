@@ -143,14 +143,16 @@ function CopiedScreens({ active, focus, onLive }) {
                         {item.key === opened && <div className="rk-scan-more">
                           {item.places.slice(0, 6).map(({ selector }) => <code key={selector}>{selector}</code>)}{item.places.length > 6 && <span>and {item.places.length - 6} more in “Copy selectors”</span>}
                           <table>
-                            <thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th></tr></thead>
-                            <tbody>{item.screens.map(({ id, label, box }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td></tr>)}</tbody>
+                            <thead><tr><th scope="col">Screen</th><th scope="col">Left</th><th scope="col">Top</th><th scope="col">Size</th>{item.kind === 'past' && <th scope="col">Past edge</th>}</tr></thead>
+                            <tbody>{item.screens.map(({ id, label, box, by }) => <tr key={id}><th scope="row">{label}</th><td>{Math.round(box.x)}</td><td>{Math.round(box.y)}</td><td>{Math.round(box.width)} × {Math.round(box.height)}</td>{item.kind === 'past' && <td>{Math.round(by)}px</td>}</tr>)}</tbody>
                           </table>
                           {!testing && <><button type="button" className="rk-dna-button" onClick={() => openSuite('layout-debugger', {
                             kind: 'overflow', pageKey: page.key, part: item.part, text: item.screens[0].text,
                             width: DEVICES.find((device) => device.id === item.screens[0].id).width,
                           })}>Explain in Layout Debugger</button>
-                          {fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />}
+                            {fixes[item.key] === undefined ? <p className="rk-fe-hint">Trying a fix on all screens…</p> : fixes[item.key]
+                              ? <Fix fix={fixes[item.key]} result="it fits on all four screens" onUse={(list2) => { list2.forEach(addChange); setOpened(null); }} />
+                              : <p className="rk-fe-hint">No automatic fix available. Inspect the affected part in Layout Debugger.</p>}
                           </>}
                         </div>}
                       </li>

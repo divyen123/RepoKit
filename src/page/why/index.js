@@ -4,6 +4,7 @@ import { closestLayout, explainLayoutItem, explainOverflow, isLayout, overflowin
 import { contested, findLosers, readRules } from './rules.js';
 import { explainLayer, findLayered } from './stacking.js';
 import { explainSticky, findSticky } from './sticky.js';
+import { geometryCauses } from './geometry.js';
 
 /** Everything on the page that is written in the code but does not happen. `place` is { setWidth, width, pace }. */
 export async function findCauses(doc, place) {
@@ -18,6 +19,7 @@ export async function findCauses(doc, place) {
     if (cause) found.push(cause);
   }
   for (const el of findAnchored(doc)) { await place.pace(); found.push(await explainAnchor(el, place)); }
+  found.push(...await geometryCauses(doc, place.pace));
   return found.filter(({ isFine }) => !isFine);
 }
 
@@ -35,6 +37,7 @@ export async function explainPart(doc, id, place) {
   if (item) add(item, await explainLayoutItem(item, place.pace));
   if (isLayout(el)) add(el, await explainOverflow(el, place.pace));
   const known = readRules(doc);
+  causes.push(...await geometryCauses(doc, place.pace, id));
   causes.push(...findLosers(doc, known, Infinity).filter((cause) => cause.places.includes(idOf(el))).map((cause) => ({ ...cause, target: idOf(el) })));
   return { causes, properties: contested(el, known) };
 }

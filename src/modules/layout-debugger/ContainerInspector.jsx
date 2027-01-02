@@ -4,7 +4,8 @@ import { scanContainer } from '../../page/containers.js';
 export default function ContainerInspector({ doc, choices, id, reading, onSelect, onWidth }) {
   const [changes, setChanges] = useState(null);
   if (!reading || !choices.length) return <p className="rk-fe-hint">Select a visible box in the page.</p>;
-  const { name, type, overflow, reason, queries, width } = reading;
+  const { name, type, overflow, reason, queries, width, viewport, left, right, testing } = reading;
+  const edges = [left && `${left}px past the left edge`, right && `${right}px past the right edge`].filter(Boolean).join(' and ');
   return <section aria-label="Container query inspector" className="rk-container-test">
     <h3>Container query inspector</h3>
     <p>Select a part on the page or choose a box. Only the copy changes. Leave this tab to reset its width.</p>
@@ -18,7 +19,10 @@ export default function ContainerInspector({ doc, choices, id, reading, onSelect
       <button type="button" className="rk-dna-button" disabled={width >= 1600} onClick={() => onWidth(width + 1)}>+1 px</button>
       <button type="button" className="rk-dna-button" onClick={() => onWidth(null)}>Reset width</button>
     </div>
-    <p role="status" data-over={overflow || undefined}>{overflow ? `${overflow}px horizontal overflow. ${reason}` : 'No horizontal overflow in this box.'}</p>
+    <p role="status" data-over={edges || overflow || undefined}>
+      {testing && 'Temporary width. '}Viewport · {viewport}px. {edges && `This box extends ${edges}. `}
+      {overflow ? `${overflow}px horizontal overflow. ${reason}` : edges ? 'The content fits inside the box.' : 'No horizontal overflow in this box.'}
+    </p>
     <h4>Width conditions</h4>
     {queries.length ? <ul>{queries.map(({ rule, matches }) => <li key={rule}><b>{matches ? 'Matches' : 'Inactive'}</b> <code>@container {rule}</code></li>)}</ul> :
       <p>{type === 'normal' ? 'This box has no size containment. You can still test how its contents fit.' : 'No readable width conditions for this box.'}</p>}

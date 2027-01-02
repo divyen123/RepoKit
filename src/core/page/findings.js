@@ -40,7 +40,9 @@ export function judge({ groups, colors, texts, breaks }, limits = {}) {
     const text = texts.find((other) => other.id === item.id);
     if (item.kind === 'cut' && text?.isCut) continue; // told below, with the number of letters that fit
     wrong.push({ id: `${item.kind} ${item.id}`, group: 'fit', kind: item.kind, ids: [item.id, item.other].filter(Boolean), places: [[item.id]], fixes: [],
-      title: { past: 'Sticks out of the page', cut: 'Cut off', overlap: 'Two parts lie on each other' }[item.kind], detail: item.kind === 'overlap' ? `They overlap by ${px(item.by)}.` : `${item.label ? `${item.label}: ` : ''}${px(item.by)} can’t be seen.` });
+      title: item.title || { past: 'Sticks out of the page', cut: 'Cut off', overlap: 'Two parts lie on each other' }[item.kind],
+      detail: item.detail || (item.kind === 'overlap' ? `They overlap by ${px(item.by)}.` : `${item.label ? `${item.label}: ` : ''}${px(item.by)} can’t be seen.`),
+      isMild: item.kind === 'spacing' });
   }
   for (const text of texts) {
     const limit = limits[text.id], short = text.text.length > 28 ? `${text.text.slice(0, 27)}…` : text.text, room = { group: 'room', ids: [text.id], places: [[text.id]], fixes: [], limit: text.limit, max: limit?.max };
@@ -68,6 +70,6 @@ export function judge({ groups, colors, texts, breaks }, limits = {}) {
   say('room', texts.filter((text) => !text.isCut && (text.limit === null || text.how === 'wraps' || text.limit >= Math.ceil(text.length * 1.35))).length, 'text has room to grow by a third', 'texts have room to grow by a third');
   say('data', texts.filter((text) => limits[text.id] && (text.limit === null || text.how === 'wraps' || text.limit >= limits[text.id].max)).length, 'text has room for all that your data allows', 'texts have room for all that your data allows');
   if (!breaks.some(({ kind }) => kind === 'past')) right.push({ id: 'past', text: 'Nothing sticks out of the page' });
-  if (!breaks.some(({ kind }) => kind === 'overlap')) right.push({ id: 'overlap', text: 'No parts lie on each other by accident' });
+  if (!breaks.some(({ kind }) => kind === 'overlap' || kind === 'blocked')) right.push({ id: 'overlap', text: 'No content overlaps detected' });
   return { wrong, right };
 }

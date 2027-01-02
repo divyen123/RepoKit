@@ -19,13 +19,19 @@ export function fixFit(item, screens) {
   const look = ({ doc, isTouch }) => scanPage(doc.defaultView, { isTouch }, asideOf(doc.defaultView)).found, before = screens.map(look), first = screens.find(({ id }) => id === item.screens[0].id);
   const el = first && byId(first.doc, item.part);
   if (!el) return null;
+  if (!OPTIONS[item.kind]) return null;
   const parts = item.places.map(({ part }) => part), options = OPTIONS[item.kind](el, el.parentElement, item, first.doc);
   // All places at once if one change can do that, otherwise the first of them.
   for (const [option, wanted] of [...(parts.length > 1 ? options.map((option) => [option, parts]) : []), ...options.map((option) => [option, [item.part]])]) {
     const changes = option.map(([target, prop, value]) => changeOf(first.doc, target, prop, value, item.kind === 'tap')).filter(Boolean);
     if (changes.length < option.length) continue;
     const places = screens.map(({ doc }) => placesOf(doc)), undo = screens.map(({ doc }) => changes.map((change) => applyChange(doc, change)));
-    const works = screens.every((screen, i) => { const now = look(screen); return !now.some((other) => other.kind === item.kind && wanted.includes(other.id) && other.otherId === item.other) && now.length <= before[i].length; });
+    const works = screens.every((screen, i) => {
+      const now = look(screen);
+      return !now.some((other) => other.kind === item.kind && wanted.includes(other.id) && other.otherId === item.other)
+        && now.every((next) => before[i].some((prior) => prior.id === next.id && prior.kind === next.kind &&
+          prior.otherId === next.otherId && next.by <= prior.by + 1));
+    });
     const moved = works ? Math.max(...screens.map(({ doc }, i) => movedSince(places[i], byId(doc, item.part)))) : 0;
     undo.forEach((steps) => steps.reverse().forEach((step) => step()));
     if (works) return { changes, moved };

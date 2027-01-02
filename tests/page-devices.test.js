@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { joinScans, packScreens, reportText } from '../src/core/page/devices.js';
+import { joinScans, packScreens, reportText, sentence } from '../src/core/page/devices.js';
 import { checkBaseline, compareScans } from '../src/core/page/scanChanges.js';
 import { scanPage } from '../src/page/overflow.js';
 
 const item = (kind, selector, more = {}) => ({ kind, selector, id: '7', name: 'Prices', by: 30, box: { x: 10, y: 20, width: 400, height: 50 }, ...more });
 
 describe('what does not fit on several screens', () => {
+  it('separates the viewport edge from parent clipping, collisions and blocked controls', () => {
+    const found = [
+      item('past', 'main', { by: 435, viewport: 820, side: 'right' }),
+      item('clip', '.submit', { full: true, side: 'y', hiddenBy: '.panel' }),
+      item('collision', 'h1', { otherName: 'Logo' }), item('blocked', 'button', { other: '.overlay' }),
+      item('spacing', '.badge', { side: 'gap' }), item('cropped', '.footer'),
+    ];
+    const items = joinScans([{ id: 'tablet', label: 'Tablet', found }]);
+    const report = reportText(items);
+    for (const entry of found) assert.ok(report.includes(sentence(entry)));
+    assert.match(report, /435px past the right edge of the 820px viewport/);
+    assert.match(report, /panel hides the entire element vertically/);
+    assert.match(report, /five sampled points/);
+  });
   it('counts the same part once and names the screens', () => {
     const items = joinScans([{ id: 'phone', label: 'Phone', found: [item('tap', 'a.x', { by: 4, box: { x: 0, y: 0, width: 18, height: 18 } }), item('past', 'table')] }, { id: 'tablet', label: 'Tablet', found: [item('past', 'table', { by: 5 })] }]);
     assert.deepEqual(items.map(({ kind, screens }) => [kind, screens.map(({ id }) => id).join()]), [['past', 'phone,tablet'], ['tap', 'phone']]);

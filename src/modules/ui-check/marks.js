@@ -31,7 +31,7 @@ export function planFix(doc, item, fix) {
   return { ones, all: all.length === fix.edits.length ? all : [], covered, reached, isShared: all.length === fix.edits.length && reached > covered };
 }
 
-const RANGES = { past: 'Sticks out of the page', cut: 'Gets cut off', overlap: 'Lies on another part' };
+const RANGES = { past: 'Sticks out of the page', cut: 'Gets cut off', overlap: 'Lies on another part', blocked: 'Control covered by another layer', spacing: 'Review alignment and gaps' };
 
 /** Mistakes that only show on other screens than the one that is open. */
 export function onOtherScreens(scan, doc, width, now) {

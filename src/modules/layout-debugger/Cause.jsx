@@ -28,7 +28,9 @@ export default function Cause({ cause, isOpen, onOpen, onPick, onUse }) {
           <p>{cause.story}</p>
           <Chain chain={cause.chain} onPick={onPick} />
           {cause.preview && <strong className="rk-why-preview">{cause.preview}</strong>}
-          {!cause.isFine && <Fix fix={cause.fix} result={cause.result || RESULT[cause.kind]} onUse={onUse} />}
+          {!cause.isFine && (cause.kind === 'geometry' && !cause.fix
+            ? <p className="rk-fe-hint">Select a part above to inspect its CSS. Review the layout before changing it.</p>
+            : <Fix fix={cause.fix} result={cause.result || RESULT[cause.kind]} onUse={onUse} />)}
         </div>
       )}
     </li>
