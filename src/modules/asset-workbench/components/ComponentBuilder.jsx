@@ -14,6 +14,7 @@ import ApplyEffect from './ApplyEffect.jsx';
 import './builder.css';
 
 const ExportDialog = lazy(() => import('./ExportDialog.jsx'));
+const DesignSystem = lazy(() => import('./DesignSystem.jsx'));
 const TokenStudio = lazy(() => import('../tokens/TokenStudio.jsx'));
 const MyLibrary = lazy(() => import('../library/MyLibrary.jsx'));
 const icons = [MousePointerClick, Image, TextCursorInput, ToggleRight, LoaderCircle, BadgeCheck, CircleHelp, ChartNoAxesColumn, Columns3, ListCollapse, CreditCard, Bell];
@@ -92,7 +93,7 @@ function Example({ design, state, running }) {
   );
 }
 
-function Canvas({ design, state, running, replay, retry, test }) {
+function Canvas({ design, state, running, replay, retry, test, build }) {
   const [device, setDevice] = useState('Desktop');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const { base, type, name, id } = design;
@@ -101,6 +102,7 @@ function Canvas({ design, state, running, replay, retry, test }) {
       <header>
         <h3>{TYPES[type]} <ChevronDown aria-hidden="true" /> <b>{name}</b></h3>
         <div className="rk-cb-actions">
+          <button className="rk-dna-button" type="button" onClick={build}>Design system</button>
           <button className="rk-dna-button" type="button" onClick={() => test({ design, state })}>Test &amp; use</button>
           <div className="rk-dna-segment" role="group" aria-label="Preview width">
             {devices.map(([mode, Icon]) => <button key={mode} type="button" aria-label={mode} title={mode} aria-pressed={device === mode} onClick={() => setDevice(mode)}><Icon /></button>)}
@@ -120,6 +122,7 @@ export default function ComponentBuilder({ view, visit, active, exporting, close
   const shown = view === 'components', tokensShown = view === 'tokens';
   const showComponents = () => visit('components');
   const [origins, setOrigins] = useState({});
+  const [system, setSystem] = useState(null), [building, setBuilding] = useState(false);
   const [selected, setSelected] = useState(PRESETS[0]), [drafts, setDrafts] = useState({}), [last, setLast] = useState({});
   const [state, setState] = useState('default'), [replay, setReplay] = useState(0);
   const [theme, setTheme] = useState(THEMES[0]), [mode, setMode] = useState('light');
@@ -189,7 +192,22 @@ export default function ComponentBuilder({ view, visit, active, exporting, close
     <div className="rk-cb" hidden={!shown}>
       <Library type={selected.type} select={select} drafts={last} />
       <div className="rk-cb-main">
-        <Canvas design={design} state={state} running={active && shown} replay={replay} retry={() => setReplay(replay + 1)} test={test} />
+        <Canvas design={design} state={state} running={active && shown} replay={replay} retry={() => setReplay(replay + 1)} test={test} build={() => setBuilding(true)} />
+        {building && shown && active && <Suspense fallback={<span role="status">Opening design system…</span>}>
+          <DesignSystem initial={system} drafts={drafts} theme={theme} mode={mode} selected={selected.id}
+            finish={(snapshot, entry) => {
+              setSystem(snapshot);
+              setBuilding(false);
+              if (entry) {
+                const { id } = entry.design;
+                setDrafts((all) => ({ ...all, [id]: entry.design }));
+                setOrigins((all) => ({ ...all, [id]: null }));
+                setLinks((all) => ({ ...all, [id]: null }));
+                select(PRESETS.find((p) => p.id === id), entry.state);
+                setReplay((n) => n + 1);
+              }
+            }} />
+        </Suspense>}
         <div className="rk-cb-states" role="group" aria-label="Component state">
           {STATES.map((id) => (
             <button key={id} type="button" aria-pressed={state === id} data-edited={!!design.overrides[id] || undefined}

@@ -38,6 +38,7 @@
 .rk-cb-canvas h3 { color: var(--text-muted); font-weight: 500; }
 .rk-cb-canvas h3 svg { width: 13px; height: 13px; rotate: -90deg; }
 .rk-cb-canvas h3 b { color: var(--text-primary); font-weight: 650; }
+.rk-cb-actions { flex-wrap: wrap; }
 .rk-cb-actions svg { width: 15px; height: 15px; }
 .rk-cb-actions .rk-dna-segment { gap: 1px; }
 .rk-cb-actions .rk-dna-segment button { padding: 5px 8px; }

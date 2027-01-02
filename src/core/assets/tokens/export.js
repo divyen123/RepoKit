@@ -4,17 +4,17 @@ function declarations(prefix, values) {
   return Object.entries(flatten(values)).map(([name, value]) => `  --${prefix}-${name}: ${value};`).join('\n');
 }
 
-export function tokenCss({ prefix, common, light, dark }) {
+export function tokenCss({ prefix, common, light, dark, defaultMode = 'light' }) {
   return `/* Set data-theme to "light" or "dark" on the page or a container. */
 :root {
 ${declarations(prefix, common)}
 }
 
-:root, [data-theme="light"] {
+${defaultMode === 'dark' ? '' : ':root, '}[data-theme="light"] {
 ${declarations(prefix, light)}
 }
 
-[data-theme="dark"] {
+${defaultMode === 'dark' ? ':root, ' : ''}[data-theme="dark"] {
 ${declarations(prefix, dark)}
 }
 `;

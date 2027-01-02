@@ -1,0 +1,31 @@
+.rk-system[open] { display: grid; grid-template-columns: minmax(0,1fr); width: min(1260px,96vw); max-height: 92vh; gap: 14px; font-size: .83rem; text-align: left; overflow-wrap: anywhere; color: var(--text-primary); }
+.rk-system > header, .rk-system > footer, .rk-ds-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.rk-system h2 { font-size: 1.06rem; font-weight: 650; margin-right: auto; }
+.rk-system h3, .rk-system summary { font-size: .89rem; font-weight: 600; }
+.rk-system summary { cursor: pointer; }
+.rk-system p { color: var(--text-secondary); }
+.rk-system .rk-ws-input { min-width: 0; max-width: 100%; width: 100%; display: block; margin-top: 4px; }
+.rk-system label { min-width: 0; }
+.rk-system input[type=checkbox], .rk-system input[type=range] { accent-color: var(--accent); }
+.rk-ds-body { display: grid; grid-template-columns: 242px minmax(0,1fr) minmax(300px,32%); border-block: 1px solid var(--border-subtle); }
+.rk-ds-body section { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); align-content: start; min-width: 0; max-height: 60vh; padding: 14px; overflow-y: auto; }
+.rk-ds-body .rk-ds-picker { padding-left: 2px; grid-template-rows: auto auto auto minmax(0,1fr); overflow: hidden; }
+.rk-ds-list { overflow-y: auto; }
+.rk-ds-list > div { display: flex; align-items: center; gap: 8px; padding: 1px 4px; }
+.rk-ds-list button { flex: 1; cursor: pointer; padding: 7px; text-align: left; border-radius: 6px; }
+.rk-ds-list button:hover { background: var(--bg-hover); }
+.rk-ds-list button[aria-pressed=true] { background: var(--accent-soft); font-weight: 600; }
+.rk-ds-middle { border-inline: 1px solid var(--border-subtle); }
+.rk-ds-preview { display: grid; place-items: center; min-height: 240px; max-height: 38vh; padding: 36px 15px; overflow: auto; border-radius: 10px; }
+.rk-system details { padding: 10px 0; border-block: 1px solid var(--border-subtle); }
+.rk-system details .rk-ds-row, .rk-system details p { margin-top: 12px; }
+.rk-system .rk-ds-row > .rk-ws-input, .rk-system .rk-ds-row label { flex: 1 1 94px; }
+.rk-system .rk-ds-row input[type=range] { flex: 1; min-width: 0; }
+.rk-system > footer { align-items: flex-end; }
+.rk-system > footer label { margin-right: auto; }
+@media(max-width: 970px) {
+  .rk-ds-body { grid-template-columns: minmax(0,1fr); }
+  .rk-ds-body section { max-height: none; overflow: visible; padding: 10px 0; }
+  .rk-ds-body .rk-ds-picker { max-height: 275px; }
+  .rk-ds-middle { border-inline: 0; }
+}

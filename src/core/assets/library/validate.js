@@ -45,6 +45,8 @@ function theme({ theme, mode }) {
       .every(([role, fill]) => Object.hasOwn(ROLES, role) && hex(fill)));
 }
 
+export { component as validComponent, theme as validTheme };
+
 function component(value) {
   const { design, state } = value;
   const preset = PRESETS.find((item) => item.id === design?.id);

@@ -451,6 +451,9 @@ RepoKit masks recognized secrets in the prompt. Keep sensitive details out of yo
 
 ### Asset Workbench
 
+- Open **Components → Design system** to choose from all 60 designs. Pick a size and appearance, save named variants, set the initial state and decide which text props consumers can change. **Shared theme** controls colour, typography, spacing and radius.
+- **Export system ZIP** includes React TypeScript source, token files, light and dark themes, Storybook stories, usage guides and browser interaction tests. In the extracted folder use Node 24 and installed Chrome. Run `npm install`, `npm run typecheck`, `npm test` and `npm run storybook`.
+- **Save editable JSON** keeps the selection and settings in a portable `design-system.json` file up to 500 KB. Use **Import JSON** and review the selection before loading it. The generator works on a copy of the component drafts. **Exchange with Components** lets you bring in a newer draft or explicitly replace one for advanced edits.
 - Drop pictures, SVG files, `.glb` files, or a folder with a `.gltf` model. A movable line and a lens show before and after of the same place, and **Go to the worst place** jumps to where the file lost most.
 - Pictures become WebP, AVIF, JPEG, or PNG. **As small as it can be** looks for the lowest quality that still looks the same everywhere.
 - SVG files lose what editors left behind, and their paths get shorter. **Copy as React** gives a component.

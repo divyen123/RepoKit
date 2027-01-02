@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { checkTuner } from './tunerChecks.mjs';
 import { checkScenes } from './sceneChecks.mjs';
 import { checkComponents } from './componentChecks.mjs';
+import { checkDesignSystem } from './designSystemChecks.mjs';
 import { checkSurfaces } from './surfaceChecks.mjs';
 import { checkMotion } from './motionChecks.mjs';
 import { checkTokens } from './tokenChecks.mjs';
@@ -514,6 +515,7 @@ try {
   assert.ok((await saved(page.getByRole('button', { name: 'Save lighthouse.glb' }))).text.startsWith('glTF'));
   await checkTuner(page);
   await checkScenes(page);
+  await checkDesignSystem(page);
   await checkComponents(page);
   await checkSurfaces(page);
   await checkMotion(page);
