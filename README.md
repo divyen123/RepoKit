@@ -364,6 +364,14 @@ UI Check, Page Builder, Layout Debugger, and Overflow Scanner look at the same p
 
 Network Chaos, Bug Reporter, and the live view of Overflow Scanner show your running app itself. For that, the app needs the **RepoKit helper**. Choose **Get the helper** for a Vite plugin that only runs during development, or for a Chrome extension for other apps. The live website may first ask whether RepoKit can reach apps on your computer.
 
+### Rendering verification
+
+Open **Rendering** in the sidebar of UI Check, Page Builder, Layout Debugger or Overflow Scanner. The panel shows the measured CSS viewport, display scale, page size, loaded assets and layout findings. **Partial** flags missing files, disabled scripts, an empty app root and other limits on the measurement. A clean layout scan can still come from an incomplete page. In Page Builder the comparison uses your draft. In Overflow Scanner choose a device to check its copy.
+
+To verify an interaction, install the current **RepoKit helper** in your development app and open its address in the panel. The running app uses the preview’s viewport. Interact with it to reveal a menu, validation message or other state. Actions affect your running app. Measurements refresh after page updates, asset loads and interactions. **Recheck** repeats the measurement. **Disconnect** closes the live frame.
+
+The comparison uses counts and anonymous geometry for the first 80 visible landmarks and controls. It matches by tag and order and lists changes over 1 CSS pixel at equal viewport sizes. Reordered elements can change the matches. Counts are grouped by finding type at the current scroll position. For touch targets and scrolling tests use Overflow Scanner.
+
 ### UI Check
 
 **Visual regression** compares two preview captures or local PNGs. Capture the baseline, close the dialog, make an edit, then capture the same viewport at the same scroll position. Save PNGs to reuse across sessions. The local renderer can miss external assets and dynamic content, so import browser screenshots when exact rendering matters. Each image and the combined comparison are limited to six megapixels and 8192 pixels per side. PNG imports are limited to 12 MB.

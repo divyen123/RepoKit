@@ -27,7 +27,7 @@ async function isKeptOut(address, states) {
  * Talks to the helper in the frames of an app. `onMessage(message, index, post)` gets everything the helper says, and can answer.
  * `address` is null for an example, which runs in a frame without an address of its own.
  */
-export function useLiveApp({ address, onMessage }) {
+export function useLiveApp({ address, onMessage, onFrameLoad }) {
   const frames = useRef([]), latest = useRef(onMessage), timers = useRef([]), [status, setStatus] = useState({ key: null, step: 'waiting' });
   useEffect(() => { latest.current = onMessage; });
 
@@ -51,6 +51,11 @@ export function useLiveApp({ address, onMessage }) {
 
   /** Calls until the helper answers. Goes on the frame's onLoad. */
   const greet = useCallback((index) => {
+    // A measurement belongs to one document, even when navigation keeps the same frame and address.
+    if (onFrameLoad) {
+      setStatus({ key: address, step: 'waiting' });
+      onFrameLoad(index);
+    }
     const began = Date.now(), settle = (step) => setStatus((old) => (old.key === address && old.step === 'here' ? old : { key: address, step }));
     const giveUp = async (states, otherwise) => { if (address && await isKeptOut(address, states)) { clearInterval(timers.current[index]); settle('blocked'); } else if (otherwise) settle(otherwise); };
     clearInterval(timers.current[index]);
@@ -58,7 +63,7 @@ export function useLiveApp({ address, onMessage }) {
     giveUp(['denied']);
     timers.current[index] = setInterval(call, CALL_MS);
     call();
-  }, [address, post]);
+  }, [address, post, onFrameLoad]);
   const frameRef = useCallback((index) => (frame) => { frames.current[index] = frame; }, []);
 
   return { frameRef, greet, post, step: status.key === address ? status.step : 'waiting' };

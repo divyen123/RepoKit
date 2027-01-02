@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { frameHtml, prepare } from '../page/frame.js';
 
+export function sizeHiddenFrame(frame, width, height) {
+  frame.style.width = `${width}px`;
+  if (height) frame.style.height = `${height}px`;
+}
+
 /** A second copy of a page, far outside the window. It is measured at many sizes while the visible one stays still. */
 export function useHiddenFrame(page, isOn) {
   const [ready, setReady] = useState(null);

@@ -59,14 +59,17 @@ try {
   assert.match(await sql.innerText(), /keep_me/);
 
   await go('overflow-scanner');
-  await page.locator('.rk-check-group li > button:visible').first().click();
-  await click('Explain in Layout Debugger');
-  await page.locator('.rk-why-name:visible').waitFor();
-  assert.equal(await role('button', 'Phone').getAttribute('aria-pressed'), 'true');
-  assert.match(await role('complementary', 'Reasons').innerText(), /Overflow Scanner found this at 390px/);
-  await click('Check all four screens');
-  await page.locator('.rk-check-group li > button:visible').first().waitFor();
-  assert.equal(await page.locator('.rk-scan-screen:visible').count(), 4);
+  // Repeat with newly mounted preview frames and their rendering observers.
+  for (let visit = 0; visit < 2; visit++) {
+    await page.locator('.rk-check-group li > button:visible').first().click();
+    await click('Explain in Layout Debugger');
+    await page.locator('.rk-why-name:visible').waitFor();
+    assert.equal(await role('button', 'Phone').getAttribute('aria-pressed'), 'true');
+    assert.match(await role('complementary', 'Reasons').innerText(), /Overflow Scanner found this at 390px/);
+    await click('Check all four screens');
+    await page.locator('.rk-check-group li > button:visible').first().waitFor();
+    assert.equal(await page.locator('.rk-scan-screen:visible').count(), 4);
+  }
 
   await go('page-builder');
   await click('Start page');

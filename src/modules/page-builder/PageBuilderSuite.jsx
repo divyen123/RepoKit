@@ -27,6 +27,8 @@ import DataLink from '../frontend/DataLink.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
 import PageNotice from '../frontend/PageNotice.jsx';
+import RenderingStatus from '../frontend/RenderingStatus.jsx';
+import { useRendering } from '../../hooks/useRendering.js';
 import { Right, Wrong } from '../ui-check/Findings.jsx';
 import { marksFor, onOtherScreens } from '../ui-check/marks.js';
 import '../ui-check/ui-check.css';
@@ -73,7 +75,8 @@ export default function PageBuilderSuite({ active, focus }) {
   const [settled, setSettled] = useState(tree);
   useEffect(() => { const timer = setTimeout(() => setSettled(tree), 350); return () => clearTimeout(timer); }, [tree]);
   const checked = useMemo(() => ({ source: page.source, html: `${shell.before}${toHtml(settled)}${shell.after}`, width: 1280, height: 860 }), [page, shell, settled]);
-  const { now, scan, isBusy } = usePageCheck({ page: checked, changes: NO_CHANGES, width, isOn: active && !isEmpty });
+  const preview = useRendering(doc);
+  const { now, scan, isBusy } = usePageCheck({ page: checked, changes: NO_CHANGES, width, isOn: active && !isEmpty, rendering: preview.data });
   const limits = useMemo(() => (now ? limitsFor({ files, fields, texts: now.measured.texts.map((text) => ({ ...text, src: text.link })), chosen: links }) : {}), [now, files, fields, links]);
   const { wrong, right } = useMemo(() => (now ? judge(now.measured, limits) : { wrong: [], right: [] }), [now, limits]);
   const problems = useMemo(() => (isEmpty ? [] : misplaced(tree).filter(({ id }) => !ignored.includes(id))), [isEmpty, tree, ignored]);
@@ -227,6 +230,7 @@ export default function PageBuilderSuite({ active, focus }) {
           </PageFrame>
         )}
         <aside aria-label="The new page">
+          {active && <RenderingStatus page={page} screens={[{ ...preview, width }]} note={isEmpty ? 'Add a part to check your design.' : 'Comparing the current Page Builder draft.'} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Panels">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-build-${id}`} aria-selected={tab === id} aria-controls="rk-build-panel" onClick={() => setTab(id)}>{label}{count > 0 && <span data-tone="wrong">{count}</span>}</button>)}</div>
           <div ref={side} id="rk-build-panel" role="tabpanel" aria-labelledby={`rk-build-${tab}`} className="rk-scroll">
             {tab === 'part' && doc && (

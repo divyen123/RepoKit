@@ -2,6 +2,7 @@ import { CALM, changeLevers, createChaos, LEVERS } from '../core/helper/chaos.js
 import { startPath } from '../core/helper/playwright.js';
 import { asideOf } from '../page/aside.js';
 import { scanPage } from '../page/overflow.js';
+import { measureRendering, watchRendering } from '../page/rendering.js';
 import { openDock } from './dock.js';
 import { watchErrors } from './errors.js';
 import { showMarks } from './marks.js';
@@ -94,8 +95,16 @@ function start() {
   }
 
   const hand = watchHand((message) => { if (!isPicking && !endRecording) tell(message); });
+  let stopVerification;
+  function verifyRendering() {
+    stopVerification?.();
+    stopVerification = watchRendering(document, () => {
+      tell({ type: 'rendering', data: measureRendering(window, true) });
+    }, true);
+  }
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true, canMockJson: true, canShifts: !!followShifts }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true, canMockJson: true, canShifts: !!followShifts, canVerifyRendering: true }); dock?.hide(true); },
+    verifyRendering,
     observeShifts: () => followShifts?.((entries) => tell({ type: 'shifts', entries })),
     record,
     levers: ({ levers }) => session.setLevers(levers),

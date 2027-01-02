@@ -22,6 +22,8 @@ import DeviceFrame from './DeviceFrame.jsx';
 import LiveScreens from './LiveScreens.jsx';
 import { ORIGINAL, sampleName } from '../../core/page/localization.js';
 import Localization from './Localization.jsx';
+import RenderingStatus from '../frontend/RenderingStatus.jsx';
+import { measureRendering } from '../../page/rendering.js';
 import BreakpointDiscovery from './BreakpointDiscovery.jsx';
 import ScanComparison from './ScanComparison.jsx';
 import '../ui-check/ui-check.css';
@@ -68,7 +70,8 @@ function CopiedScreens({ active, focus, onLive }) {
   const ready = useCallback((id, doc, made) => {
     docs.current = { ...docs.current, [id]: doc };
     const scan = scanPage(doc.defaultView, { isTouch: isTouch(id) }, asideOf(doc.defaultView)), placed = placedByScripts(doc, page.stand ? [] : page.follows);
-    setScans((old) => ({ ...old, [id]: { made, ...scan, found: scan.found.filter((item) => !placed.has(item.id)) } }));
+    const data = measureRendering(doc.defaultView);
+    setScans((old) => ({ ...old, [id]: { made, doc, data, ...scan, found: scan.found.filter((item) => !placed.has(item.id)) } }));
     setFixes({});
   }, [page]);
   const isDone = DEVICES.every(({ id }) => scans[id]?.made === changes), items = useMemo(() => joinScans(DEVICES.filter(({ id }) => scans[id]).map((screen) => ({ ...screen, found: scans[screen.id].found }))), [scans]);
@@ -125,6 +128,13 @@ function CopiedScreens({ active, focus, onLive }) {
           ))}
         </div>
         <aside aria-label="What does not fit">
+          {active && <RenderingStatus page={page} note={testing ? 'This preview includes synthetic localization text.' : ''}
+            screens={DEVICES.map((device) => {
+              const scan = scans[device.id];
+              return { ...device, doc: scan?.doc, data: scan?.data, recheck: () => {
+                if (scan?.doc.defaultView) ready(device.id, scan.doc, changes);
+              } };
+            })} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-scan-${id}`} aria-selected={tab === id} aria-controls="rk-scan-panel" onClick={() => setTab(id)}>{label}<span data-tone={id === 'found' ? 'wrong' : id}>{count}</span></button>)}</div>
           <div id="rk-scan-panel" role="tabpanel" aria-labelledby={`rk-scan-${tab}`} className="rk-scroll">
             <p className="rk-fe-status" role="status">{status}</p>
@@ -133,7 +143,7 @@ function CopiedScreens({ active, focus, onLive }) {
             {tab === 'changes' ? <ChangeList /> : (
               <>
                 {picked && <PartSizes part={picked} />}
-                {!items.length && <p className="rk-fe-hint">{isDone ? 'Everything fits on all four screens.' : 'Looking at all four screens…'}</p>}
+                {!items.length && <p className="rk-fe-hint">{isDone ? 'No issues detected in these four previews. Check Rendering for missing content.' : 'Looking at all four screens…'}</p>}
                 {KINDS.map(([kind, title]) => {
                   const list = items.filter((item) => item.kind === kind);
                   return list.length > 0 && (

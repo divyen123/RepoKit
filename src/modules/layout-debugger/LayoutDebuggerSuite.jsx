@@ -13,6 +13,8 @@ import ChangeList from '../frontend/ChangeList.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
 import PageNotice from '../frontend/PageNotice.jsx';
+import RenderingStatus from '../frontend/RenderingStatus.jsx';
+import { useRendering } from '../../hooks/useRendering.js';
 import Cause from './Cause.jsx';
 import RuleFight from './RuleFight.jsx';
 import './layout-debugger.css';
@@ -41,7 +43,9 @@ export default function LayoutDebuggerSuite({ active, focus }) {
     setPicked(focus.part); setOpened(null); setTab('part');
   }
   const { width } = place, setWidth = useCallback((next) => { setProbe(null); setPlace((old) => ({ ...old, width: next })); }, []);
-  const { view, isTurning } = useScreenCopy(page, width, active), { causes, part, isBusy, fightFor } = useCauses({ page: view, changes, width, picked, isOn: active });
+  const { view, isTurning } = useScreenCopy(page, width, active);
+  const preview = useRendering(isTurning ? null : doc);
+  const { causes, part, isBusy, fightFor } = useCauses({ page: view, changes, width, picked, isOn: active, rendering: preview.data });
   const list = tab === 'part' ? part?.causes : tab === 'found' ? causes : null, cause = list?.find(({ id }) => id === opened);
   if (probe && tab !== 'container') setProbe(null);
   const choices = useMemo(() => tab === 'container' ? containersFor(doc, picked) : [], [doc, picked, tab]);
@@ -72,10 +76,11 @@ export default function LayoutDebuggerSuite({ active, focus }) {
       <div className="rk-fe-body" data-big={isBig || undefined}>
         {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} onReady={setDoc} onPick={pick} after={tab === 'container' ? resize : undefined}>{({ boxes }) => <Wires boxes={boxes} cause={cause} />}</PageFrame>}
         <aside aria-label="Reasons">
+          {active && <RenderingStatus page={view} screens={[{ ...preview, width }]} note={testWidth != null ? 'A temporary container width is active.' : ''} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-why-${id}`} aria-selected={tab === id} aria-controls="rk-why-panel" onClick={() => { setTab(id); setOpened(null); }}>{label}{count !== undefined && <span data-tone={id === 'found' ? 'wrong' : id}>{count}</span>}</button>)}</div>
           <div id="rk-why-panel" role="tabpanel" aria-labelledby={`rk-why-${tab}`} className="rk-scroll" aria-busy={isBusy || undefined}>
             {tab === 'found' && (!causes ? <p className="rk-fe-hint" role="status">Trying out the page…</p> : <>
-              {causes.length ? rows(causes) : <p className="rk-fe-hint">No layout problems found at this size.</p>}
+              {causes.length ? rows(causes) : <p className="rk-fe-hint">No layout problems detected in this copy. Check rendering before relying on these results.</p>}
               <p className="rk-fe-hint rk-why-ask">Select a part to inspect its CSS, including why a flex or grid item stretches.</p>
             </>)}
             {tab === 'part' && picked === finding?.part && <p className="rk-fe-hint">Overflow Scanner found this at {finding.width}px. {finding.text}</p>}

@@ -4,6 +4,7 @@ import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { syncChanges } from '../../page/changes.js';
 import { byId, frameHtml, idOf, prepare, scrollerOf, scrollShare } from '../../page/frame.js';
 import { localizeCopy } from '../../page/localization.js';
+import { watchRendering } from '../../page/rendering.js';
 
 const KEYS = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.85, PageUp: -0.85, Home: -1e6, End: 1e6 };
 
@@ -11,7 +12,14 @@ const KEYS = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.85, PageUp: -0.85, Home:
 export default function DeviceFrame({ screen, page, sample, changes, scale, marks, isBig, isAway, onBig, onReady, onScroll, onPick }) {
   const { view, isTurning } = useScreenCopy(page, screen.width), frame = useRef(null), [doc, setDoc] = useState(null), [boxes, setBoxes] = useState([]), [thumb, setThumb] = useState(null), html = useMemo(() => frameHtml(view.html, view.source === 'folder'), [view.html, view.source]);
   const load = () => { const next = frame.current.contentDocument; if (!next?.body) return; prepare(next); localizeCopy(next, sample); setDoc(next); };
-  useEffect(() => { if (doc?.defaultView && !isTurning) { syncChanges(doc, changes); onReady(screen.id, doc, changes); } }, [doc, changes, screen.id, isTurning, onReady]);
+  useEffect(() => {
+    if (!doc?.defaultView || isTurning) return undefined;
+    syncChanges(doc, changes);
+    const ready = () => onReady(screen.id, doc, changes);
+    ready();
+    // Temporary style changes during fix trials must not start a fresh scan.
+    return watchRendering(doc, ready, false, false);
+  }, [doc, changes, screen.id, isTurning, onReady]);
   const measure = useCallback(() => { if (!doc?.defaultView) return; setThumb(doc.defaultView.innerWidth === doc.documentElement.clientWidth && scrollShare(doc.scrollingElement)); setBoxes(marks.flatMap((mark) => { const box = byId(doc, mark.id)?.getBoundingClientRect(); return box?.width ? [{ ...mark, left: Math.max(0, box.left) * scale, top: box.top * scale, width: (Math.min(box.right, screen.width) - Math.max(0, box.left)) * scale, height: box.height * scale }] : []; })); }, [doc, marks, scale, screen.width]);
   useLayoutEffect(() => {
     if (!doc) return undefined;

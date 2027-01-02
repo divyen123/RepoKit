@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import { chromium } from 'playwright-core';
 import { checkLayout } from './layoutChecks.mjs';
 import { checkGeometry } from './geometryChecks.mjs';
+import { checkRendering } from './renderingChecks.mjs';
 
 // Opens a small React project from a folder, from a .zip and by dropping it, and saves a change into it. The folder is a real one in the
 // browser's own file system, and its React is a tiny one of our own, so nothing has to be downloaded.
@@ -237,6 +238,7 @@ createRoot(document.getElementById('root')).render(<App />);`);
   await page.reload();
   await checkLayout(page);
   await checkGeometry(page);
+  await checkRendering(context, url);
   assert.equal(await page.locator('.rk-crash').count(), 0);
   assert.deepEqual(outside, [], 'nothing leaves the browser');
   assert.deepEqual(errors, []);

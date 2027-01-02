@@ -17,6 +17,8 @@ import DataLink from '../frontend/DataLink.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
 import PageNotice from '../frontend/PageNotice.jsx';
+import RenderingStatus from '../frontend/RenderingStatus.jsx';
+import { useRendering } from '../../hooks/useRendering.js';
 import StylePanel from '../frontend/StylePanel.jsx';
 import { Right, Wrong } from './Findings.jsx';
 import { marksFor, onOtherScreens } from './marks.js';
@@ -30,7 +32,9 @@ export default function UiCheckSuite({ active }) {
   if (place.page !== page) { setPlace({ page, width: clampWidth(page.width) }); setTab('wrong'); setOpened(null); setPicked(null); setIgnored([]); setLonger(1); }
   const { width } = place, setWidth = useCallback((next) => setPlace((old) => ({ ...old, width: next })), []);
 
-  const { view, isTurning } = useScreenCopy(page, width, active), { now, scan, isBusy } = usePageCheck({ page: view, opened: page, changes, width, isOn: active });
+  const { view, isTurning } = useScreenCopy(page, width, active);
+  const preview = useRendering(isTurning ? null : doc);
+  const { now, scan, isBusy } = usePageCheck({ page: view, opened: page, changes, width, isOn: active, rendering: preview.data });
   const limits = useMemo(() => (now ? limitsFor({ files, fields, texts: now.measured.texts, chosen: links }) : {}), [now, files, fields, links]);
   const { wrong, right } = useMemo(() => (now ? judge(now.measured, limits) : { wrong: [], right: [] }), [now, limits]);
   const others = useMemo(() => onOtherScreens(scan, doc, width, wrong), [scan, doc, width, wrong]);
@@ -77,6 +81,7 @@ export default function UiCheckSuite({ active }) {
       <div className="rk-fe-body" data-big={isBig || undefined}>
         {active && <PageFrame page={view} note={isTurning && `Opening it on a ${deviceName(width).slice(0, -1)}…`} changes={changes} width={width} onWidth={setWidth} marks={marks} stretches={stretches} after={after} onReady={ready} onPick={pick} />}
         <aside aria-label="What was found">
+          {active && <RenderingStatus page={view} screens={[{ ...preview, width }]} />}
           <div className="rk-fe-tabs" role="tablist" aria-label="Lists">{tabs.map(([id, label, count]) => <button key={id} type="button" role="tab" id={`rk-check-${id}`} aria-selected={tab === id} aria-controls="rk-check-panel" onClick={() => setTab(id)}>{label}{count !== undefined && <span data-tone={id}>{count}</span>}</button>)}</div>
           <div id="rk-check-panel" role="tabpanel" aria-labelledby={`rk-check-${tab}`} className="rk-scroll" aria-busy={isBusy || isTurning || undefined}>
             {tab === 'wrong' && <Wrong items={items} openId={opened} doc={doc} isBusy={isBusy} onOpen={open} onEdit={pick} onChange={(list) => { list.forEach(addChange); setOpened(null); }} onIgnore={(item) => { setIgnored([...ignored, item]); setOpened(null); }} />}
