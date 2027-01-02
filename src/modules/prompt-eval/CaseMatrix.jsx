@@ -3,6 +3,7 @@ import GlideSelect from '../../components/GlideSelect.jsx';
 import { caseProblem, compareAnswers, MAX_CASES, recordAnswer } from '../../core/promptCases.js';
 import { SAMPLE_PROMPT_WORKSPACE } from '../../core/promptEval.js';
 import './case-matrix.css';
+import FieldEvaluation from './FieldEvaluation.jsx';
 
 function Answer({ row, title }) {
   return (
@@ -34,6 +35,7 @@ export default function CaseMatrix({ cases, onChange, names, version, versions, 
     <section className="rk-cases" aria-label="Test cases">
       <header>
         <h2>Test-Case Matrix · {modelId}</h2>
+        <FieldEvaluation version={version} baseline={baseline} cases={cases} />
         <span>{cases.length} / {MAX_CASES} cases</span>
         <button className="rk-dna-button" type="button" disabled={busy || cases.length >= MAX_CASES} onClick={add}>Add case</button>
         {cases.some((item) => examples.includes(item)) && <button className="rk-dna-button" type="button" disabled={busy}
@@ -71,7 +73,7 @@ export default function CaseMatrix({ cases, onChange, names, version, versions, 
                   </label>
                 ))}
                 {!names.length && <p>Add {'{{variable}}'} to a prompt to use different inputs.</p>}
-                <label>Expected answer{!expectedUsed && ' (reference only)'}
+                <label>Expected answer{!expectedUsed && ' (reference for field evaluation)'}
                   <textarea rows={2} aria-label="Expected answer" autoComplete="off" value={item.expected} onChange={(e) => replace(item, { ...item, expected: e.target.value })} />
                 </label>
                 <label>Recorded answer · {version.id} · {modelId}

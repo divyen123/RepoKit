@@ -237,6 +237,8 @@ Analysis runs in a local Web Worker and can be cancelled. Results are cached in 
 
 ## LLM Prompt Manager
 
+**Field evaluation** in the Test-Case Matrix scores recorded JSON for the two selected versions across models, without additional API calls. Enter a JSON object in **Expected answer** for different target values per field, or one scalar for a single target. Use dot paths such as `items.0.price`. Choose exact scalar matching, absolute numeric tolerance, an allowed JSON array, or ignore. Untested or stale recordings are excluded. Invalid JSON fails each scored field. The score weights all scored checks across the recorded cases. Export field accuracy and case outcomes without prompt or response text.
+
 In the **Test-Case Matrix**, remove the examples or edit them, then choose **Add case**. Fill in values for the variables in your system and user prompts. Exact match and contains checks use the expected answer. JSON checks use the selected JSON rules. You can paste a recorded answer for the selected model and version to test locally.
 
 Use **Compare with version** to see both answers and their estimated cost difference. Only cases with recorded responses count toward the pass rate. Changing the input clears its answers. Changing prompt text hides responses for the previous text.

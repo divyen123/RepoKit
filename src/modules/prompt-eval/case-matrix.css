@@ -12,4 +12,15 @@
 .rk-cases fieldset > p:last-child { grid-column: 1 / -1; }
 .rk-cases textarea { display: block; width: 100%; font-weight: 400; margin-top: 4px; padding: 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-card); resize: vertical; }
 .rk-case-columns strong { margin-left: 10px; }
+.rk-field-eval[open] { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.rk-field-eval h2 { font-size: 1rem; }
+.rk-field-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; }
+.rk-field-row label { display: grid; gap: 4px; flex: 1 1 150px; min-width: 0; }
+.rk-field-row label:last-of-type { flex-basis: 78px; }
+.rk-field-row .rk-ws-input { width: 100%; min-width: 0; font-weight: normal; }
+.rk-field-scores { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 10px; }
+.rk-field-scores section { border-radius: 8px; border: 1px solid var(--border-subtle); padding: 10px; font-variant-numeric: tabular-nums; }
+.rk-field-scores section :is(header, div) { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+.rk-field-scores section > p { margin-bottom: 8px; }
+.rk-field-scores summary { margin-top: 8px; cursor: pointer; }
 .rk-case-columns pre { max-height: 11rem; overflow: auto; white-space: pre-wrap; margin: 4px 0; padding: 7px; font-size: .74rem; background: var(--bg-panel); border-radius: 6px; }
