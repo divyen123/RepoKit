@@ -11,6 +11,7 @@ import { stretchTexts } from '../../page/measure.js';
 import { workbenchText } from '../../page/workbenchText.js';
 import { inspectAccessibility } from '../../page/accessibility.js';
 import Accessibility from './Accessibility.jsx';
+import VisualRegression from './VisualRegression.jsx';
 import ChangeList from '../frontend/ChangeList.jsx';
 import DataLink from '../frontend/DataLink.jsx';
 import PageBar from '../frontend/PageBar.jsx';
@@ -69,6 +70,7 @@ export default function UiCheckSuite({ active }) {
   return (
     <div className="rk-fe-module rk-check">
       <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig}>
+        <VisualRegression doc={isTurning ? null : doc} />
         <label className="rk-check-longer"><span>Longer words</span><input type="range" min="1" max="3" step="0.1" value={longer} aria-valuetext={longer === 1 ? 'as they are' : `${longer} times as long`} onChange={(event) => setLonger(Number(event.target.value))} /><output>{longer === 1 ? 'off' : `×${longer.toFixed(1)}`}</output></label>
       </PageBar>
       <PageNotice />

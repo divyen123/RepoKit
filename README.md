@@ -366,6 +366,10 @@ Network Chaos, Bug Reporter, and the live view of Overflow Scanner show your run
 
 ### UI Check
 
+**Visual regression** compares two preview captures or local PNGs. Capture the baseline, close the dialog, make an edit, then capture the same viewport at the same scroll position. Save PNGs to reuse across sessions. The local renderer can miss external assets and dynamic content, so import browser screenshots when exact rendering matters. Each image and the combined comparison are limited to six megapixels and 8192 pixels per side. PNG imports are limited to 12 MB.
+
+Drag the divider in **Before / after** or inspect highlighted changes. **Ignore area** excludes a rectangle from scoring. Changing any channel beyond the selected threshold counts one pixel. The allowed percentage uses all non-ignored pixels in either image. Added or removed pixels count even at the highest tolerance. The JSON report includes changed regions, ignored areas, sizes, counts and thresholds. Only PNG downloads include actual screen content.
+
 **Accessibility** numbers the predicted Tab order of the page copy. Step through controls with **Next stop** or choose a finding to highlight its element. **Issues** includes missing names and image descriptions, keyboard access, upward jumps, positive tabindex and estimated low text contrast. Recheck after changing the width or styles. Verify dynamic focus, custom widgets and screen reader behaviour separately in your running app.
 
 - **Wrong** lists what is off, and measures it on the page with thin red lines. **Right** lists what is consistent.

@@ -1,0 +1,29 @@
+.rk-visual[open] {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(1020px, 95vw); max-height: 92vh;
+  font-size: .84rem; text-align: left; white-space: normal; overflow-wrap: anywhere;
+}
+.rk-visual header, .rk-visual footer, .rk-visual-tools, .rk-visual-slider {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.rk-visual header, .rk-visual footer { justify-content: space-between; }
+.rk-visual h2 { font-size: 1rem; font-weight: 600; }
+.rk-visual p, .rk-visual small { color: var(--text-secondary); }
+.rk-visual footer p { flex: 1 1 220px; }
+.rk-visual summary { cursor: pointer; }
+.rk-visual [data-pass=true] { color: var(--ok-text); }
+.rk-visual [data-pass=false], .rk-visual [role=alert] { color: var(--err-text); }
+.rk-visual-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(345px,100%),1fr)); gap: 10px; }
+.rk-visual-pair section { padding: 10px; border: 1px solid var(--border-subtle); border-radius: 9px; }
+.rk-visual-pair strong { display: block; margin-bottom: 6px; }
+.rk-visual-tools label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rk-visual-tools .rk-ws-input { width: 6rem; }
+.rk-visual .rk-dna-segment { justify-self: start; max-width: 100%; flex-wrap: wrap; }
+.rk-visual-slider input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.rk-visual-image { justify-self: center; width: 100%; position: relative; overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+.rk-visual-image canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg-elevated); }
+.rk-visual-image > * { pointer-events: none; }
+.rk-visual-image[data-mode=slider] { cursor: ew-resize; touch-action: none; }
+.rk-visual-image[data-mode=ignore] { cursor: crosshair; touch-action: none; }
+.rk-visual-image i { position: absolute; top: 0; height: 100%; width: 3px; background: #fff; box-shadow: 0 0 5px #101020; }
+.rk-visual-image i::after { content: '↔'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; width: 32px; height: 32px; background: #18182d; color: white; border: 2px solid white; display: grid; place-items: center; }
+.rk-visual-image span { position: absolute; border: 2px dashed #3483ed; background: #2563eb40; }

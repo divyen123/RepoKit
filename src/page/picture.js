@@ -6,19 +6,20 @@ import { styleOf } from './frame.js';
 const load = (src) => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error('The page could not be drawn.')); image.src = src; });
 
 /** The styles and pictures that a running app has loaded, written into the copy. */
-function bringAlong(doc, live, twins) {
+function bringAlong(doc, live, twins, currentStyles) {
   const textOf = (sheet) => { try { return [...sheet.cssRules].map(({ cssText }) => cssText).join('\n'); } catch { return ''; } };
   live.forEach((el, i) => {
     if (el.localName === 'link' && el.sheet) { const style = doc.createElement('style'); style.textContent = textOf(el.sheet); twins[i].replaceWith(style); }
-    if (el.localName === 'style' && el.sheet && !el.textContent) twins[i].textContent = textOf(el.sheet);
+    // Edits to CSSStyleRule.style change the CSSOM without updating the original style text.
+    if (el.localName === 'style' && el.sheet && (currentStyles || !el.textContent)) twins[i].textContent = textOf(el.sheet);
     if (el.localName === 'img' && el.naturalWidth && !el.src.startsWith('data:')) try { const canvas = doc.createElement('canvas'); canvas.width = el.naturalWidth; canvas.height = el.naturalHeight; canvas.getContext('2d').drawImage(el, 0, 0); twins[i].setAttribute('src', canvas.toDataURL()); twins[i].removeAttribute('srcset'); } catch { /* it belongs to another site */ }
   });
 }
 
 /** In a picture nothing scrolls, so every part is moved to where it is right now. The whole page is drawn as if nobody had scrolled. */
-function stillCopy(doc, isWhole) {
+function stillCopy(doc, isWhole, currentStyles) {
   const { documentElement: root, defaultView: view } = doc, copy = root.cloneNode(true), live = [root, ...root.querySelectorAll('*')], twins = [copy, ...copy.querySelectorAll('*')];
-  bringAlong(doc, live, twins);
+  bringAlong(doc, live, twins, currentStyles);
   live.forEach((el, i) => {
     const twin = twins[i];
     if (!el.style || el === root || el === doc.body) return;
@@ -40,9 +41,9 @@ function stillCopy(doc, isWhole) {
  * Draws a page as [canvas], one screen at a time, so that heights measured in screens stay right. `height` is how much of
  * the page is wanted. Everything starts at `top`.
  */
-export async function drawPage(doc, { top = 0, height, scale = 1 } = {}) {
+export async function drawPage(doc, { top = 0, height, scale = 1, currentStyles = false } = {}) {
   const view = doc.defaultView, wide = view.innerWidth, tall = view.innerHeight, total = Math.min(height || tall, Math.max(doc.documentElement.scrollHeight, tall) - top);
-  const canvas = document.createElement('canvas'), ink = canvas.getContext('2d'), copy = stillCopy(doc, !top && total > tall), serializer = new XMLSerializer(), shift = document.createElement('style');
+  const canvas = document.createElement('canvas'), ink = canvas.getContext('2d'), copy = stillCopy(doc, !top && total > tall, currentStyles), serializer = new XMLSerializer(), shift = document.createElement('style');
   canvas.width = Math.round(wide * scale); canvas.height = Math.round(total * scale);
   copy.querySelector('head').append(shift);
   const background = [doc.body, doc.documentElement].map((el) => styleOf(el).backgroundColor).find((color) => !/, 0\)$|transparent/.test(color)) || '#fff';
