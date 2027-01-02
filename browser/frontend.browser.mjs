@@ -168,6 +168,19 @@ try {
   await newPage.getByRole('checkbox', { name: 'Export all states as React' }).uncheck();
 
   await go('layout-debugger');
+  await page.getByRole('button', { name: 'Layout shifts', exact: true }).click();
+  const shifts = page.getByRole('dialog', { name: 'Layout shifts' });
+  await shifts.getByRole('button', { name: /moved 84px/ }).first().click();
+  await shifts.getByText(/Content inserted/).waitFor();
+  assert.ok(await shifts.locator('svg[aria-label="Recorded movement"] rect').count() >= 2);
+  await shifts.getByLabel('Show recorded positions').uncheck();
+  assert.equal(await shifts.locator('svg[aria-label="Recorded movement"]').count(), 0);
+  await shifts.getByRole('button', { name: 'Reload preview' }).click();
+  await shifts.getByText(/moved 84px/).first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await shifts.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await shifts.getByRole('button', { name: 'Close layout shifts' }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   const reasons = panel('Reasons').locator('.rk-why-cause'), count = await reasons.first().waitFor().then(() => reasons.count());
   for (let i = 0; i < count; i++) { await reasons.nth(i).locator('button').first().click(); await page.waitForTimeout(80); assert.ok(await shown('.rk-desk-sheet > iframe').count(), `the page stays when reason ${i + 1} is opened`); }
   await reasons.first().locator('button').first().click();

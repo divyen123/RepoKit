@@ -8,6 +8,7 @@ import { useScreenCopy } from '../../hooks/useScreenCopy.js';
 import { byId, nameOf, reveal } from '../../page/frame.js';
 import { containersFor, previewContainer } from '../../page/containers.js';
 import ContainerInspector from './ContainerInspector.jsx';
+import ShiftInspector from './ShiftInspector.jsx';
 import ChangeList from '../frontend/ChangeList.jsx';
 import PageBar from '../frontend/PageBar.jsx';
 import PageFrame from '../frontend/PageFrame.jsx';
@@ -64,6 +65,7 @@ export default function LayoutDebuggerSuite({ active, focus }) {
   return (
     <div className="rk-fe-module rk-why">
       <PageBar width={width} onWidth={setWidth} isBig={isBig} onBig={setIsBig}>
+        <ShiftInspector />
         {(changes.length > 0 || finding) && <button type="button" className="rk-dna-button" onClick={() => openSuite('overflow-scanner', { kind: 'check-screens' })}>Check all four screens</button>}
       </PageBar>
       <PageNotice />

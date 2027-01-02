@@ -390,6 +390,8 @@ Select a text part and enter a **React data field** such as `title`. The words o
 
 ### Layout Debugger
 
+**Layout shifts** opens a running app with the RepoKit helper or an isolated example. Use a browser that reports layout shifts, such as Chrome. Reload to observe startup. Select a timeline event to see its dashed earlier and solid later rectangles in the recorded viewport. The inspector keeps the latest 60 shifts in memory, including events following user input unless filtered. Images, font loads and DOM updates near the shift suggest possible causes. The browser may omit sources or earlier events. The displayed scores are individual shifts.
+
 Choose **Container** to resize one box in the page copy. Click a part to include it and its ancestors in the list. Inspect horizontal overflow and width conditions for CSS size containers. These conditions describe the box, independently of which descendant selectors match. **Find overflow widths** samples every 40px from 120 to 1,200px and refines detected transitions to adjacent pixels. Narrow ranges can be missed. Reset the width or leave the tab to restore the copy.
 
 Layout Debugger tests horizontal overflow in Flexbox and Grid containers at the selected width. It checks whether changing a minimum width, shrink factor, text wrapping, row wrapping or fixed columns actually makes the content fit. Select an item to inspect its sizing and see whether it stretches to fill a row or grid cell. The preview shows the measurements before and after the change on a copy of the page.

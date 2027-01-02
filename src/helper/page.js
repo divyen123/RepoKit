@@ -68,7 +68,8 @@ function start() {
   };
 
   try { chaos.set({ ...CALM, ...JSON.parse(sessionStorage.getItem(KEPT) || '{}') }); } catch { /* not allowed here */ }
-  watchErrors(); watchScreen();
+  watchErrors();
+  const followShifts = watchScreen();
   if (workers) {
     workers.addEventListener('message', ({ data, ports }) => { if (data?.repokit === 'levers?') { ports[0].postMessage({ levers: workerLevers() }); isKnown = true; } if (data?.repokit === 'held') watch.hold(data); });
     workers.addEventListener('controllerchange', () => passOn().catch(() => {}));
@@ -94,7 +95,8 @@ function start() {
 
   const hand = watchHand((message) => { if (!isPicking && !endRecording) tell(message); });
   const orders = {
-    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true, canMockJson: true }); dock?.hide(true); },
+    hello: () => { tell({ type: 'here', title: document.title, url: location.href, levers: chaos.levers, requests: watch.list.map(plain), canFailOnce: true, canSequence: true, canRecord: true, canMockJson: true, canShifts: !!followShifts }); dock?.hide(true); },
+    observeShifts: () => followShifts?.((entries) => tell({ type: 'shifts', entries })),
     record,
     levers: ({ levers }) => session.setLevers(levers),
     release: session.release,
