@@ -36,6 +36,7 @@ import Outline from './Outline.jsx';
 import PartPanel from './PartPanel.jsx';
 import PartTools from './PartTools.jsx';
 import SavePanel from './SavePanel.jsx';
+import DataBindings from './DataBindings.jsx';
 import Shelf from './Shelf.jsx';
 import './page-builder.css';
 
@@ -190,6 +191,7 @@ export default function PageBuilderSuite({ active, focus }) {
   return (
     <div ref={room} className="rk-fe-module rk-build" data-dragging={isDragging || undefined}>
       <PageBar width={width} onWidth={setWidth} history={history} isBig={isBig} onBig={setIsBig}>
+        <DataBindings key={page.key} tree={tree} change={change} picked={picked} shell={shell} doc={doc} />
         <label className="rk-build-state">Page state
           <select className="rk-ws-input" value={mode} onChange={(e) => { setChosen(null); setTyping(null); setIgnored([]); setOpened(null); choose(e.target.value); }}>
             {PAGE_STATES.map((name) => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}

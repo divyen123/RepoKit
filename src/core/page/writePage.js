@@ -126,7 +126,15 @@ function words(text, { isJsx, format }) {
 /** An element as lines of code. Short ones stay on one line. */
 export function writeElement(node, options, indent = '') {
   if (typeof node === 'string') return `${indent}${words(node, options).trim()}`;
+  if (options.binding && (node.each || node.condition)) {
+    const content = writeElement({ ...node, each: null, condition: null }, options, indent + '  ');
+    const test = node.condition ? node.condition + ' && ' : '';
+    const expression = test + '(\n' + content + '\n' + indent + ')';
+    const wrapped = node.each ? '(' + node.each + ' ?? []).map((item, index) => ' + expression + ')' : expression;
+    return indent + '{' + wrapped + '}';
+  }
   const open = `<${node.tag}${attributes(node, options)}`, children = node.children.filter((child) => typeof child !== 'string' || child.trim());
+  if (options.binding && node.boundText) return indent + open + '>{' + node.boundText + '}</' + node.tag + '>';
   if (VOID.has(node.tag)) return `${indent}${open}${options.isJsx ? ' />' : '>'}`;
   if (!children.length) return `${indent}${open}${options.isJsx ? ' />' : `></${node.tag}>`}`;
   const key = node.attrs['data-rk-prop'];
@@ -170,11 +178,11 @@ function partsOf(tree) {
  * The whole file. A plain HTML page keeps the head of the page its parts came from, so that it finds the same styles. `tailwind` is the version
  * that the project uses, or 0. `loudIn(node)` names the styles that only win with !important.
  */
-export function writePage({ tree, title, path, format, tailwind, loudIn, files, page, states }) {
+export function writePage({ tree, title, path, format, tailwind, loudIn, files, page, states, binding }) {
   const { css } = pageExtras(tree);
   const styles = css ? `\n<style>\n${css}\n</style>\n` : '';
   const rules = new Map(), ruleFor = (text) => { if (!rules.has(text)) rules.set(text, `${slugOf(title)}-${rules.size + 1}`); return rules.get(text); };
-  const { nameOf, imports } = namesFor({ path, format, files, page, states }), options = { path, format, isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
+  const { nameOf, imports } = namesFor({ path, format, files, page, states }), options = { path, format, isJsx: format === 'jsx', tailwind, nameOf, loudIn, ruleFor, binding }, parts = partsOf(tree), write = (indent) => parts.map((part) => writeElement(part, options, indent)).join('\n');
   // Bundlers can resolve a file URL without trying to parse a binary download as a JS module.
   const declarations = (indent) => [...imports.values()].map(({ name, way, download }) => download
     ? `${indent}const ${name} = new URL(${JSON.stringify(way)}, import.meta.url).href;\n`
@@ -198,11 +206,12 @@ ${branches.join('\n')}
 `;
   }
   if (format === 'jsx') {
-    const lines = write(parts.length === 1 ? '    ' : '      ');
+    const lines = write(parts.length === 1 && !binding ? '    ' : '      ');
     // `:not(#_)` makes a rule count more than all rules that only name classes.
     const sheet = rules.size ? `      <style>{\`\n        /* The project marks these with !important, so this page has to as well. */\n${[...rules].map(([text, name]) => `        .${name}:not(#_) { ${text}; }`).join('\n')}\n      \`}</style>\n` : '';
     const rulesText = sheet + (css ? `      <style>{${JSON.stringify(css)}}</style>\n` : '');
-    const body = parts.length > 1 ? `    <>\n${rulesText}${lines}\n    </>` : rulesText ? `    <>\n${rulesText}${lines.replace(/^/gm, '  ')}\n    </>` : lines, brought = declarations('');
+    const body = parts.length > 1 || binding ? `    <>\n${rulesText}${lines}\n    </>` : rulesText ? `    <>\n${rulesText}${lines.replace(/^/gm, '  ')}\n    </>` : lines, brought = declarations('');
+    if (binding) return brought + binding.types + 'export default function ' + componentName(title) + '(' + binding.signature + ') {\n  return (\n' + body + '\n  );\n}\n';
     return `${brought}${brought && '\n'}export default function ${path.endsWith('/page.jsx') || path.endsWith('/page.tsx') ? `${componentName(title)}Page` : componentName(title)}() {\n  return (\n${body}\n  );\n}\n`;
   }
   if (format === 'vue' || format === 'svelte') {

@@ -380,6 +380,8 @@ Drag the divider in **Before / after** or inspect highlighted changes. **Ignore 
 
 ### Page Builder
 
+**Data bindings** uses local JSON (up to 500 KB) to configure the current page state. Bind an existing part or insert repeating cards, a table or a form. Repeat a part over an array and bind its descendants relative to each record. One repeating level is supported per branch. Use a truthy or falsy field for visibility. Buttons can call a named prop with the current record and optional validated FormData. Sample values stay out of the generated JSX and TSX. **Data bindings** exports the interactive component separately from the regular static and multi-state exports. The isolated preview uses up to 50 items per list and embedded raster images only. Project CSS and referenced assets still belong to the consuming project.
+
 Use **Page state** to design Success, Loading, Empty and Error independently. New alternatives start with the Success header and footer. **Copy success layout** replaces the active alternative and can be undone. Each state has its own history. **Start over** clears the current layout.
 
 Select a text part and enter a **React data field** such as `title`. The words on the canvas are the fallback when the value is missing. Mark a button to call `onRetry`. In **Code**, choose **Export all states as React** for a component such as `<Orders state="error" data={{ errorMessage: "Offline" }} onRetry={reload} />`. Without this option the original exporter writes just the current layout.

@@ -1,4 +1,18 @@
 /* Page Builder: the shelf with the parts, the new page, and the panel for the picked part. */
+.rk-bind[open] { width: min(1120px,95vw); max-height: 92vh; font-size: .83rem; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.rk-bind header, .rk-bind-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.rk-bind header { align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.rk-bind h2 { font-size: 1rem; font-weight: 600; }
+.rk-bind-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; }
+.rk-bind-fields { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.rk-bind-fields .rk-ws-input { display: block; width: 100%; margin-top: 3px; }
+.rk-bind label { min-width: 0; }
+.rk-bind p { color: var(--text-secondary); }
+.rk-bind [role=alert] { color: var(--err-text); }
+.rk-bind iframe { height: 45vh; width: 100%; border: 1px solid var(--border-strong); border-radius: 8px; background: white; }
+.rk-bind summary { cursor: pointer; }
+.rk-bind pre { overflow: auto; max-height: 33vh; background: var(--bg-elevated); padding: 10px; }
+@media(max-width: 760px) { .rk-bind-columns { grid-template-columns: minmax(0,1fr); } }
 .rk-build-body { display: grid; min-height: 0; flex: 1; grid-template-columns: 252px minmax(0, 1fr) 316px; }
 .rk-build-body > aside { display: flex; min-width: 0; min-height: 0; flex-direction: column; border-left: 1px solid var(--border-subtle); background: var(--bg-card); }
 .rk-build-body > aside > .rk-scroll { min-height: 0; flex: 1; overflow: auto; padding: 14px 16px 24px; }

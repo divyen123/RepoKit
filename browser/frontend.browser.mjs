@@ -120,6 +120,43 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await go('page-builder');
+  await page.getByRole('button', { name: 'Data bindings' }).click();
+  const bindings = page.getByRole('dialog', { name: 'Data bindings' });
+  const bindButton = (name) => bindings.getByRole('button', { name, exact: true });
+  const bound = page.frameLocator('iframe[title="Bound page preview"]');
+  await bindings.getByLabel('Sample API JSON file').setInputFiles({
+    name: 'catalog.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ catalog: { items: [{ title: 'Player piano', active: true, meta: { button: 'Order now' } }, { title: 'Synth', active: false, meta: { button: 'Order synth' } }] } })),
+  });
+  await bindButton('Add cards').click();
+  await bound.getByText('Synth', { exact: true }).waitFor();
+  await bindings.getByLabel('Visibility field').selectOption('active');
+  await bound.getByText('Synth', { exact: true }).waitFor({ state: 'hidden' });
+  const boundPart = bindings.getByRole('combobox', { name: 'Page part' });
+  await boundPart.selectOption(await boundPart.locator('option').filter({ hasText: /button .*Button/ }).first().getAttribute('value'));
+  await bindings.getByLabel('Text field').selectOption('meta.button');
+  await bindings.getByLabel('Button callback').fill('onOrder');
+  await bound.getByRole('button', { name: 'Order now' }).click();
+  await bindings.getByText('Preview callback · onOrder').waitFor();
+  await bindButton('Add table').click();
+  await bound.locator('tbody tr').nth(1).waitFor();
+  await bindButton('Add form').click();
+  await bound.getByRole('button', { name: 'Subscribe' }).click();
+  await bindings.getByText('Check the form fields first.').waitFor();
+  await bound.getByLabel('Email').fill('example@example.test');
+  await bound.getByRole('button', { name: 'Subscribe' }).click();
+  await bindings.getByText('Preview callback · onSubscribe').waitFor();
+  const tsxFile = await saved(bindButton('Download ProductGrid.tsx'), 'utf8');
+  assert.match(tsxFile.text, /interface ProductGridProps/);
+  assert.match(tsxFile.text, /props\.onOrder/);
+  assert.doesNotMatch(tsxFile.text, /Player piano|Order synth|example@example/);
+  await bindings.getByLabel('Code format').selectOption('jsx');
+  assert.doesNotMatch((await saved(bindButton('Download ProductGrid.jsx'))).text, /interface ProductGridProps/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await bindings.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await bindButton('Close data bindings').click();
+  await page.getByRole('button', { name: 'Start over' }).click();
   const shelf = page.getByRole('region', { name: 'Parts' }), newPage = panel('The new page'), tab = (name) => shelf.getByRole('tab', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Start page', exact: true }).click();
   await tab('Basic');
