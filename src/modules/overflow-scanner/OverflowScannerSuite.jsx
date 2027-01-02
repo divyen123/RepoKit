@@ -22,6 +22,7 @@ import DeviceFrame from './DeviceFrame.jsx';
 import LiveScreens from './LiveScreens.jsx';
 import { ORIGINAL, sampleName } from '../../core/page/localization.js';
 import Localization from './Localization.jsx';
+import BreakpointDiscovery from './BreakpointDiscovery.jsx';
 import ScanComparison from './ScanComparison.jsx';
 import '../ui-check/ui-check.css';
 import './overflow-scanner.css';
@@ -108,6 +109,7 @@ function CopiedScreens({ active, focus, onLive }) {
     <div className="rk-fe-module rk-scan">
       <PageBar>
         <Localization sample={sample} onChange={testSample} />
+        <BreakpointDiscovery key={page.key} page={page} changes={changes} sample={sample} />
         {page.source !== 'workbench' && <button type="button" className="rk-dna-button" onClick={onLive}><AppWindow aria-hidden="true" /> Use a running app</button>}
         <button type="button" className="rk-dna-button" disabled={!isDone} onClick={picture}><Camera aria-hidden="true" /> Save picture</button>
         <button type="button" className="rk-dna-button" disabled={!isDone} onClick={async () => { await copyToClipboard((testing ? label + '\n' : '') + reportText(items, page.url)); setStatus('Selectors copied.'); }}><ClipboardList aria-hidden="true" /> Copy selectors</button>

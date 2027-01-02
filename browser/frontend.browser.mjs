@@ -215,6 +215,45 @@ try {
   await go('overflow-scanner');
   const misfits = panel('What does not fit');
   await misfits.locator('.rk-check-group li').first().waitFor();
+  await page.getByRole('button', { name: 'Find breakpoints' }).click();
+  const discovery = page.getByRole('dialog', { name: 'Breakpoint discovery' });
+  await discovery.getByLabel('Viewport preset').selectOption('landscape');
+  await discovery.getByLabel('Last width (px)').fill('580');
+  await discovery.getByRole('button', { name: 'Scan widths' }).click();
+  await discovery.getByText(/13 widths checked/).waitFor();
+  await discovery.getByLabel('Viewport preset').selectOption('keyboard');
+  await discovery.getByLabel('Last width (px)').fill('342');
+  await discovery.getByLabel('Keyboard height (px)').fill('900');
+  await discovery.getByText(/leaves at least/).waitFor();
+  await discovery.getByLabel('Keyboard height (px)').fill('300');
+  // A control fails only between device widths. Add it to the isolated measurement copy.
+  await page.evaluate(() => {
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.tagName !== 'IFRAME' || node.style.position !== 'fixed') continue;
+        observer.disconnect();
+        node.addEventListener('load', () => {
+          const doc = node.contentDocument, style = doc.createElement('style'), button = doc.createElement('button');
+          style.textContent = '#width-probe{width:30px;height:30px}@media(min-width:329px) and (max-width:332px){#width-probe{width:15px}}';
+          button.id = 'width-probe';
+          button.textContent = 'X';
+          doc.head.append(style);
+          doc.body.prepend(button);
+        }, { once: true });
+      }
+    });
+    observer.observe(document.body, { childList: true });
+  });
+  await discovery.getByRole('button', { name: 'Scan widths' }).click();
+  await discovery.getByText(/23 widths checked/).waitFor();
+  const rangeFile = JSON.parse((await saved(discovery.getByRole('button', { name: 'Export breakpoints' }), 'utf8')).text);
+  assert.equal(rangeFile.visibleHeight, 544);
+  assert.ok(rangeFile.findings.some((r) => r.selector === '#width-probe' && r.start === 329 && r.end === 332));
+  assert.ok(rangeFile.findings.length && rangeFile.findings.every(({ start, end }) => start >= 320 && end <= 342));
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await discovery.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await discovery.getByRole('button', { name: 'Close breakpoint discovery' }).click();
   assert.equal(await shown('.rk-scan-screen').count(), 4);
   assert.match((await saved(page.getByRole('button', { name: 'Save picture' }))).name, /\.png$/);
   const comparison = misfits.getByRole('region', { name: 'Scan comparison' });

@@ -400,6 +400,8 @@ Click a part that misbehaves. RepoKit draws the chain of boxes around it and mar
 
 ### Overflow Scanner
 
+**Find breakpoints** checks every integer width in a range (240–2560 px) on an isolated copy with current edits and localization. Choose a height or use the landscape, short screen or mobile keyboard presets. Keyboard simulation reduces viewport height by the chosen number of pixels. It cannot reproduce native focus or keyboard scrolling. Contiguous failures show the first and last observed widths. Export JSON for affected selectors, measured ranges and suggested media queries. Retest at other heights before using a width rule. Script-driven rearrangements need separate verification on a running app.
+
 Pin a scan and choose **Localization** on a copied page. Try longer translations, Arabic right-to-left layout, long usernames on short labels, or strings without breaks. The synthetic samples are for layout testing. Each switch rebuilds and measures the four preview copies. Compare with the pin, save a picture or copy selectors. **Restore original** brings back the original text and any existing edits. Samples never change your source or the running app.
 
 - Scrolling and picking on one screen happens on all four. With the helper, so do clicks and typing in your running app.
