@@ -21,6 +21,13 @@ page.on('pageerror', (error) => { if (!/about:srcdoc/.test(error.stack)) errors.
 page.on('request', (request) => { if (!/^(?:data|blob|about):/.test(request.url()) && new URL(request.url()).origin !== new URL(url).origin) outside.push(request.url()); });
 const panel = (name) => page.getByRole('complementary', { name }), shown = (selector) => page.locator(`${selector}:visible`);
 const go = async (id) => { await page.evaluate((next) => { location.hash = `#/${next}`; }, id); };
+async function assertSameRow(...controls) {
+  const centers = await Promise.all(controls.map((control) => control.evaluate((el) => {
+    const { top, height } = el.getBoundingClientRect();
+    return top + height / 2;
+  })));
+  assert.ok(Math.max(...centers) - Math.min(...centers) < 2, 'Toolbar controls should share a row');
+}
 /** Where a part of the shown page lies in the window. RepoKit draws the page smaller than it is. */
 const spotOn = (selector, down = 0.5) => page.evaluate(([name, share]) => { const frame = [...document.querySelectorAll('.rk-desk-sheet > iframe')].find((one) => one.offsetParent), outer = frame.getBoundingClientRect(), scale = outer.width / frame.contentWindow.innerWidth, box = frame.contentDocument.querySelector(name).getBoundingClientRect(); return { x: outer.left + (box.left + box.width / 2) * scale, y: outer.top + (box.top + box.height * share) * scale }; }, [selector, down]);
 /** Drags a part of the shelf to a place and gives what RepoKit says there, before the part is let go. */
@@ -183,6 +190,7 @@ try {
   await newPage.getByRole('textbox', { name: 'Name of the page' }).fill('Gift cards');
   await newPage.getByText(/maxlength/i).first().waitFor();
   const statePicker = page.getByRole('combobox', { name: 'Page state', exact: true });
+  await assertSameRow(shown('.rk-fe-tools .rk-build-state'), statePicker, page.getByRole('button', { name: 'Data bindings' }));
   const pageCode = newPage.locator('pre[aria-label="Code of the new page"]');
   const successful = await pageCode.innerText();
   await statePicker.selectOption('error');
@@ -213,6 +221,17 @@ try {
   assert.ok(await shifts.locator('svg[aria-label="Recorded movement"] rect').count() >= 2);
   await shifts.getByLabel('Show recorded positions').uncheck();
   assert.equal(await shifts.locator('svg[aria-label="Recorded movement"]').count(), 0);
+  for (const dismiss of ['button', 'escape', 'backdrop']) {
+    await shifts.getByRole('button', { name: 'Get the helper' }).click();
+    const helper = shifts.getByRole('dialog', { name: 'The helper for your app' });
+    await helper.waitFor();
+    if (dismiss === 'button') await helper.getByRole('button', { name: 'Close', exact: true }).click();
+    if (dismiss === 'escape') await page.keyboard.press('Escape');
+    if (dismiss === 'backdrop') await page.mouse.click(5, 5);
+    await shifts.locator('dialog').waitFor({ state: 'detached' });
+    assert.ok(await shifts.getByText(/moved 84px/).first().isVisible());
+    assert.equal(await shifts.getByLabel('Show recorded positions').isChecked(), false);
+  }
   await shifts.getByRole('button', { name: 'Reload preview' }).click();
   await shifts.getByText(/moved 84px/).first().waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -298,6 +317,9 @@ try {
   await comparison.getByRole('button', { name: 'Pin scan' }).click();
   await comparison.getByText('0 new', { exact: true }).waitFor();
   const localization = page.getByRole('combobox', { name: 'Localization' });
+  const sampleLength = page.getByRole('combobox', { name: 'Sample length' });
+  const checkLocaleRow = () => assertSameRow(shown('.rk-scan .rk-fe-page'), localization, sampleLength,
+    page.getByRole('button', { name: 'Find breakpoints' }), page.getByRole('button', { name: 'Copy selectors' }), shown('.rk-scan .rk-fe-steps'));
   const sampleText = () => shown('.rk-scan-screen iframe').evaluateAll((frames) => frames.map((f) => f.contentDocument.body.innerText));
   const original = await sampleText();
   const waitForScan = () => page.waitForFunction(() => document.querySelector('.rk-scan-compare button:not(:disabled)')?.textContent.includes('Replace pin'));
@@ -307,13 +329,17 @@ try {
   assert.ok(await shown('.rk-scan-screen iframe').evaluateAll((frames) => frames.every((f) => f.contentDocument.documentElement.dir === 'rtl')));
   await localization.selectOption('username');
   await waitForScan();
+  await checkLocaleRow();
   assert.ok((await sampleText()).every((text) => text.includes('@alexandra')));
   await localization.selectOption('longer');
+  await sampleLength.selectOption('200');
   await waitForScan();
+  await checkLocaleRow();
   assert.ok((await sampleText()).every((text) => text.includes('extend')));
   await localization.selectOption('unbroken');
-  await page.getByRole('combobox', { name: 'Sample length' }).selectOption('120');
+  await sampleLength.selectOption('120');
   await waitForScan();
+  await checkLocaleRow();
   assert.ok((await sampleText()).every((text) => text.includes('OrderReference')));
   await misfits.getByRole('button', { name: 'Restore original' }).click();
   await comparison.getByText('0 new', { exact: true }).waitFor();

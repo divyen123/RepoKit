@@ -80,7 +80,10 @@ export default function ShiftInspector() {
   useEffect(() => { if (open) ref.current.showModal(); }, [open]);
   return <>
     <button type="button" className="rk-dna-button" onClick={() => setOpen(true)}>Layout shifts</button>
-    <dialog ref={ref} className="rk-source-dialog rk-shifts" aria-label="Layout shifts" onClose={() => setOpen(false)}>
+    <dialog ref={ref} className="rk-source-dialog rk-shifts" aria-label="Layout shifts" onClose={(event) => {
+      // React also delivers the nested helper's close event to this dialog.
+      if (event.target === event.currentTarget) setOpen(false);
+    }}>
       {open && <LiveShifts onClose={() => ref.current.close()} />}
     </dialog>
   </>;

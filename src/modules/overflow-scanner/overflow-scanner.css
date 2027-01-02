@@ -49,5 +49,16 @@
 .rk-scan-compare > button { text-align: left; justify-self: start; }
 .rk-scan-compare > button:hover { color: var(--accent-text); }
 .rk-scan-compare code { display: block; margin-top: 2px; overflow-wrap: anywhere; font-size: .72rem; }
-.rk-scan-locale { display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; flex-wrap: wrap; }
-.rk-scan-locale select { max-width: min(210px, 72vw); }
+.rk-scan .rk-fe-page { flex: 1 0 5rem; max-width: max-content; }
+.rk-scan .rk-fe-page > span { max-width: 300px; }
+.rk-scan-locale, .rk-scan-locale label { display: inline-flex; align-items: center; min-width: 0; gap: 6px; }
+.rk-scan-locale { font-size: .82rem; }
+.rk-scan-locale select { width: auto; max-width: 100%; }
+@media (max-width: 1180px) {
+  .rk-scan .rk-fe-tools:has(.rk-scan-locale) { column-gap: 6px; }
+  .rk-scan .rk-fe-tools:has(.rk-scan-locale) > button { padding-inline: 6px; }
+}
+@media (max-width: 370px) {
+  .rk-scan-locale { align-items: flex-end; }
+  .rk-scan-locale label { flex-direction: column; align-items: flex-start; }
+}
